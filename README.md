@@ -4,15 +4,19 @@ An unofficial Electron desktop wrapper for the Dropped Needle project with Disco
 
 ## About
 
-Dropped Needle Desktop provides a dedicated desktop experience for Dropped Needle while adding desktop-focused functionality such as Discord Rich Presence integration and music metadata enhancements.
+Dropped Needle Desktop provides a dedicated desktop experience for Dropped Needle while adding desktop-focused functionality such as Discord Rich Presence integration, MusicBrainz metadata retrieval, and Cover Art Archive artwork support.
 
 This project is currently under active development and is intended for personal use and testing.
 
-### Original Dropped Needle
+### Original Project
 
 GitHub Repository:
 
-https://github.com/DroppedNeedle/DroppedNeedle
+[Dropped Needle](https://github.com/DroppedNeedle/DroppedNeedle)
+
+All credit for the original Dropped Needle platform belongs to the Dropped Needle project and its contributors.
+
+This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original Dropped Needle project.
 
 ## Current Status
 
@@ -153,34 +157,13 @@ The v1.1.0 tag represents the first fully reproducible project milestone.
 - Distribution testing
 - Optional Flathub evaluation
 
-## Development Notes
-
-This project currently targets a personally hosted Dropped Needle instance.
-
-Before any public release:
-
-- Configuration should be reviewed
-- Distribution requirements should be documented
-- Server dependencies should be evaluated
-- Flatpak packaging should be validated
-
 ## Credits
 
-### Original Project
-
-GitHub Repository:
-
-[Dropped Needle](https://github.com/DroppedNeedle/DroppedNeedle)
-
-All credit for the original Dropped Needle platform belongs to the Dropped Needle project and its contributors.
-
-This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original Dropped Needle project.
-
-### Desktop Client Development
+### Maintainer
 
 [Eric Hunt](https://github.com/ericmhunt)
 
-### Development Assistance
+### Acknowledgements
 
 Microsoft Copilot was used as a development assistant for:
 
@@ -195,4 +178,4 @@ All final implementation, testing, validation, deployment, and maintenance decis
 
 ## License
 
-See LICENSE for applicable licensing information.
+See [LICENSE](https://github.com/ericmhunt/DroppedNeedleDesktop/blob/main/LICENSE.md) for applicable licensing information.
