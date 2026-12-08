@@ -1,8 +1,26 @@
 # Dropped Needle Desktop
 
-Dropped Needle Desktop is an Electron-based desktop wrapper for Dropped Needle.
+An unofficial Electron desktop wrapper for the Dropped Needle project with Discord Rich Presence integration.
 
-The application provides a dedicated desktop experience for the Dropped Needle web application while integrating Discord Rich Presence with MusicBrainz metadata lookups, and Cover Art Archive artwork retrieval.
+## About
+
+Dropped Needle Desktop provides a dedicated desktop experience for Dropped Needle while adding desktop-focused functionality such as Discord Rich Presence integration and music metadata enhancements.
+
+This project is currently under active development and is intended for personal use and testing.
+
+## Original Project
+
+Dropped Needle Desktop is built around the original Dropped Needle project.
+
+### Original Dropped Needle
+
+GitHub Repository:
+
+https://github.com/DroppedNeedle/DroppedNeedle
+
+All credit for the original Dropped Needle platform belongs to the Dropped Needle project and its contributors.
+
+This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original Dropped Needle project.
 
 ## Current Status
 
@@ -10,13 +28,17 @@ Current internal stable version:
 
 **v1.1.0**
 
-This repository is currently private and under active development.
+Repository status:
 
-No public releases have been published.
+- Private development repository
+- No public releases published
+- Git version control established
+- GitHub integration established
+- Reproducible build verified
 
 ## Features
 
-### Working
+### Currently Working
 
 - Electron desktop application
 - Discord Rich Presence integration
@@ -24,11 +46,11 @@ No public releases have been published.
 - Artist detection
 - MusicBrainz metadata retrieval
 - Cover Art Archive artwork retrieval
-- Playback state detection using Media Session API
+- Playback state detection
 - Automatic Rich Presence updates when tracks change
 - Rich Presence clearing when playback is paused
 
-### Current Playback Detection Method
+### Playback Detection
 
 Playback state is detected using:
 
@@ -38,38 +60,56 @@ navigator.mediaSession.playbackState
 
 Observed values:
 
-- `"playing"`
-- `"paused"`
+```text
+playing
+paused
+```
 
-When playback is paused:
+When playback is paused, Discord Rich Presence is completely removed using:
 
 ```javascript
 await rpc.user.clearActivity();
 ```
 
-is used to remove Discord Rich Presence entirely.
+This behavior was chosen because Discord Listening activities continued displaying playback timers even when timestamps were removed from the activity payload.
 
 ## Development Environment
 
-This project is developed on:
+Primary development environment:
 
 - Bazzite KDE
 - Wayland
+- DevBox
 
-Development and testing occur inside a DevBox environment.
+### Development Workflow
 
-Typical workflow:
+Install dependencies:
 
 ```bash
 npm install
+```
+
+Run the application:
+
+```bash
 npm start
 ```
 
-Build AppImage:
+Build an AppImage:
 
 ```bash
 npm run build
 ```
+
+### Reproducibility Status
+
+The application has been successfully:
+
+- Stored in Git
+- Pushed to GitHub
+- Cloned into a clean environment
+- Installed using npm
+- Executed successfully from a fresh clone
 
 ## Project Structure
 
@@ -82,9 +122,7 @@ package-lock.json
 README.md
 ```
 
-## Build Configuration
-
-Current application identity:
+## Application Identity
 
 ```text
 Product Name:
@@ -97,23 +135,15 @@ Application ID:
 io.github.ericmhunt.droppedneedledesktop
 ```
 
-## Version Control
+## Versioning
 
-Source control is managed through Git and GitHub.
-
-Current stable tag:
+Current internal stable tag:
 
 ```text
 v1.1.0
 ```
 
-The v1.1.0 tag represents the first reproducible build that was successfully:
-
-- Committed to Git
-- Pushed to GitHub
-- Cloned into a clean environment
-- Installed using npm
-- Executed successfully
+The v1.1.0 tag represents the first fully reproducible project milestone.
 
 ## Roadmap
 
@@ -121,13 +151,13 @@ The v1.1.0 tag represents the first reproducible build that was successfully:
 
 - Project cleanup
 - Configuration abstraction
-- Release workflow improvements
+- Build workflow improvements
 - AppImage validation
 
 ### Future
 
 - Flatpak packaging
-- Discord IPC validation in Flatpak
+- Discord IPC validation inside Flatpak
 - Distribution testing
 - Optional Flathub evaluation
 
@@ -135,22 +165,38 @@ The v1.1.0 tag represents the first reproducible build that was successfully:
 
 This project currently targets a personally hosted Dropped Needle instance.
 
-Before any public release consideration:
+Before any public release:
 
 - Configuration should be reviewed
-- Server dependencies should be evaluated
 - Distribution requirements should be documented
+- Server dependencies should be evaluated
+- Flatpak packaging should be validated
 
-## Acknowledgements
+## Credits
 
-This project is developed by Eric Hunt.
+### Original Project
+
+Dropped Needle
+
+https://github.com/DroppedNeedle/DroppedNeedle
+
+### Desktop Client Development
+
+Eric Hunt
+
+### Development Assistance
 
 Microsoft Copilot was used as a development assistant for:
-- Project planning
-- Git workflow guidance
-- Electron development assistance
-- Discord Rich Presence implementation guidance
-- Packaging and distribution planning
-- Documentation generation
 
-All code changes, testing, validation, and final implementation decisions remain under the control of the project maintainer.
+- Project planning
+- Electron development guidance
+- Discord Rich Presence implementation guidance
+- Git and GitHub workflow setup
+- Packaging and distribution planning
+- Documentation assistance
+
+All final implementation, testing, validation, deployment, and maintenance decisions remain the responsibility of the project maintainer.
+
+## License
+
+See LICENSE for applicable licensing information.
