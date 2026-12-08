@@ -8,19 +8,11 @@ Dropped Needle Desktop provides a dedicated desktop experience for Dropped Needl
 
 This project is currently under active development and is intended for personal use and testing.
 
-## Original Project
-
-Dropped Needle Desktop is built around the original Dropped Needle project.
-
 ### Original Dropped Needle
 
 GitHub Repository:
 
 https://github.com/DroppedNeedle/DroppedNeedle
-
-All credit for the original Dropped Needle platform belongs to the Dropped Needle project and its contributors.
-
-This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original Dropped Needle project.
 
 ## Current Status
 
@@ -176,13 +168,17 @@ Before any public release:
 
 ### Original Project
 
-Dropped Needle
+GitHub Repository:
 
-https://github.com/DroppedNeedle/DroppedNeedle
+[Dropped Needle](https://github.com/DroppedNeedle/DroppedNeedle)
+
+All credit for the original Dropped Needle platform belongs to the Dropped Needle project and its contributors.
+
+This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original Dropped Needle project.
 
 ### Desktop Client Development
 
-Eric Hunt
+[Eric Hunt](https://github.com/ericmhunt)
 
 ### Development Assistance
 
