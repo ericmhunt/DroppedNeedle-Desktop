@@ -1,7 +1,7 @@
 {
-  "name": "dropped-needle",
+  "name": "dropped-needle-desktop",
   "version": "1.1.0",
-  "description": "Dropped Needle Electron Launcher",
+  "description": "Dropped Needle Electron Launcher for Desktop",
   "main": "main.js",
   "author": "Eric Hunt",
   "license": "ISC",
@@ -14,8 +14,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.ehunt.droppedneedle",
-    "productName": "Dropped Needle",
+    "appId": "io.github.ericmhunt.droppedneedledesktop",
+    "productName": "Dropped Needle Desktop",
     "linux": {
       "target": "AppImage",
       "category": "Audio"
