@@ -82,7 +82,7 @@ async function verifyDroppedNeedleUrl(rawUrl) {
     if (!contentType.includes('text/html') || !hasDroppedNeedleBranding || !hasExpectedAppShell) {
       return {
         valid: false,
-        message: 'This address does not appear to be a DroppedNeedle site.'
+        message: 'DroppedNeedle server not found.'
       };
     }
 

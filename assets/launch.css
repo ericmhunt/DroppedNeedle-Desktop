@@ -127,7 +127,7 @@ body {
 
 .form-container {
   width: min(27rem, calc(100vw - 2rem));
-  padding: 2.4rem 2.5rem 2rem;
+  padding: calc(2.4rem + 5px) 2.5rem calc(2rem + 5px);
   position: relative;
   color: #17221b;
   background: var(--paper);
@@ -194,19 +194,19 @@ input[type='url']::placeholder {
 
 input[type='url']:focus,
 input[type='url'].is-invalid {
-  border-color: #31503a;
-  box-shadow: 0 0 0 3px rgba(183, 243, 91, 0.45);
+  border-color: #1b3325;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #1b3325;
 }
 
 .validation-message {
   display: none;
   position: absolute;
-  top: calc(100% + 0.55rem);
+  top: 100%;
   left: 0;
   z-index: 10;
   max-width: calc(100vw - 4rem);
   padding: 0.9rem 1.25rem;
-  border-radius: 0.45rem;
+  border-radius: 0 0 0.45rem 0.45rem;
   color: #f5f5ee;
   background: #202020;
   box-shadow: 0 0.35rem 0.8rem rgba(0, 0, 0, 0.45);
@@ -216,18 +216,45 @@ input[type='url'].is-invalid {
   white-space: nowrap;
 }
 
-.validation-message::before {
-  content: '';
-  position: absolute;
-  top: -0.45rem;
-  left: 1.25rem;
-  border-right: 0.45rem solid transparent;
-  border-bottom: 0.45rem solid #202020;
-  border-left: 0.45rem solid transparent;
-}
-
 .validation-message.is-visible {
   display: block;
+}
+
+.status-message {
+  display: none;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1.2rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #d56f64;
+  border-radius: 0.4rem;
+  color: #b32028;
+  background: #f3dfda;
+  font-family: 'Inter', Arial, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.status-message.is-visible {
+  display: flex;
+}
+
+.status-message.is-checking {
+  border-color: #8c9c75;
+  color: #31553a;
+  background: #e8eedc;
+}
+
+.status-message svg {
+  flex: 0 0 auto;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 button {
@@ -256,16 +283,6 @@ button:active {
   transform: translateY(1px);
 }
 
-#message {
-  min-height: 1.2em;
-  margin-top: 1rem;
-  color: #31553a;
-  font-family: Arial, sans-serif;
-  font-size: 0.78rem;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
 
 @media (max-width: 520px) {
   .center-container {
@@ -273,6 +290,6 @@ button:active {
   }
 
   .form-container {
-    padding: 2.2rem 1.7rem 1.8rem;
+    padding: calc(2.2rem + 5px) 1.7rem calc(1.8rem + 5px);
   }
 }

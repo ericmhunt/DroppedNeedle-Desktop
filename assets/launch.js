@@ -94,12 +94,18 @@ if (videoLayers.length > 0) {
 const form = document.getElementById('url-form');
 const serverUrlInput = document.getElementById('server-url');
 const validationMessage = document.getElementById('validation-message');
+const statusMessage = document.getElementById('message');
+const statusMessageText = document.getElementById('message-text');
+
+function markInvalidInput() {
+  serverUrlInput.classList.add('is-invalid');
+  serverUrlInput.setAttribute('aria-invalid', 'true');
+}
 
 function showValidationMessage(text) {
   validationMessage.textContent = text;
   validationMessage.classList.add('is-visible');
-  serverUrlInput.classList.add('is-invalid');
-  serverUrlInput.setAttribute('aria-invalid', 'true');
+  markInvalidInput();
 }
 
 function clearValidationMessage() {
@@ -109,45 +115,62 @@ function clearValidationMessage() {
   serverUrlInput.removeAttribute('aria-invalid');
 }
 
-serverUrlInput.addEventListener('input', clearValidationMessage);
+function showStatusMessage(text, type = 'error') {
+  statusMessageText.textContent = text;
+  statusMessage.classList.toggle('is-checking', type === 'checking');
+  statusMessage.classList.add('is-visible');
+}
+
+function clearStatusMessage() {
+  statusMessageText.textContent = '';
+  statusMessage.classList.remove('is-visible', 'is-checking');
+}
+
+serverUrlInput.addEventListener('input', () => {
+  clearValidationMessage();
+  clearStatusMessage();
+});
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
 
-  const message = document.getElementById('message');
   const url = serverUrlInput.value.trim();
 
   if (!url) {
+    clearStatusMessage();
     showValidationMessage('Please fill out this field.');
     serverUrlInput.focus();
     return;
   }
 
   if (!serverUrlInput.validity.valid) {
-    showValidationMessage('Please enter a valid URL.');
+    clearValidationMessage();
+    showStatusMessage('Please enter a valid URL.');
+    markInvalidInput();
     serverUrlInput.focus();
     return;
   }
 
   clearValidationMessage();
-  message.textContent = 'Checking DroppedNeedle site...';
+  showStatusMessage('Checking DroppedNeedle site...', 'checking');
 
   try {
     const verification = await window.serverAPI.verifyServerUrl(url);
 
     if (!verification.valid) {
-      showValidationMessage(verification.message);
-      message.textContent = '';
+      showStatusMessage(verification.message);
+      markInvalidInput();
       serverUrlInput.focus();
       return;
     }
 
     await window.serverAPI.setServerUrl(verification.url);
-    message.textContent = 'URL verified. Loading DroppedNeedle...';
+    showStatusMessage('URL verified. Loading DroppedNeedle...', 'checking');
     window.serverAPI.reloadApp();
   } catch (error) {
     console.error('Unable to save server URL:', error);
-    message.textContent = 'Unable to save the URL. Please try again.';
+    showStatusMessage('Unable to save the URL. Please try again.');
+    markInvalidInput();
   }
 });
 
@@ -155,7 +178,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   const url = await window.serverAPI.getServerUrl();
 
   if (url) {
-    document.getElementById('server-url').value = url;
-    document.getElementById('message').textContent = `Current URL: ${url}`;
+    serverUrlInput.value = url;
   }
 });

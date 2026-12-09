@@ -24,6 +24,14 @@
     </section>
 
     <section class="form-container" aria-label="Server setup">
+      <div id="message" class="status-message" role="alert" aria-live="assertive">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span id="message-text"></span>
+      </div>
       <form id="url-form" novalidate>
         <div class="field-group">
           <label for="server-url">SERVER URL</label>
@@ -40,7 +48,6 @@
         </div>
         <button type="submit">SAVE AND CONTINUE</button>
       </form>
-      <div id="message" role="status" aria-live="polite"></div>
     </section>
   </main>
 
