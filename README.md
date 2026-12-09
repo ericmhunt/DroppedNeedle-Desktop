@@ -83,4 +83,4 @@ All final implementation, testing, validation, deployment, and maintenance decis
 
 ## License
 
-See [LICENSE](https://github.com/ericmhunt/DroppedNeedleDesktop/blob/main/LICENSE) for applicable licensing information.
+See [LICENSE](https://github.com/ericmhunt/DroppedNeedle-Desktop/blob/main/LICENSE) for applicable licensing information.
