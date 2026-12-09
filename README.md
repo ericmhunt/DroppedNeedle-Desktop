@@ -2,6 +2,8 @@
 
 An unofficial Electron desktop wrapper for the DroppedNeedle project.
 
+![DroppedNeedle Desktop launch screen](assets/screenshot.png)
+
 ## About
 
 DroppedNeedle Desktop provides a dedicated desktop experience for your DroppedNeedle music server while adding desktop-focused functionality such as media controls and Discord Rich Presence integration.
