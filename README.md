@@ -9,6 +9,7 @@ DroppedNeedle Desktop provides a dedicated desktop experience for DroppedNeedle 
 ### Features
 
 - Electron desktop application
+- Configurable DroppedNeedle server URL on launch screen
 - Discord Rich Presence integration
 - Track title detection
 - Artist detection
@@ -21,6 +22,23 @@ DroppedNeedle Desktop provides a dedicated desktop experience for DroppedNeedle 
 > [!IMPORTANT]
 > This application requires an existing, working DroppedNeedle installation. The Electron wrapper does not contain, distribute, or install DroppedNeedle and will not function without it.
 
+## Getting Started
+
+Development and builds must be run inside the project's DevBox environment.
+
+```sh
+npm install
+npm start
+```
+
+On first launch, enter the URL of an existing DroppedNeedle installation. The launcher verifies that the address is reachable and returns a DroppedNeedle-style HTML application shell before storing the URL. Future launches use the saved server automatically.
+
+The saved URL is stored in Electron's user data directory. On Linux, the development configuration file is usually:
+
+```text
+~/.config/droppedneedle-desktop/server-config.json
+```
+
 ### Original Project
 
 [Dropped Needle](https://github.com/DroppedNeedle/DroppedNeedle)
@@ -31,8 +49,9 @@ All credit for the original DroppedNeedle platform belongs to the DroppedNeedle 
 
 ### Short Term
 
+- In-app server URL management, including Change URL and Remove URL actions
 - Project cleanup
-- Configuration abstraction
+- Configuration abstraction refinements
 - Build workflow improvements
 - AppImage validation
 
