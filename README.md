@@ -1,40 +1,12 @@
-# Dropped Needle Desktop
+# DroppedNeedle Desktop
 
-An unofficial Electron desktop wrapper for the Dropped Needle project with Discord Rich Presence integration.
+An unofficial Electron desktop wrapper for the DroppedNeedle project with Discord Rich Presence integration.
 
 ## About
 
-Dropped Needle Desktop provides a dedicated desktop experience for Dropped Needle while adding desktop-focused functionality such as Discord Rich Presence integration, MusicBrainz metadata retrieval, and Cover Art Archive artwork support.
+DroppedNeedle Desktop provides a dedicated desktop experience for DroppedNeedle while adding desktop-focused functionality such as Discord Rich Presence integration, MusicBrainz metadata retrieval, and Cover Art Archive artwork support.
 
-This project is currently under active development and is intended for personal use and testing.
-
-### Original Project
-
-GitHub Repository:
-
-[Dropped Needle](https://github.com/DroppedNeedle/DroppedNeedle)
-
-All credit for the original Dropped Needle platform belongs to the Dropped Needle project and its contributors.
-
-This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original Dropped Needle project.
-
-## Current Status
-
-Current internal stable version:
-
-**v1.1.0**
-
-Repository status:
-
-- Private development repository
-- No public releases published
-- Git version control established
-- GitHub integration established
-- Reproducible build verified
-
-## Features
-
-### Currently Working
+### Features
 
 - Electron desktop application
 - Discord Rich Presence integration
@@ -46,104 +18,18 @@ Repository status:
 - Automatic Rich Presence updates when tracks change
 - Rich Presence clearing when playback is paused
 
-### Playback Detection
+> [!IMPORTANT]
+> This application requires an existing, working DroppedNeedle installation. The Electron wrapper does not contain, distribute, or install DroppedNeedle and will not function without it.
 
-Playback state is detected using:
+### Original Project
 
-```javascript
-navigator.mediaSession.playbackState
-```
+[Dropped Needle](https://github.com/DroppedNeedle/DroppedNeedle)
 
-Observed values:
-
-```text
-playing
-paused
-```
-
-When playback is paused, Discord Rich Presence is completely removed using:
-
-```javascript
-await rpc.user.clearActivity();
-```
-
-This behavior was chosen because Discord Listening activities continued displaying playback timers even when timestamps were removed from the activity payload.
-
-## Development Environment
-
-Primary development environment:
-
-- Bazzite KDE
-- Wayland
-- DevBox
-
-### Development Workflow
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Run the application:
-
-```bash
-npm start
-```
-
-Build an AppImage:
-
-```bash
-npm run build
-```
-
-### Reproducibility Status
-
-The application has been successfully:
-
-- Stored in Git
-- Pushed to GitHub
-- Cloned into a clean environment
-- Installed using npm
-- Executed successfully from a fresh clone
-
-## Project Structure
-
-```text
-assets/
-main.js
-preload.js
-package.json
-package-lock.json
-README.md
-```
-
-## Application Identity
-
-```text
-Product Name:
-Dropped Needle Desktop
-
-Package Name:
-dropped-needle-desktop
-
-Application ID:
-io.github.ericmhunt.droppedneedledesktop
-```
-
-## Versioning
-
-Current internal stable tag:
-
-```text
-v1.1.0
-```
-
-The v1.1.0 tag represents the first fully reproducible project milestone.
+All credit for the original DroppedNeedle platform belongs to the DroppedNeedle project and its contributors.  This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original DroppedNeedle project.
 
 ## Roadmap
 
-### Near Term
+### Short Term
 
 - Project cleanup
 - Configuration abstraction
@@ -178,4 +64,4 @@ All final implementation, testing, validation, deployment, and maintenance decis
 
 ## License
 
-See [LICENSE](https://github.com/ericmhunt/DroppedNeedleDesktop/blob/main/LICENSE.md) for applicable licensing information.
+See [LICENSE](https://github.com/ericmhunt/DroppedNeedleDesktop/blob/main/LICENSE) for applicable licensing information.

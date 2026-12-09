@@ -2,6 +2,7 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain } = require('electron');
 const { Client } = require('@xhayper/discord-rpc');
 
+// Discord DroppedNeedle appID
 const clientId = '1578537704897908776';
 
 let rpc = null;
