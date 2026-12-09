@@ -1,43 +1,23 @@
 # DroppedNeedle Desktop
 
-An unofficial Electron desktop wrapper for the DroppedNeedle project with Discord Rich Presence integration.
+An unofficial Electron desktop wrapper for the DroppedNeedle project.
 
 ## About
 
-DroppedNeedle Desktop provides a dedicated desktop experience for DroppedNeedle while adding desktop-focused functionality such as Discord Rich Presence integration, MusicBrainz metadata retrieval, and Cover Art Archive artwork support.
+DroppedNeedle Desktop provides a dedicated desktop experience for your DroppedNeedle music server while adding desktop-focused functionality such as media controls and Discord Rich Presence integration.
 
-### Features
+### Main Features
 
-- Electron desktop application
-- Configurable DroppedNeedle server URL on launch screen
+- Electron powered desktop application
+- Configurable DroppedNeedle server URL on launch
 - Discord Rich Presence integration
-- Track title detection
-- Artist detection
-- MusicBrainz metadata retrieval
-- Cover Art Archive artwork retrieval
+- Artist and Track title detection
+- MusicBrainz cover art metadata retrieval
 - Playback state detection
-- Automatic Rich Presence updates when tracks change
-- Rich Presence clearing when playback is paused
 
 > [!IMPORTANT]
 > This application requires an existing, working DroppedNeedle installation. The Electron wrapper does not contain, distribute, or install DroppedNeedle and will not function without it.
 
-## Getting Started
-
-Development and builds must be run inside the project's DevBox environment.
-
-```sh
-npm install
-npm start
-```
-
-On first launch, enter the URL of an existing DroppedNeedle installation. The launcher verifies that the address is reachable and returns a DroppedNeedle-style HTML application shell before storing the URL. Future launches use the saved server automatically.
-
-The saved URL is stored in Electron's user data directory. On Linux, the development configuration file is usually:
-
-```text
-~/.config/droppedneedle-desktop/server-config.json
-```
 
 ### Original Project
 
