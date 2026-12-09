@@ -1,4 +1,12 @@
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, contextBridge } = require('electron');
+
+contextBridge.exposeInMainWorld('serverAPI', {
+  getServerUrl: () => ipcRenderer.invoke('get-server-url'),
+  verifyServerUrl: (url) => ipcRenderer.invoke('verify-server-url', url),
+  setServerUrl: (url) => ipcRenderer.invoke('set-server-url', url),
+  clearServerUrl: () => ipcRenderer.invoke('clear-server-url'),
+  reloadApp: () => ipcRenderer.send('reload-app')
+});
 
 window.addEventListener('DOMContentLoaded', () => {
   let lastTrack = '';

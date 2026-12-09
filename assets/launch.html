@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DroppedNeedle Desktop - Setup</title>
+  <link rel="stylesheet" href="launch.css">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;800&family=Oswald:wght@700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <video id="bg-video-a" class="background-video" muted playsinline aria-hidden="true"></video>
+  <video id="bg-video-b" class="background-video" muted playsinline aria-hidden="true"></video>
+  <div class="video-shade" aria-hidden="true"></div>
+
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <main class="center-container">
+    <section class="logo-title" aria-labelledby="page-title">
+      <img class="dn-logo" src="icon_launch.png" alt="DN">
+      <h1 id="page-title" class="main-title">DROPPEDNEEDLE</h1>
+      <div class="desktop-label">DESKTOP</div>
+      <div class="green-underline" aria-hidden="true"></div>
+
+    </section>
+
+    <section class="form-container" aria-label="Server setup">
+      <form id="url-form" novalidate>
+        <div class="field-group">
+          <label for="server-url">SERVER URL</label>
+          <input
+            type="url"
+            id="server-url"
+            name="server-url"
+            placeholder="https://your-server.com"
+            autocomplete="url"
+            aria-describedby="validation-message"
+            required
+          >
+          <div id="validation-message" class="validation-message" role="alert"></div>
+        </div>
+        <button type="submit">SAVE AND CONTINUE</button>
+      </form>
+      <div id="message" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script src="launch.js"></script>
+</body>
+</html>
