@@ -3,11 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'"
+  >
   <title>DroppedNeedle Desktop - Setup</title>
+  <!-- The setup page loads only local UI assets plus the hosted font family. -->
   <link rel="stylesheet" href="launch.css">
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;800&family=Oswald:wght@700&display=swap" rel="stylesheet">
 </head>
 <body>
+  <!-- Double-buffered videos and overlays form the animated launch backdrop. -->
   <video id="bg-video-a" class="background-video" muted playsinline aria-hidden="true"></video>
   <video id="bg-video-b" class="background-video" muted playsinline aria-hidden="true"></video>
   <div class="video-shade" aria-hidden="true"></div>
@@ -15,14 +21,16 @@
   <div class="grain-overlay" aria-hidden="true"></div>
 
   <main class="center-container">
+    <!-- Branding is kept separate from the setup form for responsive layout. -->
     <section class="logo-title" aria-labelledby="page-title">
-      <img class="dn-logo" src="icon_launch.png" alt="DN">
+      <img class="dn-logo" src="icon-launch.png" alt="DN">
       <h1 id="page-title" class="main-title">DROPPEDNEEDLE</h1>
       <div class="desktop-label">DESKTOP</div>
       <div class="green-underline" aria-hidden="true"></div>
 
     </section>
 
+    <!-- This form collects and verifies the first DroppedNeedle server URL. -->
     <section class="form-container" aria-label="Server setup">
       <div id="message" class="status-message" role="alert" aria-live="assertive">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -51,6 +59,8 @@
     </section>
   </main>
 
+  <!-- Load the visual background before the form behavior. -->
+  <script src="video-background.js"></script>
   <script src="launch.js"></script>
 </body>
 </html>

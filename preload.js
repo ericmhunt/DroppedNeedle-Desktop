@@ -1,27 +1,86 @@
-const { ipcRenderer, contextBridge } = require('electron');
+const { ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('serverAPI', {
-  getServerUrl: () => ipcRenderer.invoke('get-server-url'),
-  verifyServerUrl: (url) => ipcRenderer.invoke('verify-server-url', url),
-  setServerUrl: (url) => ipcRenderer.invoke('set-server-url', url),
-  clearServerUrl: () => ipcRenderer.invoke('clear-server-url'),
-  reloadApp: () => ipcRenderer.send('reload-app')
-});
+// This preload is used only by the remote server view. It deliberately exposes
+// no configuration or window-control APIs to the wrapped website.
+const externalProtocols = new Set([
+  'http:',
+  'https:',
+  'mailto:',
+  'tel:',
+  'discord:'
+]);
 
+// composedPath also finds anchors rendered inside shadow DOM or through SVG
+// descendants, which ordinary event.target checks can miss.
+function findLinkFromEvent(event) {
+  const eventPath = event.composedPath?.() || [];
+  return eventPath.find(node => node instanceof HTMLAnchorElement) ||
+    event.target?.closest?.('a');
+}
+
+// Some server-side click handlers call preventDefault before opening a link.
+// Capture at window level so those handlers cannot trap an external link inside
+// the embedded view.
+function handleExternalLink(event) {
+  const link = findLinkFromEvent(event);
+  if (!link?.href) return;
+
+  let parsedUrl;
+
+  try {
+    parsedUrl = new URL(link.href, window.location.href);
+  } catch {
+    return;
+  }
+
+  const isHttpLink = ['http:', 'https:'].includes(parsedUrl.protocol);
+  const isExternalHttpLink = isHttpLink && parsedUrl.origin !== window.location.origin;
+  const isExternalProtocol = externalProtocols.has(parsedUrl.protocol) && !isHttpLink;
+
+  if (!isExternalHttpLink && !isExternalProtocol) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  ipcRenderer.send('open-external-url', parsedUrl.toString());
+}
+
+// MediaSession is polled because the wrapped application owns the audio player;
+// the preload observes metadata without modifying the remote page.
 window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('click', handleExternalLink, true);
+  window.addEventListener('auxclick', handleExternalLink, true);
+
   let lastTrack = '';
   let lastPlaybackState = '';
 
   setInterval(() => {
     const metadata = navigator.mediaSession?.metadata;
+    const playbackState = navigator.mediaSession?.playbackState || 'none';
 
-    if (!metadata) return;
+    if (!metadata) {
+      if (lastTrack || lastPlaybackState !== playbackState) {
+        lastTrack = '';
+        lastPlaybackState = playbackState;
+        ipcRenderer.send('track-update', {
+          title: '',
+          artist: '',
+          album: '',
+          artwork: null,
+          paused: true
+        });
+      }
+      return;
+    }
 
-    const playbackState =
-    navigator.mediaSession.playbackState;
-
-    const currentTrack =
-    `${metadata.artist}-${metadata.title}`;
+    const artwork = metadata.artwork?.find(
+      image => image?.src
+    )?.src || null;
+    const currentTrack = JSON.stringify([
+      metadata.artist || '',
+      metadata.title || '',
+      metadata.album || '',
+      artwork
+    ]);
 
     if (
       currentTrack !== lastTrack ||
@@ -30,17 +89,12 @@ window.addEventListener('DOMContentLoaded', () => {
       lastTrack = currentTrack;
       lastPlaybackState = playbackState;
 
-      const artwork =
-      metadata.artwork?.find(
-        img => img?.src
-      )?.src || null;
-
       ipcRenderer.send('track-update', {
         title: metadata.title,
         artist: metadata.artist,
         album: metadata.album,
         artwork,
-        paused: playbackState === 'paused'
+        paused: playbackState !== 'playing'
       });
     }
   }, 1000);

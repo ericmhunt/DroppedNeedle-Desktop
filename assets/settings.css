@@ -1,0 +1,443 @@
+/* Settings overlay palette is intentionally separate from remote-site styles. */
+:root {
+  --app-background: #090e0b;
+  --ink: #17221b;
+  --paper: #f3f1e5;
+  --lime: #b7f35b;
+  --white: #f5f5ee;
+  --muted: #526257;
+  --dark: #202020;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  color: var(--white);
+  background: transparent;
+  font-family: Arial, sans-serif;
+}
+
+/* Translucent backdrop lets the underlying application remain visible. */
+.settings-overlay {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100vh;
+  padding: 2rem 1rem;
+  background: rgba(9, 14, 11, 0.62);
+}
+
+/* The centered card contains the complete local settings experience. */
+.settings-card {
+  position: relative;
+  z-index: 1;
+  width: min(38rem, calc(100vw - 2rem));
+  padding: 2.5rem 2.75rem 2.25rem;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.55);
+  clip-path: polygon(
+    0 1.4%, 4% 2.7%, 8% 1.8%, 12% 2.5%, 17% 1.5%, 22% 2.4%,
+    27% 1.6%, 32% 2.5%, 37% 1.5%, 42% 2.4%, 47% 1.6%, 52% 2.5%,
+    57% 1.7%, 62% 2.4%, 67% 1.5%, 72% 2.5%, 77% 1.7%, 82% 2.4%,
+    87% 1.6%, 92% 2.6%, 96% 1.8%, 100% 3%,
+    100% 97%, 96% 98.4%, 92% 97.4%, 87% 98.3%, 82% 97.5%, 77% 98.4%,
+    72% 97.5%, 67% 98.3%, 62% 97.6%, 57% 98.4%, 52% 97.5%, 47% 98.4%,
+    42% 97.6%, 37% 98.3%, 32% 97.5%, 27% 98.4%, 22% 97.6%, 17% 98.5%,
+    12% 97.5%, 8% 98.3%, 4% 97.4%, 0 98.7%
+  );
+}
+
+.eyebrow {
+  margin: 0 0 0.5rem;
+  color: #42603a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+/* Dismiss control closes the overlay without changing the saved URL. */
+.close-settings-button {
+  position: absolute;
+  top: 1.15rem;
+  right: 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  color: #526257;
+  background: transparent;
+}
+
+.close-settings-button svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.close-settings-button:hover,
+.close-settings-button:focus-visible {
+  color: #1b3325;
+  background: rgba(82, 98, 87, 0.12);
+  outline: none;
+}
+
+h1 {
+  margin: 0;
+  font-family: Impact, 'Arial Narrow', sans-serif;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+
+.intro {
+  max-width: 32rem;
+  margin: 0.85rem 0 1.75rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* URL field and its absolute-positioned validation message. */
+.field-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+label {
+  color: #1b3325;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.url-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+input[type='url'] {
+  min-width: 0;
+  flex: 1;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid #53675a;
+  border-radius: 0.55rem;
+  outline: none;
+  color: #25372c;
+  background: #faf9f0;
+  font: inherit;
+  font-size: 1rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input[type='url']:focus,
+input[type='url'].is-invalid {
+  border-color: #1b3325;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #1b3325;
+}
+
+.validation-message {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  padding: 0.75rem 1rem;
+  border-radius: 0 0 0.45rem 0.45rem;
+  color: var(--white);
+  background: var(--dark);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.validation-message.is-visible {
+  display: block;
+}
+
+/* Verification and persistence feedback is shown inside the card. */
+.status-message {
+  display: none;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #d56f64;
+  border-radius: 0.4rem;
+  color: #b32028;
+  background: #f3dfda;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.status-message.is-visible {
+  display: block;
+}
+
+.status-message.checking {
+  border-color: #8c9c75;
+  color: #31553a;
+  background: #e8eedc;
+}
+
+/* Save and cancel actions are grouped at the end of the URL form. */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  border-radius: 0.55rem;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid #1b3325;
+  outline-offset: 3px;
+}
+
+.primary-button,
+.secondary-button,
+.remove-button {
+  padding: 0.8rem 1rem;
+}
+
+.primary-button {
+  border: 1px solid #42603a;
+  color: #172214;
+  background: var(--lime);
+}
+
+.primary-button:hover {
+  background: #d2ff88;
+}
+
+.primary-button:disabled,
+.primary-button:disabled:hover {
+  cursor: not-allowed;
+  opacity: 0.55;
+  background: var(--lime);
+  box-shadow: none;
+  transform: none;
+}
+
+.secondary-button {
+  border: 1px solid #718078;
+  color: #25372c;
+  background: transparent;
+}
+
+.secondary-button:hover {
+  background: rgba(82, 98, 87, 0.12);
+}
+
+/* Discord preference is visually separated from URL management. */
+.preference-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.75rem;
+  padding: 1.15rem 0;
+  border-top: 1px solid rgba(82, 98, 87, 0.35);
+  border-bottom: 1px solid rgba(82, 98, 87, 0.35);
+}
+
+.preference-copy {
+  min-width: 0;
+}
+
+.preference-copy h2 {
+  margin: 0;
+  color: #1b3325;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.preference-copy p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+/* Custom accessible switch presentation. */
+.toggle-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin: 0;
+  cursor: pointer;
+}
+
+.toggle-control input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.toggle-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 3rem;
+  height: 1.7rem;
+  padding: 0.2rem;
+  border: 1px solid #53675a;
+  border-radius: 999px;
+  background: #d6d9cd;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.toggle-thumb {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: #526257;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transform: translateX(0);
+  transition: background 0.2s, transform 0.2s;
+}
+
+.toggle-control input:checked + .toggle-track {
+  border-color: #42603a;
+  background: var(--lime);
+}
+
+.toggle-control input:checked + .toggle-track .toggle-thumb {
+  background: #17221b;
+  transform: translateX(1.3rem);
+}
+
+.toggle-control input:focus-visible + .toggle-track {
+  outline: 3px solid #1b3325;
+  outline-offset: 3px;
+}
+
+.toggle-control input:disabled + .toggle-track {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+/* Destructive action is visibly red and completes only after a hold. */
+.remove-button {
+  display: inline-flex;
+  flex: 0 0 3rem;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 1px solid rgba(179, 32, 40, 0.35);
+  color: #7f302c;
+  background: transparent;
+}
+
+.remove-button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.remove-button:hover,
+.remove-button:focus-visible {
+  border-color: rgba(179, 32, 40, 0.3);
+  color: #b32028;
+  background: rgba(179, 32, 40, 0.08);
+}
+
+.remove-button:focus-visible {
+  outline: 3px solid #b32028;
+  outline-offset: 3px;
+}
+
+.remove-button.is-holding {
+  animation: delete-hold 2s linear forwards;
+}
+
+.remove-button.is-delete-complete {
+  border-color: #b32028;
+  color: #ffffff;
+  background: #b32028;
+  cursor: wait;
+  transform: scale(1.05);
+}
+
+.remove-button:disabled {
+  cursor: wait;
+}
+
+/* Progressively fill the delete control during the two-second hold. */
+@keyframes delete-hold {
+  0% {
+    border-color: rgba(179, 32, 40, 0.35);
+    color: #7f302c;
+    background: transparent;
+    transform: scale(1);
+  }
+
+  65% {
+    border-color: rgba(179, 32, 40, 0.3);
+    color: #d36b38;
+    background: rgba(179, 32, 40, 0.12);
+    transform: scale(1.03);
+  }
+
+  100% {
+    border-color: #b32028;
+    color: #ffffff;
+    background: #b32028;
+    transform: scale(1.05);
+  }
+}
+
+/* Stack form actions on narrow windows for easier touch interaction. */
+@media (max-width: 520px) {
+  .settings-card {
+    padding: 2.25rem 1.75rem 2rem;
+  }
+
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .primary-button,
+  .secondary-button {
+    width: 100%;
+  }
+}

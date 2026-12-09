@@ -1,0 +1,198 @@
+/* Title-bar colors and dimensions shared by all shell states. */
+:root {
+  --bar-background: #0b100d;
+  --bar-border: rgba(215, 229, 211, 0.16);
+  --bar-text: #f5f5ee;
+  --bar-muted: #b7c1b6;
+  --bar-hover: rgba(245, 245, 238, 0.12);
+  --bar-accent: #b7f35b;
+  --bar-close-hover: #a93636;
+  --bar-height: 40px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  color: var(--bar-text);
+  background: transparent;
+  font-family: Inter, Arial, sans-serif;
+}
+
+/* Frameless-window drag region and compact custom title bar. */
+.titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--bar-height);
+  border-bottom: 1px solid var(--bar-border);
+  background: var(--bar-background);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+/* Launch and settings screens blend the shell into their own backgrounds. */
+.is-launch-state .titlebar {
+  border-bottom: 0;
+  background: transparent;
+}
+
+.is-settings-state .titlebar {
+  border-bottom: 0;
+  background: transparent;
+}
+
+/* Keep the configured URL visible but non-interactive beneath the overlay. */
+.is-settings-state .server-area {
+  visibility: visible;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.server-area[hidden] {
+  display: none !important;
+}
+
+/* Centered configured URL acts as the settings entry point. */
+.server-area {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: calc(100% - 14rem);
+  height: 100%;
+  padding: 0 1rem;
+  border: 0;
+  color: var(--bar-text);
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transform: translateX(-50%);
+  cursor: pointer;
+  transition: color 0.18s ease, text-shadow 0.18s ease;
+  -webkit-app-region: no-drag;
+}
+
+.server-area.is-placeholder {
+  cursor: default;
+  color: var(--bar-text);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.server-area.is-configured:hover,
+.server-area.is-configured:focus-visible {
+  color: var(--bar-accent);
+  text-shadow: 0 0 0.7rem rgba(183, 243, 91, 0.45);
+  outline: none;
+}
+
+.server-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.protocol-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.6rem;
+}
+
+.protocol-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+/* Window controls stay above the URL and remain clickable during settings. */
+.window-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+
+/* Minimize, maximize, and close buttons for the frameless window. */
+.window-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--bar-muted);
+  background: transparent;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.window-button:hover,
+.window-button:focus-visible {
+  color: var(--bar-text);
+  background: var(--bar-hover);
+  outline: none;
+}
+
+.window-button.close-button:hover,
+.window-button.close-button:focus-visible {
+  color: #ffffff;
+  background: var(--bar-close-hover);
+}
+
+.window-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+/* Reserve the area below the title bar for the remote WebContentsView. */
+.shell-underlay {
+  position: fixed;
+  inset: var(--bar-height) 0 0;
+  background: #090e0b;
+}
+
+/* Reduce URL and control widths on compact windows. */
+@media (max-width: 640px) {
+  .server-area {
+    max-width: calc(100% - 12rem);
+    padding-inline: 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  .window-button {
+    width: 2.8rem;
+  }
+}

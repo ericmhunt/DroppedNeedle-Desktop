@@ -4,6 +4,7 @@
   "description": "DroppedNeedle Electron Launcher for Desktop",
   "main": "main.js",
   "author": "Eric Hunt",
+  "desktopName": "io.github.ericmhunt.droppedneedle-desktop",
   "license": "ISC",
   "scripts": {
     "start": "electron .",
@@ -16,9 +17,12 @@
   "build": {
     "appId": "io.github.ericmhunt.droppedneedle-desktop",
     "productName": "DroppedNeedle Desktop",
+    "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
     "linux": {
       "target": "AppImage",
-      "category": "Audio"
+      "category": "Audio",
+      "icon": "assets/icon-square.png",
+      "syncDesktopName": true
     }
   },
   "dependencies": {

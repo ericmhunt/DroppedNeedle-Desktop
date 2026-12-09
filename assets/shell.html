@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'"
+  >
+  <title>DroppedNeedle Desktop</title>
+  <!-- The shell is local UI; remote content is rendered beneath it by Electron. -->
+  <link rel="stylesheet" href="shell.css">
+</head>
+<body>
+  <!-- The frameless-window title bar owns URL navigation and window controls. -->
+  <header class="titlebar">
+    <button
+      id="server-area"
+      class="server-area is-placeholder"
+      type="button"
+      aria-live="polite"
+      aria-label="DroppedNeedle Desktop"
+      hidden
+    >
+      <span id="protocol-icon" class="protocol-icon" aria-hidden="true"></span>
+      <span id="server-text" class="server-text"></span>
+    </button>
+
+    <nav class="window-actions" aria-label="Window controls">
+      <button
+        id="minimize-button"
+        class="window-button"
+        type="button"
+        aria-label="Minimize window"
+        title="Minimize"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M5 12h14"></path>
+        </svg>
+      </button>
+
+      <button
+        id="maximize-button"
+        class="window-button"
+        type="button"
+        aria-label="Maximize window"
+        title="Maximize"
+      >
+        <svg id="maximize-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M5 5h14v14H5z"></path>
+        </svg>
+      </button>
+
+      <button
+        id="close-button"
+        class="window-button close-button"
+        type="button"
+        aria-label="Close DroppedNeedle Desktop"
+        title="Close"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="m6 6 12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Electron positions the remote WebContentsView below this shell region. -->
+  <main class="shell-underlay" aria-hidden="true"></main>
+
+  <!-- Shell behavior is kept separate from the remote website renderer. -->
+  <script src="shell.js"></script>
+</body>
+</html>

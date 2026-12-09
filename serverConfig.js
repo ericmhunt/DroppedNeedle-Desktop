@@ -4,21 +4,76 @@ const path = require('path');
 
 const configPath = path.join(app.getPath('userData'), 'server-config.json');
 
-function getServerUrl() {
+// Configuration is intentionally kept outside the application bundle so an
+// AppImage update does not overwrite the user's server and Discord settings.
+function readConfig() {
   try {
-    const data = fs.readFileSync(configPath, 'utf-8');
-    return JSON.parse(data).url || null;
+    const data = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return {};
+    }
+
+    return data;
   } catch {
-    return null;
+    return {};
   }
 }
 
+// Write a temporary file and rename it into place so an interrupted write does
+// not leave a partially written JSON configuration behind.
+function writeConfig(data) {
+  const temporaryPath = `${configPath}.tmp`;
+  fs.writeFileSync(temporaryPath, JSON.stringify(data), {
+    encoding: 'utf-8',
+    mode: 0o600
+  });
+  fs.chmodSync(temporaryPath, 0o600);
+  fs.renameSync(temporaryPath, configPath);
+}
+
+function getServerUrl() {
+  const url = readConfig().url;
+  return typeof url === 'string' && url ? url : null;
+}
+
 function setServerUrl(url) {
-  fs.writeFileSync(configPath, JSON.stringify({ url }), 'utf-8');
+  writeConfig({
+    ...readConfig(),
+    url
+  });
 }
 
+// Removing the URL preserves unrelated preferences, such as the Discord toggle.
 function clearServerUrl() {
-  if (fs.existsSync(configPath)) fs.unlinkSync(configPath);
+  const data = readConfig();
+  delete data.url;
+
+  if (Object.keys(data).length === 0) {
+    if (fs.existsSync(configPath)) fs.unlinkSync(configPath);
+    return;
+  }
+
+  writeConfig(data);
 }
 
-module.exports = { getServerUrl, setServerUrl, clearServerUrl };
+// Existing installations default to enabled for backwards compatibility;
+// only an explicit false value disables Rich Presence.
+function getDiscordRichPresenceEnabled() {
+  return readConfig().discordRichPresence !== false;
+}
+
+function setDiscordRichPresenceEnabled(enabled) {
+  writeConfig({
+    ...readConfig(),
+    discordRichPresence: Boolean(enabled)
+  });
+}
+
+module.exports = {
+  getServerUrl,
+  setServerUrl,
+  clearServerUrl,
+  getDiscordRichPresenceEnabled,
+  setDiscordRichPresenceEnabled
+};
