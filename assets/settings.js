@@ -8,6 +8,26 @@ const closeSettingsButton = document.getElementById('close-settings-button');
 const cancelButton = document.getElementById('cancel-button');
 const discordPresenceToggle = document.getElementById('discord-presence-toggle');
 const removeButton = document.getElementById('remove-button');
+const appVersion = document.getElementById('app-version');
+
+// Read the packaged version through the trusted local preload bridge so the
+// settings footer stays synchronized with package.json and release builds.
+appVersion.addEventListener('click', event => {
+  event.preventDefault();
+  window.serverAPI.openReleaseNotes().catch(error => {
+    console.error('Unable to open release notes:', error);
+  });
+});
+
+window.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const version = await window.serverAPI.getAppVersion();
+    appVersion.textContent = `v${version}`;
+    appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop v${version} release notes`);
+  } catch (error) {
+    console.error('Unable to load application version:', error);
+  }
+});
 
 // Deletion is intentionally a hold action to prevent accidental removal.
 const DELETE_HOLD_DURATION = 2000;

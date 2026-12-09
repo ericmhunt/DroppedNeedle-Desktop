@@ -2,6 +2,8 @@
 
 An unofficial Electron desktop wrapper for the DroppedNeedle project.
 
+**Current release:** [`1.3.1`](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/tag/v1.3.1)
+
 ![DroppedNeedle Desktop launch screen](assets/screenshot.png)
 
 ## About
@@ -30,7 +32,7 @@ The first launch displays the server setup screen. Enter the URL of a reachable 
 
 ## Settings and configuration
 
-After a server is configured, you can adjust the settings by clicking the URL in the center of the top bar. The Verify and Change button is disabled until the URL differs from the saved value. Closing Settings with the X or Cancel button leaves the saved URL unchanged.
+After a server is configured, you can adjust the settings by clicking the URL in the center of the top bar. The Verify and Change button is disabled until the URL differs from the saved value. Closing Settings with the X or Cancel button leaves the saved URL unchanged. The current application version is shown in the footer area of the setup and Settings screens and links to the matching GitHub release notes.
 
 To remove a saved server, press and hold the red trash button for two seconds. Releasing it early cancels the action.
 

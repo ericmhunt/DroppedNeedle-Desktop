@@ -1,6 +1,6 @@
-# DroppedNeedle Desktop 1.3.0
+# DroppedNeedle Desktop 1.3.1
 
-Initial release of the DroppedNeedle Desktop Electron wrapper for Linux.
+Maintenance release of the DroppedNeedle Desktop Electron wrapper for Linux. This release adds the current application version to the annotated footer areas of the setup and Settings screens while keeping the version sourced from the packaged application metadata.
 
 ## Highlights
 
@@ -16,6 +16,8 @@ Initial release of the DroppedNeedle Desktop Electron wrapper for Linux.
 - External links from the wrapped DroppedNeedle site open in the system browser.
 - Atomic configuration writes with user-only permissions where supported.
 - Updated launcher artwork, application icons, and README screenshot.
+- Displays the current version in the setup and Settings footer areas.
+- Makes both footer version labels links to the matching GitHub release notes.
 
 ## Requirements
 
@@ -25,29 +27,37 @@ Initial release of the DroppedNeedle Desktop Electron wrapper for Linux.
 
 ## Installation
 
-Download `DroppedNeedle-Desktop-1.3.0.AppImage`, make it executable, and launch it:
+Download `DroppedNeedle-Desktop-1.3.1.AppImage`, make it executable, and launch it:
 
 ```sh
-chmod +x DroppedNeedle-Desktop-1.3.0.AppImage
-./DroppedNeedle-Desktop-1.3.0.AppImage
+chmod +x DroppedNeedle-Desktop-1.3.1.AppImage
+./DroppedNeedle-Desktop-1.3.1.AppImage
 ```
 
 On first launch, enter the URL of an existing DroppedNeedle server. The URL is verified before it is saved.
 
 ## Validation
 
-The release AppImage was built successfully and manually smoke-tested for setup, Settings, URL-change protection, hold-to-delete, Discord updates, external links, and application shutdown.
+The 1.3.1 AppImage was built successfully and startup-tested; Electron reached the application window and Discord initialization completed successfully. The full setup, Settings, URL-change protection, hold-to-delete, Discord update, external-link, and shutdown suite was previously completed against the unchanged 1.3.0 functionality.
 
 ## Security review
 
-The release was reviewed for Electron isolation, IPC authorization, navigation handling, external URL schemes, configuration permissions, package scripts, and suspicious or obfuscated code. The remote view uses context isolation with Node integration disabled, exposes no local configuration APIs, and only allows explicitly supported external schemes. Production dependencies report zero npm audit vulnerabilities.
+The release was reviewed for Electron isolation, including the new version IPC handler, IPC authorization, navigation handling, external URL schemes, configuration permissions, package scripts, and suspicious or obfuscated code. The remote view uses context isolation with Node integration disabled, exposes no local configuration APIs, and only allows explicitly supported external schemes. Production dependencies report zero npm audit vulnerabilities.
 
 Server verification intentionally connects to the user-provided address and follows up to five HTTP redirects so local and hosted DroppedNeedle installations can be configured. Users should only enter trusted server URLs.
+
+Artifact size: `147078218` bytes
 
 SHA-256:
 
 ```text
-5217b6716a6508d7e927433a8ed1cb460e21228584b0314b07482cedc69eede4
+dd1d0ecad59e85a8ea375bb149a1b2d7ce9ad6912f6e561dd0ab89d1df22c089
+```
+
+The matching `latest-linux.yml` metadata records this AppImage filename, size, and SHA-512 value:
+
+```text
+dOq3liLIjjLbFYbuWX0wV0YfUDPi7cGanrpvOnnTgaZNvph6/r+JvAuuJooHc95egbGWLUPf9njPjkNHLHKtEQ==
 ```
 
 ## Important note

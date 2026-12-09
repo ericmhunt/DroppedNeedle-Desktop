@@ -4,6 +4,26 @@ const serverUrlInput = document.getElementById('server-url');
 const validationMessage = document.getElementById('validation-message');
 const statusMessage = document.getElementById('message');
 const statusMessageText = document.getElementById('message-text');
+const appVersion = document.getElementById('app-version');
+
+// Read the packaged version through the trusted local preload bridge so the
+// launch footer stays synchronized with package.json and release builds.
+appVersion.addEventListener('click', event => {
+  event.preventDefault();
+  window.serverAPI.openReleaseNotes().catch(error => {
+    console.error('Unable to open release notes:', error);
+  });
+});
+
+window.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const version = await window.serverAPI.getAppVersion();
+    appVersion.textContent = `v${version}`;
+    appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop v${version} release notes`);
+  } catch (error) {
+    console.error('Unable to load application version:', error);
+  }
+});
 
 // Validation and status helpers keep browser errors and verification feedback
 // visually separate while sharing the same input state.

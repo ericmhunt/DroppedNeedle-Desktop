@@ -519,6 +519,24 @@ function registerIpcHandlers() {
     return getServerState();
   });
 
+  ipcMain.handle('get-app-version', event => {
+    if (!isLocalContentSender(event.sender)) {
+      throw new Error('Unauthorized application version request.');
+    }
+
+    return app.getVersion();
+  });
+
+  ipcMain.handle('open-release-notes', event => {
+    if (!isLocalContentSender(event.sender)) {
+      throw new Error('Unauthorized release notes request.');
+    }
+
+    const releaseUrl = `https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/tag/v${encodeURIComponent(app.getVersion())}`;
+    openExternalUrl(releaseUrl);
+    return true;
+  });
+
   ipcMain.handle('get-server-url', event => {
     if (!isLocalContentSender(event.sender)) {
       throw new Error('Unauthorized server URL request.');
