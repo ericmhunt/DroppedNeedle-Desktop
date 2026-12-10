@@ -1,88 +1,61 @@
 # DroppedNeedle Desktop
 
-An unofficial Electron desktop wrapper for the DroppedNeedle project.
-
-**Current release:** [`1.4.0`](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/tag/v1.4.0)
+An unofficial desktop app for connecting to an existing DroppedNeedle music server.
 
 ![DroppedNeedle Desktop launch screen](assets/screenshot.png)
 
-## About
+**Version 1.4.0 downloads:** [GitHub Releases](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases)
 
-DroppedNeedle Desktop provides a dedicated desktop experience for your DroppedNeedle music server while adding desktop-focused functionality such as media controls and Discord Rich Presence integration.
+## Features
 
-### Key Features
+- Configure and verify a DroppedNeedle server URL.
+- Discord Rich Presence with track and playback details.
+- Linux x64 AppImage and `tar.gz` packages; Windows x64 installer.
+- External links open in your system browser.
 
-- Frameless Electron desktop window with custom window controls
-- Configurable DroppedNeedle server URL supporting HTTP and HTTPS
-- Discord Rich Presence with playback and track metadata
-
-> [!IMPORTANT]
-> This application requires an existing, working DroppedNeedle installation. The Electron wrapper does not contain, distribute, or install DroppedNeedle and will not function without it.
+> DroppedNeedle Desktop does not include or install the DroppedNeedle server. You need a reachable server to use the app.
 
 ## Installation
 
-Download the package for your operating system from the project's release page.
+Download the package for your operating system from [GitHub Releases](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases).
 
-On Linux, make the AppImage executable and launch it:
+### Linux AppImage
+
+Make the file executable, then launch it:
 
 ```sh
-chmod +x DroppedNeedle-Desktop-<version>.AppImage
-./DroppedNeedle-Desktop-<version>.AppImage
+chmod +x DroppedNeedle-Desktop-1.4.0.AppImage
+./DroppedNeedle-Desktop-1.4.0.AppImage
 ```
 
-On Windows, run `DroppedNeedle-Desktop-<version>.exe` and follow the installer prompts.
+### Linux tar.gz
 
-The first launch displays the server setup screen. Enter the URL of a reachable DroppedNeedle server. The URL is verified before it is saved.
+Extract the archive to a permanent folder and run the app:
 
-## Settings and configuration
+```sh
+mkdir -p "$HOME/Applications"
+tar -xzf DroppedNeedle-Desktop-1.4.0.tar.gz -C "$HOME/Applications"
+"$HOME/Applications/DroppedNeedle-Desktop-1.4.0/droppedneedle-desktop"
+```
 
-After a server is configured, you can adjust the settings by clicking the URL in the center of the top bar. The Verify and Change button is disabled until the URL differs from the saved value. Closing Settings with the X or Cancel button leaves the saved URL unchanged. The current application version is shown in the footer area of the setup and Settings screens and links to the matching GitHub release notes.
+The first launch creates a per-user app-menu shortcut. Keep the extracted folder in place so the shortcut continues to work.
 
-To remove a saved server, press and hold the red trash button for two seconds. Releasing it early cancels the action.
+### Windows
 
-Discord Rich Presence can be enabled or disabled from Settings. Enabling it immediately publishes the currently cached track when one is already playing; starting or stopping another track is not required.
+Run `DroppedNeedle-Desktop-1.4.0.exe` and follow the installer prompts. The installer is unsigned, so Windows may show an Unknown Publisher warning.
 
-The configuration is stored in the Electron user-data directory as `server-config.json`. It contains the saved server URL and the Discord Rich Presence preference. The file is written with user-only permissions where supported.
+## First launch and settings
+
+Enter a reachable `http://` or `https://` server URL and verify it before saving. To change the server later, click its address in the app's title bar. Discord Rich Presence can be turned on or off in Settings; Discord must be running in the same desktop session.
 
 ## Troubleshooting
 
-- **The server cannot be verified:** Confirm that the URL uses `http://` or `https://`, is reachable from this computer, and loads the DroppedNeedle application rather than a proxy or login page.
-- **The server is offline:** The saved URL is retained. Restart or reload the application after the server is available again.
-- **Discord does not show activity:** Discord must be running on the same desktop session. Check that Rich Presence is enabled in Settings and that a track is actively playing.
-- **External links:** Links that leave the configured server origin are opened by the system browser instead of navigating the embedded application view.
+- **The server cannot be verified:** Check the URL and confirm the server is reachable from your computer.
+- **Discord shows no activity:** Make sure Discord is running, Rich Presence is enabled, and a track is playing.
+- **Windows shows an Unknown Publisher warning:** The 1.4.0 installer is unsigned. Download it only from the project's GitHub Releases page.
 
-## Original Project
+## About the project
 
-[Dropped Needle](https://github.com/DroppedNeedle/DroppedNeedle)
+DroppedNeedle Desktop is an independent wrapper and is not affiliated with or maintained by the [DroppedNeedle project](https://github.com/DroppedNeedle/DroppedNeedle). See [LICENSE](https://github.com/ericmhunt/DroppedNeedle-Desktop/blob/main/LICENSE) for licensing information.
 
-All credit for the original DroppedNeedle platform belongs to the DroppedNeedle project and its contributors. This desktop application is an independent Electron-based wrapper and is not affiliated with or maintained by the original DroppedNeedle project.
-
-## Roadmap
-
-- Flatpak packaging
-- Discord IPC validation inside Flatpak
-- Distribution testing
-- Optional Flathub evaluation
-
-## Credits
-
-### Maintainer
-
-[Eric Hunt](https://github.com/ericmhunt)
-
-### Acknowledgements
-
-Microsoft Copilot was used as a development assistant for:
-
-- Project planning
-- Electron development guidance
-- Discord Rich Presence implementation guidance
-- Git and GitHub workflow setup
-- Packaging and distribution planning
-- Documentation assistance
-
-All final implementation, testing, validation, deployment, and maintenance decisions remain the responsibility of the project maintainer.
-
-## License
-
-See [LICENSE](https://github.com/ericmhunt/DroppedNeedle-Desktop/blob/main/LICENSE) for applicable licensing information.
+Maintained by [Eric Hunt](https://github.com/ericmhunt). Microsoft Copilot assisted with development; implementation and release decisions remain with the maintainer.

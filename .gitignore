@@ -1,6 +1,7 @@
 node_modules/
 
 dist/
+/DroppedNeedle-Desktop-*/
 
 *.log
 

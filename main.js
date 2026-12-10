@@ -9,12 +9,16 @@ const {
 const { Client } = require('@xhayper/discord-rpc');
 const axios = require('axios');
 const serverConfig = require('./serverConfig');
+const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
 
 // Discord DroppedNeedle appID
 const clientId = '1578537704897908776';
+const applicationTitle = 'DroppedNeedle Desktop';
+const desktopEntryId = 'io.github.ericmhunt.droppedneedle-desktop';
+const desktopEntryName = `${desktopEntryId}.desktop`;
 const topBarHeight = 40;
 
 let mainWindow = null;
@@ -254,7 +258,7 @@ function getServerState() {
   if (!url) {
     return {
       configured: false,
-      title: 'DroppedNeedle Desktop',
+      title: applicationTitle,
       url: null,
       protocol: null,
       displayUrl: null
@@ -267,7 +271,7 @@ function getServerState() {
 
     return {
       configured: true,
-      title: 'DroppedNeedle Desktop',
+      title: applicationTitle,
       url,
       protocol: parsedUrl.protocol.replace(':', ''),
       displayUrl: `${parsedUrl.host}${pathname}`
@@ -275,7 +279,7 @@ function getServerState() {
   } catch {
     return {
       configured: true,
-      title: 'DroppedNeedle Desktop',
+      title: applicationTitle,
       url,
       protocol: null,
       displayUrl: url.replace(/^https?:\/\//i, '')
@@ -488,8 +492,14 @@ function sendSettingsState(open) {
 }
 
 function sendServerState() {
+  const state = getServerState();
+
+  if (mainWindow) {
+    mainWindow.setTitle(state.configured ? state.displayUrl : applicationTitle);
+  }
+
   if (shellView && !shellView.webContents.isDestroyed()) {
-    shellView.webContents.send('server-state', getServerState());
+    shellView.webContents.send('server-state', state);
   }
 }
 
@@ -664,7 +674,7 @@ function createWindow() {
     height: 900,
     minWidth: 800,
     minHeight: 500,
-    title: 'DroppedNeedle Desktop',
+    title: applicationTitle,
     icon: path.join(__dirname, 'assets', 'icon-square.png'),
     autoHideMenuBar: true,
     frame: false,
@@ -695,6 +705,47 @@ function createWindow() {
   mainWindow.contentView.addChildView(shell);
   shell.webContents.loadFile(path.join(__dirname, 'assets', 'shell.html'));
   loadConfiguredContent();
+}
+
+// Register a per-user launcher for packaged Linux runs so desktop shells can
+// resolve the runtime app ID to the friendly name and icon.
+if (process.platform === 'linux') {
+  app.setDesktopName(desktopEntryName);
+
+  // APPIMAGE is the outer image path; process.execPath is the tar package binary.
+  const executablePath = process.env.APPIMAGE
+    ? path.resolve(process.env.APPIMAGE)
+    : (app.isPackaged ? process.execPath : null);
+
+  if (executablePath) {
+    try {
+      const xdgDataHome = process.env.XDG_DATA_HOME;
+      const dataHome = xdgDataHome && path.isAbsolute(xdgDataHome)
+        ? xdgDataHome
+        : path.join(app.getPath('home'), '.local', 'share');
+      const result = registerLinuxDesktopEntry({
+        executablePath,
+        dataHome,
+        iconSource: path.join(__dirname, 'assets', 'icon-square.png'),
+        desktopEntryId,
+        displayName: applicationTitle,
+        description: 'DroppedNeedle desktop music client',
+        // A generated desktop launcher can pass this flag; direct file launches cannot.
+        execArguments: process.env.APPIMAGE
+          ? ['--appimage-extract-and-run']
+          : []
+      });
+
+      if (!result.registered) {
+        console.warn(
+          'Unable to register the DroppedNeedle Linux desktop entry:',
+          result.reason
+        );
+      }
+    } catch (error) {
+      console.warn('Unable to register the DroppedNeedle Linux desktop entry:', error);
+    }
+  }
 }
 
 // Register handlers before creating views so renderer startup cannot race IPC
