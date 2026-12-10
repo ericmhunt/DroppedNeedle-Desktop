@@ -362,6 +362,9 @@ function createRemoteView(url) {
       preload: path.join(__dirname, 'preload.js')
     }
   });
+  view.webContents.on('dom-ready', () => {
+    view.webContents.send('remote-window-focus', Boolean(mainWindow?.isFocused()));
+  });
   const remoteOrigin = new URL(url).origin;
   const isSameOrigin = navigationUrl => {
     try {
@@ -727,6 +730,12 @@ function createWindow() {
   });
 
   mainWindow.on('resize', layoutViews);
+  mainWindow.on('focus', () => {
+    remoteView?.webContents.send('remote-window-focus', true);
+  });
+  mainWindow.on('blur', () => {
+    remoteView?.webContents.send('remote-window-focus', false);
+  });
   mainWindow.on('maximize', () => {
     shellView?.webContents.send('window-state', { maximized: true });
   });
