@@ -1,6 +1,49 @@
-# DroppedNeedle Desktop 1.4.0
+# DroppedNeedle Desktop — Unreleased (next version TBD)
 
-Feature and compatibility release of the DroppedNeedle Desktop Electron wrapper for Linux and Windows. This release adds Windows NSIS packaging, bundles a static AppImage runtime for Linux systems without host FUSE, and fixes shutdown cleanup when the Electron window closes.
+The package version is `1.4.0`, but these changes are still unreleased. As of 2026-12-10, the latest public GitHub release/tag is `v1.3.1`, which contains the Linux AppImage only; no `v1.4.0` tag or release exists. The artifacts below are local build outputs. Complete validation before tagging and publishing `v1.4.0`.
+
+## Linux distribution and desktop integration
+
+- Add an extracted Linux `tar.gz` package alongside the AppImage.
+- Register a managed per-user desktop launcher and icon for both Linux package formats. They share the desktop-entry ID, and the launcher points to whichever package was most recently launched; unrelated user-created entries are left untouched.
+- Make generated AppImage menu launches use `--appimage-extract-and-run`; tar launchers point directly to the extracted executable.
+- Preserve the friendly application name and icon while displaying the configured server host as the window title.
+
+## KDE validation and discoveries
+
+- On Bazzite KDE, launching the extracted tar package through its generated Applications-menu entry displays one System Monitor application entry. Launching the raw tar executable directly may show both a path row and a friendly app row, but the process tree contains one top-level DroppedNeedle process.
+- AppImage `--appimage-extract-and-run` avoids the extra runtime process row. The generated AppImage menu launcher includes this option; direct file-manager launches do not.
+- A valid generated launcher was initially missing from KDE's menu because the exact desktop-entry ID had been explicitly excluded in the menu editor. Removed only that exclusion and refreshed the cache with `kbuildsycoca6 --noincremental`; this was a menu configuration issue, not an application registration defect.
+
+## Windows installer, Wine fix, and signing
+
+- The initial local 1.4.0 NSIS build falsely reports that DroppedNeedle is running under Wine. Electron Builder's template sees Wine's PowerShell stub as available, then calls unsupported `Get-CimInstance` and `Stop-Process`; clicking OK only dismisses/retries the prompt and cannot close a process.
+- Configure `build/installer.nsh` through `build.nsis.include`. Its `customCheckAppRunning` hook detects Wine through `ntdll!wine_get_version` and marks PowerShell unavailable so Electron Builder uses its existing `tasklist`/`taskkill` fallback. Native Windows retains the default PowerShell process-path detection and close behavior. Do not patch `node_modules`.
+- Rebuilt `DroppedNeedle-Desktop-1.4.0.exe` with Electron Builder 26.18.0 / Wine 11.23 in the Fedora 45 `devbox`; it completed a silent install in a fresh, isolated Wine prefix. This is Wine-only validation, not native Windows validation. The test prefix was removed afterward.
+- The local 1.4.0 app's version-footer link targets the matching GitHub release tag and will not resolve until `v1.4.0` is created.
+- No Authenticode certificate is configured, so the installer is unsigned. For a signed release, obtain a trusted code-signing certificate for the publisher identity and configure Electron Builder's signing credentials securely (for example, `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` or the certificate provider's signing integration). Do not commit certificate files or passwords. Signing changes the artifact hashes and does not guarantee immediate SmartScreen reputation.
+- Native Windows install/runtime/signature verification remains outstanding. The patched same-version EXE is a local candidate artifact and has not been published; the latest public release remains `v1.3.1`.
+
+## Current local artifacts (not published)
+
+These fingerprints identify the local `dist/` outputs built from the current worktree on 2026-12-10. The AppImage and EXE sizes/SHA-512 values were checked against `latest-linux.yml` and `latest.yml`. Rebuilding or signing changes the corresponding fingerprints.
+
+| Artifact | Size | SHA-256 |
+| --- | ---: | --- |
+| `DroppedNeedle-Desktop-1.4.0.AppImage` | 139195721 bytes | `a9f75f2b2039865ec0fb0162f4fda112c2e7486d79f139f895b40629d70a2384` |
+| `DroppedNeedle-Desktop-1.4.0.tar.gz` | 141448810 bytes | `bebc5c1903f53234749a7d1d487314b939ccdc639358cc0779bc3744c6f9c6a8` |
+| `DroppedNeedle-Desktop-1.4.0.exe` | 141979467 bytes | `3f7eb7c79cc7c12efbfbfd6efff76a7d2a8177eb35effa567228c31954ddeb08` |
+
+## Packaging and remaining validation
+
+- `npm run build` builds the Linux AppImage and tar.gz; `npm run build -- --win` builds the Windows NSIS installer. Update metadata is written to `dist/latest-linux.yml` and `dist/latest.yml`.
+- Flatpak packaging and broader distribution testing remain separate validation items.
+
+---
+
+# DroppedNeedle Desktop 1.4.0 — draft (unreleased)
+
+Draft feature and compatibility release notes for the local 1.4.0 package version. This planned release adds Windows NSIS packaging, bundles a static AppImage runtime for Linux systems without host FUSE, and fixes shutdown cleanup when the Electron window closes.
 
 ## Highlights
 
@@ -43,7 +86,7 @@ On first launch, enter the URL of an existing DroppedNeedle server. The URL is v
 
 ## Validation
 
-The 1.4.0 Linux AppImage was built and startup-tested during release validation. The JavaScript syntax checks, dependency checks, and packaging validation passed. The Windows NSIS configuration was reviewed, but the Windows installer requires validation on Windows or a Linux environment with Wine.
+The local 1.4.0 Linux AppImage was built and startup-tested. JavaScript syntax checks, dependency checks, and packaging validation passed. The patched Windows NSIS installer cross-built and completed a silent install in a fresh Wine 11.23 prefix. Native Windows installation/runtime/signature validation remains outstanding.
 
 ## Security review
 
@@ -51,19 +94,7 @@ The release was reviewed for Electron isolation, including the new version IPC h
 
 Server verification intentionally connects to the user-provided address and follows up to five HTTP redirects so local and hosted DroppedNeedle installations can be configured. Users should only enter trusted server URLs.
 
-Artifact size: `139191833` bytes
-
-SHA-256:
-
-```text
-d20eb7d0244845f2e55a3c79c961f8a1ec67d159b58d19ca2bc119fedff139b6
-```
-
-The matching `latest-linux.yml` metadata records this AppImage filename, size, and SHA-512 value:
-
-```text
-VTuUw3DghCmXJDgd5kUZdFlkbSdq8MA/KlglupKOg8UG536f+LEji8+LkWkabo0TYTWGEBM8w3WNFNWRO24oSQ==
-```
+The current local AppImage size and fingerprint are listed in the unreleased artifact table above; that table supersedes earlier draft-build metadata. The current `latest-linux.yml` size and SHA-512 match the local AppImage.
 
 ## Important note
 

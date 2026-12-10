@@ -22,7 +22,7 @@
       "appimage": "1.0.3"
     },
     "linux": {
-      "target": "AppImage",
+      "target": ["AppImage", "tar.gz"],
       "category": "Audio",
       "icon": "assets/icon-square.png",
       "syncDesktopName": true
@@ -30,6 +30,9 @@
     "win": {
       "target": "nsis",
       "icon": "assets/icon-square.png"
+    },
+    "nsis": {
+      "include": "build/installer.nsh"
     }
   },
   "dependencies": {
