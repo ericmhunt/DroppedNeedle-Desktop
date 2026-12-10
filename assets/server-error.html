@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'"
+  >
+  <title>Server unavailable - DroppedNeedle Desktop</title>
+  <link rel="stylesheet" href="launch.css">
+  <link rel="stylesheet" href="server-error.css">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;800&family=Oswald:wght@700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <video id="bg-video-a" class="background-video" muted playsinline aria-hidden="true"></video>
+  <video id="bg-video-b" class="background-video" muted playsinline aria-hidden="true"></video>
+  <div class="video-shade" aria-hidden="true"></div>
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <main class="error-screen">
+
+    <section class="error-content" aria-labelledby="error-label">
+      <p class="error-eyebrow">SERVER CONNECTION LOST</p>
+      <p id="error-code" class="error-code" aria-label="HTTP 502">502</p>
+      <h1 id="error-label" class="error-label">BAD GATEWAY</h1>
+      <p id="error-message" class="error-message">
+        A gateway could not reach DroppedNeedle.
+      </p>
+      <p class="retry-message">
+        Automatic reconnection in progress.<span id="reconnection-dots" class="reconnection-dots" aria-hidden="true">.</span>
+      </p>
+
+      <button
+        id="reset-server-button"
+        class="reset-server-button"
+        type="button"
+        aria-label="Hold to reset the saved server URL"
+      >
+        <span class="reset-title">HOLD TO RESET SERVER URL</span>
+      </button>
+      <p id="reset-status" class="reset-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script src="video-background.js"></script>
+  <script src="server-error.js"></script>
+</body>
+</html>

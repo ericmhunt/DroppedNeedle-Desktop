@@ -1,3 +1,34 @@
+# DroppedNeedle Desktop 1.5.0
+
+Server recovery and interaction polish release for the DroppedNeedle Desktop wrapper.
+
+## Highlights
+
+- Detects a DroppedNeedle server outage, displays a local recovery screen, and checks for recovery every 15 seconds. The recovery screen closes Settings so it cannot remain layered over the outage page.
+- Automatically returns to the server when it responds again; holding the reset control for two seconds clears the saved server URL.
+- The outage screen reports the server error and reconnection state without the logo or title branding.
+- Launch and Settings action buttons are 46px tall. The launch page uses the green Desktop label and no longer shows the green underline.
+- Opening a second app instance focuses the existing window rather than creating another one.
+
+## Validation status
+
+- Linux x64 AppImage and `tar.gz`: built. The AppImage recovery path was exercised in an isolated test; the final branding removal was not separately reviewed in KDE. The `tar.gz` archive contains one top-level package directory.
+- Windows x64 NSIS installer: cross-built in the Fedora 45 devbox with Wine 11.23; a silent install passed in a fresh Wine prefix. Native Windows installation/runtime, upgrade, and uninstall checks remain outstanding.
+- The Windows installer is unsigned because no Authenticode certificate is configured.
+- `latest-linux.yml` and `latest.yml` SHA-512 values and sizes match their corresponding AppImage and Windows installer artifacts.
+
+## Release artifacts and fingerprints
+
+| Artifact | Size | SHA-256 |
+| --- | ---: | --- |
+| `DroppedNeedle-Desktop-1.5.0.AppImage` | 139200046 bytes | `dabde51988a224fc2f056b65f069ebbd290301a42bbe91155f4bbf9da186181e` |
+| `DroppedNeedle-Desktop-1.5.0.tar.gz` | 141449582 bytes | `1e9e73370029e9b153a7c33559117c7f31279b35367115750006a82046ed99d1` |
+| `DroppedNeedle-Desktop-1.5.0.exe` | 141981474 bytes | `1b0c394d8e50a1eaa9cd7b4abed0d168894ffbb03a185301aa5044b32593a9cc` |
+
+Recalculate these fingerprints if any packaged source or signing state changes.
+
+---
+
 # DroppedNeedle Desktop 1.4.1
 
 Usability and maintenance release for the DroppedNeedle Desktop wrapper.
