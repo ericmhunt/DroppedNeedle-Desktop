@@ -1,10 +1,11 @@
 # DroppedNeedle Desktop 1.3.1
 
-Maintenance release of the DroppedNeedle Desktop Electron wrapper for Linux. This release adds the current application version to the annotated footer areas of the setup and Settings screens while keeping the version sourced from the packaged application metadata.
+Maintenance release of the DroppedNeedle Desktop Electron wrapper for Linux and Windows. This release adds the current application version to the annotated footer areas of the setup and Settings screens while keeping the version sourced from the packaged application metadata.
 
 ## Highlights
 
 - Linux x64 AppImage distribution.
+- Windows x64 NSIS installer distribution.
 - Frameless desktop window with compact custom title-bar controls.
 - First-run setup for configuring and verifying a DroppedNeedle server URL.
 - Settings opened by clicking the configured server URL in the title bar.
@@ -22,7 +23,7 @@ Maintenance release of the DroppedNeedle Desktop Electron wrapper for Linux. Thi
 ## Requirements
 
 - A reachable DroppedNeedle server using `http://` or `https://`.
-- Linux x64 for the provided AppImage.
+- Linux x64 for the provided AppImage, or Windows x64 for the provided installer.
 - Discord running in the same desktop session for Rich Presence.
 
 ## Installation
@@ -33,6 +34,8 @@ Download `DroppedNeedle-Desktop-1.3.1.AppImage`, make it executable, and launch 
 chmod +x DroppedNeedle-Desktop-1.3.1.AppImage
 ./DroppedNeedle-Desktop-1.3.1.AppImage
 ```
+
+On Windows, run `DroppedNeedle-Desktop-1.3.1.exe` and follow the installer prompts.
 
 On first launch, enter the URL of an existing DroppedNeedle server. The URL is verified before it is saved.
 

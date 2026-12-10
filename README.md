@@ -21,12 +21,16 @@ DroppedNeedle Desktop provides a dedicated desktop experience for your DroppedNe
 
 ## Installation
 
-Download the AppImage from the project's release page, make it executable, and launch it:
+Download the package for your operating system from the project's release page.
+
+On Linux, make the AppImage executable and launch it:
 
 ```sh
 chmod +x DroppedNeedle-Desktop-<version>.AppImage
 ./DroppedNeedle-Desktop-<version>.AppImage
 ```
+
+On Windows, run `DroppedNeedle-Desktop-<version>.exe` and follow the installer prompts.
 
 The first launch displays the server setup screen. Enter the URL of a reachable DroppedNeedle server. The URL is verified before it is saved.
 
