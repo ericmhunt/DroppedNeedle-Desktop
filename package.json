@@ -18,6 +18,9 @@
     "appId": "io.github.ericmhunt.droppedneedle-desktop",
     "productName": "DroppedNeedle Desktop",
     "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "linux": {
       "target": "AppImage",
       "category": "Audio",
