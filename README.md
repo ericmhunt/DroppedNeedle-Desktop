@@ -52,7 +52,7 @@ The first launch displays the server setup screen. Enter the URL of a reachable 
 
 ## Settings and configuration
 
-After a server is configured, you can adjust the settings by clicking the URL in the center of the top bar. The Verify and Change button is disabled until the URL differs from the saved value. Closing Settings with the X or Cancel button leaves the saved URL unchanged. The current application version is shown in the footer area of the setup and Settings screens and links to the matching GitHub release notes. For a local unreleased build, that link will resolve only after its matching release is created.
+After a server is configured, you can adjust the settings by clicking the URL in the center of the top bar. The Verify and Change button is disabled until the URL differs from the saved value. Closing Settings with the X or Cancel button leaves the saved URL unchanged. The current application version is shown in the footer area of the setup and Settings screens and links to the matching GitHub release notes. 
 
 To remove a saved server, press and hold the red trash button for two seconds. Releasing it early cancels the action.
 
@@ -66,7 +66,6 @@ The configuration is stored in the Electron user-data directory as `server-confi
 - **The server is offline:** The saved URL is retained. Restart or reload the application after the server is available again.
 - **Discord does not show activity:** Discord must be running on the same desktop session. Check that Rich Presence is enabled in Settings and that a track is actively playing.
 - **External links:** Links that leave the configured server origin are opened by the system browser instead of navigating the embedded application view.
-- **Wine says DroppedNeedle Desktop cannot be closed:** The first local 1.4.0 test build mistook Wine's PowerShell stub for a running app; clicking OK only repeated the prompt. The 1.4.0 release uses a Wine-aware `tasklist`/`taskkill` fallback and passed a silent install in a fresh Wine prefix. Cancel an older pre-fix test installer and use the release download. Native Windows validation remains outstanding.
 
 ## Original Project
 
