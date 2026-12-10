@@ -46,7 +46,7 @@ Run `DroppedNeedle-Desktop-1.4.0.exe` and follow the installer prompts. The inst
 
 ## First launch and settings
 
-Enter a reachable `http://` or `https://` server URL and verify it before saving. To change the server later, click its address in the app's title bar. Discord Rich Presence can be turned on or off in Settings; Discord must be running in the same desktop session.
+Enter a reachable `http://` or `https://` server URL and verify it before saving. To change the server later, click the app name in the title bar. Discord Rich Presence can be turned on or off in Settings; Discord must be running in the same desktop session.
 
 ## Troubleshooting
 

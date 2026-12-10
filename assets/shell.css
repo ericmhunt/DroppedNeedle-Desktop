@@ -50,11 +50,10 @@ body {
 }
 
 .is-settings-state .titlebar {
-  border-bottom: 0;
   background: var(--bar-background);
 }
 
-/* Keep the configured URL visible but non-interactive beneath the overlay. */
+/* Keep the title visible but non-interactive beneath the overlay. */
 .is-settings-state .server-area {
   visibility: visible;
   opacity: 0.35;
@@ -65,7 +64,7 @@ body {
   display: none !important;
 }
 
-/* Centered configured URL acts as the settings entry point. */
+/* Centered application title acts as the settings entry point. */
 .server-area {
   position: absolute;
   z-index: 1;
@@ -128,7 +127,7 @@ body {
   stroke-width: 1.8;
 }
 
-/* Window controls stay above the URL and remain clickable during settings. */
+/* Window controls stay above the title and remain clickable during settings. */
 .window-actions {
   position: relative;
   z-index: 2;
@@ -184,7 +183,7 @@ body {
   background: #090e0b;
 }
 
-/* Reduce URL and control widths on compact windows. */
+/* Reduce title and control widths on compact windows. */
 @media (max-width: 640px) {
   .server-area {
     max-width: calc(100% - 12rem);

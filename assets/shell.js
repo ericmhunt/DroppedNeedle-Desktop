@@ -31,7 +31,7 @@ const maximizeButton = document.getElementById('maximize-button');
 const maximizeIcon = document.getElementById('maximize-icon');
 const closeButton = document.getElementById('close-button');
 
-// Render the configured URL, protocol indicator, or launch-state placeholder.
+// Render the application title and protocol indicator when configured.
 function renderServerState(state) {
   const configured = Boolean(state?.configured);
 
@@ -58,13 +58,13 @@ function renderServerState(state) {
   serverArea.hidden = false;
   serverArea.setAttribute(
     'aria-label',
-    `${protocol} connection to ${state.displayUrl}`
+    `Open settings (${protocol} connection)`
   );
   protocolIcon.hidden = false;
   protocolIcon.innerHTML = icon;
-  serverText.textContent = state.displayUrl;
-  serverText.title = state.displayUrl;
-  serverArea.title = `Open settings for ${state.displayUrl}`;
+  serverText.textContent = state.title;
+  serverText.removeAttribute('title');
+  serverArea.title = 'Open settings';
 }
 
 // Settings state changes CSS only; the overlay remains responsible for its UI.
@@ -82,7 +82,7 @@ function renderWindowState(maximized) {
   maximizeButton.title = maximized ? 'Restore' : 'Maximize';
 }
 
-// The configured URL is the entry point to the in-app settings dialog.
+// The application title is the entry point to the in-app settings dialog.
 serverArea.addEventListener('click', async () => {
   if (!serverArea.classList.contains('is-configured')) return;
 
