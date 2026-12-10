@@ -29,6 +29,8 @@ chmod +x DroppedNeedle-Desktop-1.5.1.AppImage
 ./DroppedNeedle-Desktop-1.5.1.AppImage
 ```
 
+On Wayland sessions with XWayland available, the app prefers XWayland as a workaround for current native Wayland rendering issues. To test native Wayland, pass `--ozone-platform=wayland` when launching the app.
+
 ### Linux tar.gz
 
 Extract the archive to a permanent folder and run the app:

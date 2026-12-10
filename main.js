@@ -20,6 +20,7 @@ const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 
 // Linux overlay scrollbars draw above content and fade without resizing the page.
 if (hasSingleInstanceLock && process.platform === 'linux') {
+  // Ozone must be selected by the executable wrapper before Chromium starts.
   app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar');
 }
 
