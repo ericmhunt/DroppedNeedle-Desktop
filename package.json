@@ -1,6 +1,6 @@
 {
   "name": "droppedneedle-desktop",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "DroppedNeedle Electron Launcher for Desktop",
   "main": "main.js",
   "author": "Eric Hunt",

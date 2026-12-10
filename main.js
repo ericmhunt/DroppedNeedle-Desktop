@@ -517,6 +517,7 @@ function loadRemoteView(url) {
   });
 }
 
+// Keep the outage screen and shell above the candidate remote until it verifies.
 function addRecoveryViewUnderError(view) {
   if (!mainWindow || !view) return;
 
@@ -556,6 +557,7 @@ function stopServerHealthMonitoring() {
     serverHealthTimer = null;
   }
 
+  // Invalidate results from any asynchronous checks started by the old monitor.
   serverHealthGeneration += 1;
   cancelServerRecovery();
 }
@@ -671,6 +673,7 @@ async function recoverServer(url, generation) {
     return;
   }
 
+  // Recheck identity after each await so an obsolete recovery cannot replace a newer state.
   const verification = await verifyDroppedNeedleUrl(url);
   if (generation !== serverHealthGeneration ||
     serverConfig.getServerUrl() !== url ||
