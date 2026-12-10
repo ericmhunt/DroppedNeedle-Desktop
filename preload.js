@@ -11,7 +11,7 @@ const externalProtocols = new Set([
 ]);
 
 ipcRenderer.on('remote-window-focus', (_, focused) => {
-  document.documentElement.toggleAttribute('data-desktop-window-inactive', !focused);
+  document.documentElement?.toggleAttribute('data-desktop-window-inactive', !focused);
 });
 
 window.addEventListener('DOMContentLoaded', () => {
