@@ -1,11 +1,13 @@
-# DroppedNeedle Desktop 1.3.1
+# DroppedNeedle Desktop 1.4.0
 
-Maintenance release of the DroppedNeedle Desktop Electron wrapper for Linux and Windows. This release adds the current application version to the annotated footer areas of the setup and Settings screens while keeping the version sourced from the packaged application metadata.
+Feature and compatibility release of the DroppedNeedle Desktop Electron wrapper for Linux and Windows. This release adds Windows NSIS packaging, bundles a static AppImage runtime for Linux systems without host FUSE, and fixes shutdown cleanup when the Electron window closes.
 
 ## Highlights
 
 - Linux x64 AppImage distribution.
 - Windows x64 NSIS installer distribution.
+- Static AppImage runtime for Linux systems without a host FUSE installation.
+- Safer BrowserWindow shutdown cleanup without touching already-destroyed content views.
 - Frameless desktop window with compact custom title-bar controls.
 - First-run setup for configuring and verifying a DroppedNeedle server URL.
 - Settings opened by clicking the configured server URL in the title bar.
@@ -28,20 +30,20 @@ Maintenance release of the DroppedNeedle Desktop Electron wrapper for Linux and 
 
 ## Installation
 
-Download `DroppedNeedle-Desktop-1.3.1.AppImage`, make it executable, and launch it:
+Download `DroppedNeedle-Desktop-1.4.0.AppImage`, make it executable, and launch it:
 
 ```sh
-chmod +x DroppedNeedle-Desktop-1.3.1.AppImage
-./DroppedNeedle-Desktop-1.3.1.AppImage
+chmod +x DroppedNeedle-Desktop-1.4.0.AppImage
+./DroppedNeedle-Desktop-1.4.0.AppImage
 ```
 
-On Windows, run `DroppedNeedle-Desktop-1.3.1.exe` and follow the installer prompts.
+On Windows, run `DroppedNeedle-Desktop-1.4.0.exe` and follow the installer prompts.
 
 On first launch, enter the URL of an existing DroppedNeedle server. The URL is verified before it is saved.
 
 ## Validation
 
-The 1.3.1 AppImage was built successfully and startup-tested; Electron reached the application window and Discord initialization completed successfully. The full setup, Settings, URL-change protection, hold-to-delete, Discord update, external-link, and shutdown suite was previously completed against the unchanged 1.3.0 functionality.
+The 1.4.0 Linux AppImage was built and startup-tested during release validation. The JavaScript syntax checks, dependency checks, and packaging validation passed. The Windows NSIS configuration was reviewed, but the Windows installer requires validation on Windows or a Linux environment with Wine.
 
 ## Security review
 
@@ -49,18 +51,18 @@ The release was reviewed for Electron isolation, including the new version IPC h
 
 Server verification intentionally connects to the user-provided address and follows up to five HTTP redirects so local and hosted DroppedNeedle installations can be configured. Users should only enter trusted server URLs.
 
-Artifact size: `147078218` bytes
+Artifact size: `139191833` bytes
 
 SHA-256:
 
 ```text
-dd1d0ecad59e85a8ea375bb149a1b2d7ce9ad6912f6e561dd0ab89d1df22c089
+d20eb7d0244845f2e55a3c79c961f8a1ec67d159b58d19ca2bc119fedff139b6
 ```
 
 The matching `latest-linux.yml` metadata records this AppImage filename, size, and SHA-512 value:
 
 ```text
-dOq3liLIjjLbFYbuWX0wV0YfUDPi7cGanrpvOnnTgaZNvph6/r+JvAuuJooHc95egbGWLUPf9njPjkNHLHKtEQ==
+VTuUw3DghCmXJDgd5kUZdFlkbSdq8MA/KlglupKOg8UG536f+LEji8+LkWkabo0TYTWGEBM8w3WNFNWRO24oSQ==
 ```
 
 ## Important note
