@@ -683,12 +683,12 @@ function createWindow() {
     shellView?.webContents.send('window-state', { maximized: false });
   });
   mainWindow.on('closed', () => {
-    closeSettingsView();
     mainWindow = null;
     shellView = null;
     activeContentView = null;
     launchView = null;
     remoteView = null;
+    settingsView = null;
   });
 
   const shell = ensureShellView();
