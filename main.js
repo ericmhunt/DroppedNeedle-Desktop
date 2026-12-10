@@ -6,6 +6,10 @@ const {
   ipcMain,
   shell: electronShell
 } = require('electron');
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) app.quit();
+
 const { Client } = require('@xhayper/discord-rpc');
 const axios = require('axios');
 const serverConfig = require('./serverConfig');
@@ -15,7 +19,7 @@ const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 // view lifecycle, IPC authorization, and application shutdown.
 
 // Linux overlay scrollbars draw above content and fade without resizing the page.
-if (process.platform === 'linux') {
+if (hasSingleInstanceLock && process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar');
 }
 
@@ -25,6 +29,8 @@ const applicationTitle = 'DroppedNeedle Desktop';
 const desktopEntryId = 'io.github.ericmhunt.droppedneedle-desktop';
 const desktopEntryName = `${desktopEntryId}.desktop`;
 const topBarHeight = 40;
+const serverHealthCheckInterval = 15000;
+const serverErrorTransitionDuration = 700;
 
 let mainWindow = null;
 let shellView = null;
@@ -34,6 +40,44 @@ let settingsView = null;
 let activeContentView = null;
 let rpc = null;
 let latestTrack = null;
+let serverErrorView = null;
+let serverHealthTimer = null;
+let serverHealthGeneration = 0;
+let recoveryRemoteView = null;
+let recoveryTransitionTimer = null;
+let currentServerErrorState = null;
+let isServerErrorState = false;
+let isRecoveringServer = false;
+const serverHealthChecks = new Set();
+let hasCreatedMainWindow = false;
+let pendingSecondInstanceFocus = false;
+
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function handleSecondInstance() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = null;
+    pendingSecondInstanceFocus = true;
+
+    if (hasCreatedMainWindow) {
+      createWindow();
+    }
+
+    return;
+  }
+
+  focusMainWindow();
+}
+
+if (hasSingleInstanceLock) {
+  app.on('second-instance', handleSecondInstance);
+}
 
 // Only these schemes may be handed to the operating system. Remote content
 // never receives direct access to Electron's shell API.
@@ -217,13 +261,15 @@ async function verifyDroppedNeedleUrl(rawUrl) {
     if (!hasHtmlContentType || !hasDroppedNeedleBranding || !hasExpectedAppShell) {
       return {
         valid: false,
-        message: 'DroppedNeedle server not found.'
+        message: 'DroppedNeedle server not found.',
+        statusCode: response.status
       };
     }
 
     return {
       valid: true,
-      url: parsedUrl.toString()
+      url: parsedUrl.toString(),
+      statusCode: response.status
     };
   } catch (error) {
     if (
@@ -246,7 +292,8 @@ async function verifyDroppedNeedleUrl(rawUrl) {
     if (error.response) {
       return {
         valid: false,
-        message: `The site returned HTTP ${error.response.status}.`
+        message: `The site returned HTTP ${error.response.status}.`,
+        statusCode: error.response.status
       };
     }
 
@@ -259,9 +306,25 @@ async function verifyDroppedNeedleUrl(rawUrl) {
 
 function getServerState() {
   return {
-    configured: Boolean(serverConfig.getServerUrl()),
+    configured: Boolean(serverConfig.getServerUrl()) && !isServerErrorState,
     title: applicationTitle
   };
+}
+
+// The native window title feeds taskbar previews; the custom title bar stays static.
+function getNativeWindowTitle() {
+  const url = serverConfig.getServerUrl();
+  if (!url) return applicationTitle;
+
+  try {
+    const parsedUrl = new URL(url);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) return applicationTitle;
+
+    const pathname = parsedUrl.pathname.replace(/\/+$/, '');
+    return `${parsedUrl.host}${pathname}`;
+  } catch {
+    return applicationTitle;
+  }
 }
 
 function isShellSender(sender) {
@@ -271,12 +334,13 @@ function isShellSender(sender) {
 function isLocalContentSender(sender) {
   return Boolean(
     (launchView && sender === launchView.webContents) ||
-    (settingsView && sender === settingsView.webContents)
+    (settingsView && sender === settingsView.webContents) ||
+    (serverErrorView && sender === serverErrorView.webContents)
   );
 }
 
 // Each WebContentsView occupies a different region of the frameless window.
-// The shell spans only the title bar; launch/settings span the full window.
+// The shell spans only the title bar; launch/error/settings span the full window.
 function layoutView(view) {
   if (!mainWindow || !view) return;
 
@@ -284,8 +348,13 @@ function layoutView(view) {
   const isShell = view === shellView;
   const isLaunch = view === launchView;
   const isSettings = view === settingsView;
-  const y = isShell || isLaunch || isSettings ? 0 : topBarHeight;
-  const viewHeight = isShell ? topBarHeight : isLaunch || isSettings ? height : height - topBarHeight;
+  const isServerError = view === serverErrorView;
+  const y = isShell || isLaunch || isSettings || isServerError ? 0 : topBarHeight;
+  const viewHeight = isShell
+    ? topBarHeight
+    : isLaunch || isSettings || isServerError
+      ? height
+      : height - topBarHeight;
 
   view.setBounds({
     x: 0,
@@ -298,6 +367,8 @@ function layoutView(view) {
 function layoutViews() {
   layoutView(shellView);
   layoutView(activeContentView);
+  layoutView(recoveryRemoteView);
+  layoutView(serverErrorView);
   layoutView(settingsView);
 }
 
@@ -317,7 +388,7 @@ function ensureShellView() {
   return shellView;
 }
 
-function createLaunchView() {
+function createLocalContentView() {
   return new WebContentsView({
     webPreferences: {
       backgroundThrottling: false,
@@ -326,6 +397,10 @@ function createLaunchView() {
       preload: path.join(__dirname, 'local-preload.js')
     }
   });
+}
+
+function createLaunchView() {
+  return createLocalContentView();
 }
 
 // Remote content is isolated from local settings APIs. Navigation is limited
@@ -367,6 +442,13 @@ function createRemoteView(url) {
     return { action: 'deny' };
   });
 
+  view.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedUrl, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3 || remoteView !== view) return;
+
+    console.warn('DroppedNeedle server page failed to load:', errorDescription);
+    showServerErrorView({ statusCode: null });
+  });
+
   return view;
 }
 
@@ -386,6 +468,11 @@ function destroyContentView(view) {
   if (activeContentView === view) activeContentView = null;
   if (launchView === view) launchView = null;
   if (remoteView === view) remoteView = null;
+  if (serverErrorView === view) {
+    serverErrorView = null;
+    currentServerErrorState = null;
+  }
+  if (recoveryRemoteView === view) recoveryRemoteView = null;
 
   if (!view.webContents.isDestroyed()) {
     view.webContents.destroy();
@@ -401,6 +488,11 @@ function showContentView(view) {
 
   mainWindow.contentView.addChildView(view);
   activeContentView = view;
+
+  if (settingsView) {
+    mainWindow.contentView.removeChildView(settingsView);
+    mainWindow.contentView.addChildView(settingsView);
+  }
 
   const shell = ensureShellView();
   mainWindow.contentView.removeChildView(shell);
@@ -421,7 +513,216 @@ function loadRemoteView(url) {
   showContentView(view);
   view.webContents.loadURL(url).catch(error => {
     console.error('Unable to load DroppedNeedle server:', error);
+    if (remoteView === view) showServerErrorView({ statusCode: null });
   });
+}
+
+function addRecoveryViewUnderError(view) {
+  if (!mainWindow || !view) return;
+
+  mainWindow.contentView.addChildView(view);
+
+  for (const overlay of [serverErrorView, settingsView, ensureShellView()]) {
+    if (!overlay) continue;
+    mainWindow.contentView.removeChildView(overlay);
+    mainWindow.contentView.addChildView(overlay);
+  }
+
+  layoutViews();
+}
+
+function cancelServerRecovery() {
+  if (recoveryTransitionTimer) {
+    clearTimeout(recoveryTransitionTimer);
+    recoveryTransitionTimer = null;
+  }
+
+  if (recoveryRemoteView) {
+    const view = recoveryRemoteView;
+    recoveryRemoteView = null;
+    destroyContentView(view);
+  }
+
+  isRecoveringServer = false;
+
+  if (serverErrorView && !serverErrorView.webContents.isDestroyed()) {
+    serverErrorView.webContents.send('server-recovery-cancelled');
+  }
+}
+
+function stopServerHealthMonitoring() {
+  if (serverHealthTimer) {
+    clearInterval(serverHealthTimer);
+    serverHealthTimer = null;
+  }
+
+  serverHealthGeneration += 1;
+  cancelServerRecovery();
+}
+
+function getServerErrorState(result) {
+  const hasHttpStatus = Number.isInteger(result?.statusCode) &&
+    result.statusCode >= 400 && result.statusCode <= 599;
+  const statusCode = hasHttpStatus ? result.statusCode : 503;
+  const labels = {
+    502: 'BAD GATEWAY',
+    503: 'SERVICE UNAVAILABLE',
+    504: 'GATEWAY TIMEOUT'
+  };
+
+  return {
+    statusCode,
+    label: labels[statusCode] || (statusCode >= 500 ? 'SERVER ERROR' : 'SERVER RESPONSE ERROR'),
+    message: statusCode === 502
+      ? 'A gateway could not reach DroppedNeedle.'
+      : 'DroppedNeedle is temporarily unavailable.'
+  };
+}
+
+function showServerErrorView(result) {
+  if (isRecoveringServer) cancelServerRecovery();
+
+  const errorState = getServerErrorState(result);
+  const wasAlreadyShowingError = isServerErrorState;
+  currentServerErrorState = errorState;
+  isServerErrorState = true;
+
+  if (!wasAlreadyShowingError) {
+    closeSettingsView();
+  }
+
+  if (!wasAlreadyShowingError || latestTrack) {
+    latestTrack = null;
+    void clearDiscordActivity();
+  }
+
+  if (serverErrorView && !serverErrorView.webContents.isDestroyed()) {
+    serverErrorView.webContents.send('server-error-state', errorState);
+  } else {
+    const view = createLocalContentView();
+    view.setBackgroundColor('#00000000');
+    serverErrorView = view;
+    view.webContents.on('did-finish-load', () => {
+      if (serverErrorView === view && currentServerErrorState) {
+        view.webContents.send('server-error-state', currentServerErrorState);
+      }
+    });
+    showContentView(view);
+    view.webContents.loadFile(
+      path.join(__dirname, 'assets', 'server-error.html'),
+      {
+        query: {
+          statusCode: String(errorState.statusCode),
+          label: errorState.label,
+          message: errorState.message
+        }
+      }
+    ).catch(error => {
+      console.error('Unable to load server recovery screen:', error);
+    });
+  }
+
+  console.warn('DroppedNeedle server is unavailable:', errorState.statusCode);
+  sendServerState();
+}
+
+function finishServerRecovery(url, generation, errorView, view) {
+  if (generation !== serverHealthGeneration ||
+    serverConfig.getServerUrl() !== url ||
+    !isServerErrorState ||
+    serverErrorView !== errorView ||
+    recoveryRemoteView !== view) {
+    return;
+  }
+
+  recoveryTransitionTimer = null;
+  recoveryRemoteView = null;
+  isRecoveringServer = false;
+  destroyContentView(errorView);
+  activeContentView = view;
+  isServerErrorState = false;
+  console.info('DroppedNeedle server connection restored.');
+  sendServerState();
+}
+
+async function recoverServer(url, generation) {
+  if (isRecoveringServer || !serverErrorView || !mainWindow) return;
+
+  isRecoveringServer = true;
+  const errorView = serverErrorView;
+  const view = createRemoteView(url);
+  recoveryRemoteView = view;
+  remoteView = view;
+  addRecoveryViewUnderError(view);
+
+  try {
+    await view.webContents.loadURL(url);
+  } catch (error) {
+    console.warn('Unable to reload DroppedNeedle after recovery:', error);
+    if (generation === serverHealthGeneration) {
+      showServerErrorView({ statusCode: null });
+    }
+    return;
+  }
+
+  if (generation !== serverHealthGeneration ||
+    serverConfig.getServerUrl() !== url ||
+    recoveryRemoteView !== view) {
+    return;
+  }
+
+  const verification = await verifyDroppedNeedleUrl(url);
+  if (generation !== serverHealthGeneration ||
+    serverConfig.getServerUrl() !== url ||
+    recoveryRemoteView !== view) {
+    return;
+  }
+
+  if (!verification.valid) {
+    showServerErrorView(verification);
+    return;
+  }
+
+  errorView.webContents.send('server-recovered');
+  recoveryTransitionTimer = setTimeout(() => {
+    finishServerRecovery(url, generation, errorView, view);
+  }, serverErrorTransitionDuration);
+}
+
+async function checkServerHealth(url, generation) {
+  if (serverHealthChecks.has(generation) || isRecoveringServer) return;
+  serverHealthChecks.add(generation);
+
+  try {
+    const result = await verifyDroppedNeedleUrl(url);
+    if (generation !== serverHealthGeneration || serverConfig.getServerUrl() !== url) return;
+
+    if (!result.valid) {
+      showServerErrorView(result);
+      return;
+    }
+
+    if (isServerErrorState) {
+      await recoverServer(url, generation);
+    }
+  } catch (error) {
+    console.error('Unexpected server health-check failure:', error);
+    if (generation === serverHealthGeneration && serverConfig.getServerUrl() === url) {
+      showServerErrorView({ statusCode: null });
+    }
+  } finally {
+    serverHealthChecks.delete(generation);
+  }
+}
+
+function startServerHealthMonitoring(url) {
+  serverHealthGeneration += 1;
+  const generation = serverHealthGeneration;
+
+  serverHealthTimer = setInterval(() => {
+    void checkServerHealth(url, generation);
+  }, serverHealthCheckInterval);
+  void checkServerHealth(url, generation);
 }
 
 function closeSettingsView() {
@@ -473,7 +774,7 @@ function sendServerState() {
   const state = getServerState();
 
   if (mainWindow) {
-    mainWindow.setTitle(applicationTitle);
+    mainWindow.setTitle(getNativeWindowTitle());
   }
 
   if (shellView && !shellView.webContents.isDestroyed()) {
@@ -482,13 +783,17 @@ function sendServerState() {
 }
 
 function loadConfiguredContent() {
+  stopServerHealthMonitoring();
+  isServerErrorState = false;
   closeSettingsView();
+  currentServerErrorState = null;
   latestTrack = null;
   void clearDiscordActivity();
 
   const url = serverConfig.getServerUrl();
   if (url && isSupportedServerUrl(url)) {
     loadRemoteView(url);
+    startServerHealthMonitoring(url);
   } else {
     loadLaunchView();
   }
@@ -703,6 +1008,7 @@ function createWindow() {
       nodeIntegration: false
     }
   });
+  hasCreatedMainWindow = true;
 
   mainWindow.on('resize', layoutViews);
 
@@ -725,11 +1031,16 @@ function createWindow() {
   mainWindow.contentView.addChildView(shell);
   shell.webContents.loadFile(path.join(__dirname, 'assets', 'shell.html'));
   loadConfiguredContent();
+
+  if (pendingSecondInstanceFocus) {
+    pendingSecondInstanceFocus = false;
+    focusMainWindow();
+  }
 }
 
 // Register a per-user launcher for packaged Linux runs so desktop shells can
 // resolve the runtime app ID to the friendly name and icon.
-if (process.platform === 'linux') {
+if (hasSingleInstanceLock && process.platform === 'linux') {
   app.setDesktopName(desktopEntryName);
 
   // APPIMAGE is the outer image path; process.execPath is the tar package binary.
@@ -770,66 +1081,69 @@ if (process.platform === 'linux') {
 
 // Register handlers before creating views so renderer startup cannot race IPC
 // registration or Discord initialization.
-app.whenReady().then(async () => {
-  registerIpcHandlers();
-  await initializeDiscord();
-  createWindow();
-});
-
 let isQuitting = false;
 
-app.on('before-quit', event => {
-  if (isQuitting) return;
-
-  isQuitting = true;
-  event.preventDefault();
-
-  disableDiscord()
-    .catch(error => {
-      console.error('Unable to clean up Discord Rich Presence:', error);
-    })
-    .finally(() => {
-      app.exit(0);
-    });
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
-
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
+if (hasSingleInstanceLock) {
+  app.whenReady().then(async () => {
+    registerIpcHandlers();
+    await initializeDiscord();
     createWindow();
-  }
-});
+  });
 
-// External-link requests originate in the remote preload, but are still
-// authorized against the currently active remote WebContentsView.
-ipcMain.on('open-external-url', (event, url) => {
-  if (!remoteView || event.sender !== remoteView.webContents) return;
-  openExternalUrl(url);
-});
+  app.on('before-quit', event => {
+    if (isQuitting) return;
 
-ipcMain.on('track-update', async (event, track) => {
-  if (!remoteView || event.sender !== remoteView.webContents) return;
-  if (!track || typeof track !== 'object') return;
+    isQuitting = true;
+    stopServerHealthMonitoring();
+    event.preventDefault();
 
-  latestTrack = {
-    title: typeof track.title === 'string' ? track.title : '',
-    artist: typeof track.artist === 'string' ? track.artist : '',
-    album: typeof track.album === 'string' ? track.album : '',
-    artwork: typeof track.artwork === 'string' ? track.artwork : null,
-    paused: track.paused !== false
-  };
+    disableDiscord()
+      .catch(error => {
+        console.error('Unable to clean up Discord Rich Presence:', error);
+      })
+      .finally(() => {
+        app.exit(0);
+      });
+  });
 
-  try {
-    await updateDiscordActivity(latestTrack);
-  } catch (err) {
-    console.error(
-      'Discord activity error:',
-      err
-    );
-  }
-});
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+
+  // External-link requests originate in the remote preload, but are still
+  // authorized against the currently active remote WebContentsView.
+  ipcMain.on('open-external-url', (event, url) => {
+    if (!remoteView || event.sender !== remoteView.webContents) return;
+    openExternalUrl(url);
+  });
+
+  ipcMain.on('track-update', async (event, track) => {
+    if (!remoteView || event.sender !== remoteView.webContents) return;
+    if (!track || typeof track !== 'object') return;
+
+    latestTrack = {
+      title: typeof track.title === 'string' ? track.title : '',
+      artist: typeof track.artist === 'string' ? track.artist : '',
+      album: typeof track.album === 'string' ? track.album : '',
+      artwork: typeof track.artwork === 'string' ? track.artwork : null,
+      paused: track.paused !== false
+    };
+
+    try {
+      await updateDiscordActivity(latestTrack);
+    } catch (err) {
+      console.error(
+        'Discord activity error:',
+        err
+      );
+    }
+  });
+}

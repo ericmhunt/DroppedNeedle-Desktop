@@ -14,6 +14,21 @@ contextBridge.exposeInMainWorld('serverAPI', {
   // Server URL operations are handled by the main process.
   getDiscordRichPresenceEnabled: () => ipcRenderer.invoke('get-discord-rich-presence'),
   setDiscordRichPresenceEnabled: enabled => ipcRenderer.invoke('set-discord-rich-presence', enabled),
+  onServerErrorState: callback => {
+    const listener = (_, state) => callback(state);
+    ipcRenderer.on('server-error-state', listener);
+    return () => ipcRenderer.removeListener('server-error-state', listener);
+  },
+  onServerRecovered: callback => {
+    const listener = () => callback();
+    ipcRenderer.on('server-recovered', listener);
+    return () => ipcRenderer.removeListener('server-recovered', listener);
+  },
+  onServerRecoveryCancelled: callback => {
+    const listener = () => callback();
+    ipcRenderer.on('server-recovery-cancelled', listener);
+    return () => ipcRenderer.removeListener('server-recovery-cancelled', listener);
+  },
   // These commands control the settings view after an operation completes.
   reloadApp: () => ipcRenderer.send('reload-app'),
   closeSettings: () => ipcRenderer.send('close-settings')

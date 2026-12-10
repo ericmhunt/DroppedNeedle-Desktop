@@ -284,6 +284,16 @@ button:focus-visible {
   padding: 0.8rem 1rem;
 }
 
+.primary-button,
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  min-height: 46px;
+  padding-block: 0;
+}
+
 .primary-button {
   border: 1px solid #42603a;
   color: #172214;
