@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('serverAPI', {
   // The trusted local pages display the packaged version and can open its release notes.
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+  checkLatestVersion: () => ipcRenderer.invoke('check-latest-version'),
   openReleaseNotes: () => ipcRenderer.invoke('open-release-notes'),
   getServerUrl: () => ipcRenderer.invoke('get-server-url'),
   verifyServerUrl: url => ipcRenderer.invoke('verify-server-url', url),

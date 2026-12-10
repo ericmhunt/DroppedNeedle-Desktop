@@ -14,6 +14,11 @@ const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
 
+// Linux overlay scrollbars draw above content and fade without resizing the page.
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar');
+}
+
 // Discord DroppedNeedle appID
 const clientId = '1578537704897908776';
 const applicationTitle = 'DroppedNeedle Desktop';
@@ -253,38 +258,10 @@ async function verifyDroppedNeedleUrl(rawUrl) {
 }
 
 function getServerState() {
-  const url = serverConfig.getServerUrl();
-
-  if (!url) {
-    return {
-      configured: false,
-      title: applicationTitle,
-      url: null,
-      protocol: null,
-      displayUrl: null
-    };
-  }
-
-  try {
-    const parsedUrl = new URL(url);
-    const pathname = parsedUrl.pathname.replace(/\/+$/, '');
-
-    return {
-      configured: true,
-      title: applicationTitle,
-      url,
-      protocol: parsedUrl.protocol.replace(':', ''),
-      displayUrl: `${parsedUrl.host}${pathname}`
-    };
-  } catch {
-    return {
-      configured: true,
-      title: applicationTitle,
-      url,
-      protocol: null,
-      displayUrl: url.replace(/^https?:\/\//i, '')
-    };
-  }
+  return {
+    configured: Boolean(serverConfig.getServerUrl()),
+    title: applicationTitle
+  };
 }
 
 function isShellSender(sender) {
@@ -362,6 +339,7 @@ function createRemoteView(url) {
       preload: path.join(__dirname, 'preload.js')
     }
   });
+
   const remoteOrigin = new URL(url).origin;
   const isSameOrigin = navigationUrl => {
     try {
@@ -495,7 +473,7 @@ function sendServerState() {
   const state = getServerState();
 
   if (mainWindow) {
-    mainWindow.setTitle(state.configured ? state.displayUrl : applicationTitle);
+    mainWindow.setTitle(applicationTitle);
   }
 
   if (shellView && !shellView.webContents.isDestroyed()) {
@@ -535,6 +513,47 @@ function registerIpcHandlers() {
     }
 
     return app.getVersion();
+  });
+
+  ipcMain.handle('check-latest-version', async event => {
+    if (!settingsView || event.sender !== settingsView.webContents) {
+      throw new Error('Unauthorized version check request.');
+    }
+
+    const response = await axios.get(
+      'https://api.github.com/repos/ericmhunt/DroppedNeedle-Desktop/releases/latest',
+      {
+        headers: { 'User-Agent': 'DroppedNeedle-Desktop', Accept: 'application/vnd.github+json' },
+        timeout: 10000,
+        maxRedirects: 0,
+        maxContentLength: 1024 * 1024
+      }
+    );
+    const versionPattern = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+    const latest = typeof response.data?.tag_name === 'string'
+      ? response.data.tag_name.match(versionPattern)
+      : null;
+    const current = app.getVersion().match(versionPattern);
+
+    if (!latest || latest[4] || !current) {
+      throw new Error('Invalid release version.');
+    }
+
+    const latestParts = latest.slice(1, 4).map(Number);
+    const currentParts = current.slice(1, 4).map(Number);
+    if (![...latestParts, ...currentParts].every(Number.isSafeInteger)) {
+      throw new Error('Invalid release version.');
+    }
+
+    let comparison = 0;
+    for (let i = 0; i < latestParts.length && comparison === 0; i++) {
+      comparison = Math.sign(latestParts[i] - currentParts[i]);
+    }
+
+    return {
+      latestVersion: latest.slice(1, 4).join('.'),
+      updateAvailable: comparison > 0 || (comparison === 0 && Boolean(current[4]))
+    };
   });
 
   ipcMain.handle('open-release-notes', event => {
@@ -686,6 +705,7 @@ function createWindow() {
   });
 
   mainWindow.on('resize', layoutViews);
+
   mainWindow.on('maximize', () => {
     shellView?.webContents.send('window-state', { maximized: true });
   });

@@ -9,6 +9,7 @@ const cancelButton = document.getElementById('cancel-button');
 const discordPresenceToggle = document.getElementById('discord-presence-toggle');
 const removeButton = document.getElementById('remove-button');
 const appVersion = document.getElementById('app-version');
+const versionStatus = document.getElementById('version-status');
 
 // Read the packaged version through the trusted local preload bridge so the
 // settings footer stays synchronized with package.json and release builds.
@@ -26,6 +27,18 @@ window.addEventListener('DOMContentLoaded', async () => {
     appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop v${version} release notes`);
   } catch (error) {
     console.error('Unable to load application version:', error);
+  }
+
+  versionStatus.textContent = 'Checking for updates...';
+  try {
+    const result = await window.serverAPI.checkLatestVersion();
+    versionStatus.classList.add(result.updateAvailable ? 'update-available' : 'up-to-date');
+    versionStatus.textContent = result.updateAvailable
+      ? `Version ${result.latestVersion} is available`
+      : 'Latest Version';
+  } catch (error) {
+    versionStatus.textContent = 'Unable to check for updates';
+    console.error('Unable to check latest version:', error);
   }
 });
 
@@ -251,7 +264,4 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch (error) {
     console.error('Unable to load Discord Rich Presence preference:', error);
   }
-
-  serverUrlInput.focus();
-  serverUrlInput.select();
 });

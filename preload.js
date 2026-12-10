@@ -1,4 +1,4 @@
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, webFrame } = require('electron');
 
 // This preload is used only by the remote server view. It deliberately exposes
 // no configuration or window-control APIs to the wrapped website.
@@ -9,6 +9,21 @@ const externalProtocols = new Set([
   'tel:',
   'discord:'
 ]);
+
+
+window.addEventListener('DOMContentLoaded', () => {
+  webFrame.insertCSS(`
+    #main-drawer:not(:checked) ~ .drawer-side,
+    #main-drawer:not(:checked) ~ .drawer-side * {
+      scrollbar-width: none !important;
+    }
+
+    #main-drawer:not(:checked) ~ .drawer-side::-webkit-scrollbar,
+    #main-drawer:not(:checked) ~ .drawer-side *::-webkit-scrollbar {
+      display: none !important;
+    }
+  `);
+});
 
 // composedPath also finds anchors rendered inside shadow DOM or through SVG
 // descendants, which ordinary event.target checks can miss.

@@ -68,9 +68,16 @@ body {
 }
 
 /* Keep the packaged version in the annotated footer area of the Settings card. */
+.version-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+}
+
 .app-version {
   display: inline-block;
-  margin: 1.25rem 0 0;
   color: var(--muted);
   font-size: 0.7rem;
   font-weight: 700;
@@ -87,6 +94,30 @@ body {
   text-decoration-color: #42603a;
   text-underline-offset: 0.2em;
   outline: none;
+}
+
+.version-status {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.version-status.up-to-date::before,
+.version-status.update-available::before {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  content: '';
+}
+
+.version-status.up-to-date::before {
+  background: #34763e;
+}
+
+.version-status.update-available::before {
+  background: #b32028;
 }
 
 /* Dismiss control closes the overlay without changing the saved URL. */
