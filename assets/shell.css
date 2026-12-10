@@ -43,7 +43,7 @@ body {
   -webkit-app-region: drag;
 }
 
-/* Launch and settings screens blend the shell into their own backgrounds. */
+/* The launch screen blends the shell into its background. */
 .is-launch-state .titlebar {
   border-bottom: 0;
   background: transparent;
@@ -51,7 +51,7 @@ body {
 
 .is-settings-state .titlebar {
   border-bottom: 0;
-  background: transparent;
+  background: var(--bar-background);
 }
 
 /* Keep the configured URL visible but non-interactive beneath the overlay. */
