@@ -495,7 +495,7 @@ function sendServerState() {
   const state = getServerState();
 
   if (mainWindow) {
-    mainWindow.setTitle(state.configured ? state.displayUrl : applicationTitle);
+    mainWindow.setTitle(applicationTitle);
   }
 
   if (shellView && !shellView.webContents.isDestroyed()) {
