@@ -11,14 +11,15 @@
     "build": "electron-builder"
   },
   "devDependencies": {
-    "electron": "^45.6.1",
+    "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "io.github.ericmhunt.droppedneedle-desktop",
     "productName": "DroppedNeedle Desktop",
     "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
-    "files": ["**/*", "!RELEASE_NOTES.md"],
+    "afterPack": "./build/after-pack.js",
+    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js"],
     "toolsets": {
       "appimage": "1.0.3"
     },

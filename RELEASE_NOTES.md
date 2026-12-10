@@ -1,17 +1,19 @@
 # DroppedNeedle Desktop 1.5.1
 
-Documentation and packaging polish release for the DroppedNeedle Desktop wrapper.
+Documentation, packaging, and Linux rendering compatibility update for the DroppedNeedle Desktop wrapper.
 
 ## Highlights
 
 - README features now describe automatic outage detection, reconnection, and the hold-to-reset recovery screen.
 - Refreshed the README launch screenshot to show the current green Desktop label, updated launcher layout, and v1.5.1 footer.
 - Added concise comments around recovery-view stacking and stale health-check cancellation so the main-process lifecycle intent is clearer.
+- Updated Electron to 45.7.0.
+- Linux Wayland sessions with XWayland available now prefer XWayland as a workaround for choppy Chromium frame delivery on native Wayland. Pass `--ozone-platform=wayland` to test native Wayland; maintainer testing also showed expected color rendering under XWayland.
 
 ## Validation status
 
-- Linux x64 AppImage and `tar.gz`: built; archive structure verified to contain one top-level package directory.
-- Windows x64 NSIS installer: cross-built in the Fedora 45 devbox with Wine 11.23; a silent install passed in a fresh Wine prefix. Native Windows installation/runtime, upgrade, and uninstall checks remain outstanding.
+- Linux x64 AppImage and `tar.gz`: rebuilt with Electron 45.7.0 and the XWayland preference for Wayland sessions. The AppImage was launch-smoke-tested in a KDE Wayland session and remained running through a 12-second check; the tarball contains one top-level package directory.
+- Windows x64 NSIS installer: unchanged from the original 1.5.1 build; cross-built in the Fedora 45 devbox with Wine 11.23, and a silent install passed in a fresh Wine prefix. Native Windows installation/runtime, upgrade, and uninstall checks remain outstanding.
 - The README screenshot was captured from the current launch page in Electron at 1400x875 and visually inspected. The server-recovery behavior is unchanged from v1.5.0.
 - `latest-linux.yml` and `latest.yml` filename, size, and SHA-512 fields match their final artifacts. The Windows installer is unsigned.
 
@@ -19,8 +21,8 @@ Documentation and packaging polish release for the DroppedNeedle Desktop wrapper
 
 | Artifact | Size | SHA-256 |
 | --- | ---: | --- |
-| `DroppedNeedle-Desktop-1.5.1.AppImage` | 139064697 bytes | `7b80bef1a12b6d3d7c30e534eff86cc1f589de0ff1ea169f78c5f9b363b8257f` |
-| `DroppedNeedle-Desktop-1.5.1.tar.gz` | 141303997 bytes | `4eb4c110ad53160dad010cd7427f053336d475976e2a3bf3e90d40712143a767` |
+| `DroppedNeedle-Desktop-1.5.1.AppImage` | 138811489 bytes | `7dd20873157e0e63b4cbb1f49a54bbd9633924394456a87b7b64b74fc13aa197` |
+| `DroppedNeedle-Desktop-1.5.1.tar.gz` | 141079667 bytes | `523619e4d249681aa228046fb89e8a3519b4010511a0ef6765a24522bff1557d` |
 | `DroppedNeedle-Desktop-1.5.1.exe` | 141828650 bytes | `9489cb3d67c780dbc51b4028a23f87efbe5e8895fc8008c91c009be37946974c` |
 
 Recalculate these fingerprints if any packaged source or signing state changes.
