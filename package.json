@@ -26,6 +26,10 @@
       "category": "Audio",
       "icon": "assets/icon-square.png",
       "syncDesktopName": true
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon-square.png"
     }
   },
   "dependencies": {
