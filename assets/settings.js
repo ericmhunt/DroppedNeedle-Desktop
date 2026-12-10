@@ -251,7 +251,4 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch (error) {
     console.error('Unable to load Discord Rich Presence preference:', error);
   }
-
-  serverUrlInput.focus();
-  serverUrlInput.select();
 });
