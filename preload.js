@@ -10,23 +10,16 @@ const externalProtocols = new Set([
   'discord:'
 ]);
 
-ipcRenderer.on('remote-window-focus', (_, focused) => {
-  document.documentElement?.toggleAttribute('data-desktop-window-inactive', !focused);
-});
 
 window.addEventListener('DOMContentLoaded', () => {
   webFrame.insertCSS(`
     #main-drawer:not(:checked) ~ .drawer-side,
-    #main-drawer:not(:checked) ~ .drawer-side *,
-    html[data-desktop-window-inactive],
-    html[data-desktop-window-inactive] .drawer-content {
+    #main-drawer:not(:checked) ~ .drawer-side * {
       scrollbar-width: none !important;
     }
 
     #main-drawer:not(:checked) ~ .drawer-side::-webkit-scrollbar,
-    #main-drawer:not(:checked) ~ .drawer-side *::-webkit-scrollbar,
-    html[data-desktop-window-inactive]::-webkit-scrollbar,
-    html[data-desktop-window-inactive] .drawer-content::-webkit-scrollbar {
+    #main-drawer:not(:checked) ~ .drawer-side *::-webkit-scrollbar {
       display: none !important;
     }
   `);

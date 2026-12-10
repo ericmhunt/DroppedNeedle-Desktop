@@ -1,17 +1,3 @@
-// Inline SVGs keep title-bar icons local and independent of remote content.
-const CLOSED_LOCK_ICON = `
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <rect x="5" y="10" width="14" height="10" rx="1.5"></rect>
-    <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
-  </svg>
-`;
-
-const OPEN_LOCK_ICON = `
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <rect x="5" y="10" width="14" height="10" rx="1.5"></rect>
-    <path d="M8 10V7a4 4 0 0 1 7-2.65"></path>
-  </svg>
-`;
 
 const MAXIMIZE_ICON = `
   <path d="M5 5h14v14H5z"></path>
@@ -24,14 +10,13 @@ const RESTORE_ICON = `
 
 // Cache title-bar elements used by the state renderers and controls.
 const serverArea = document.getElementById('server-area');
-const protocolIcon = document.getElementById('protocol-icon');
 const serverText = document.getElementById('server-text');
 const minimizeButton = document.getElementById('minimize-button');
 const maximizeButton = document.getElementById('maximize-button');
 const maximizeIcon = document.getElementById('maximize-icon');
 const closeButton = document.getElementById('close-button');
 
-// Render the application title and protocol indicator when configured.
+// Render the static application title when a server is configured.
 function renderServerState(state) {
   const configured = Boolean(state?.configured);
 
@@ -41,27 +26,18 @@ function renderServerState(state) {
     serverArea.classList.add('is-placeholder');
     serverArea.hidden = true;
     serverArea.setAttribute('aria-label', 'DroppedNeedle Desktop');
-    protocolIcon.hidden = true;
-    protocolIcon.innerHTML = '';
     serverText.textContent = '';
     serverText.removeAttribute('title');
     serverArea.removeAttribute('title');
     return;
   }
 
-  const protocol = state.protocol === 'https' ? 'HTTPS' : 'HTTP';
-  const icon = state.protocol === 'https' ? CLOSED_LOCK_ICON : OPEN_LOCK_ICON;
 
   document.body.classList.remove('is-launch-state');
   serverArea.classList.remove('is-placeholder');
   serverArea.classList.add('is-configured');
   serverArea.hidden = false;
-  serverArea.setAttribute(
-    'aria-label',
-    `Open settings (${protocol} connection)`
-  );
-  protocolIcon.hidden = false;
-  protocolIcon.innerHTML = icon;
+  serverArea.setAttribute('aria-label', 'Open settings');
   serverText.textContent = state.title;
   serverText.removeAttribute('title');
   serverArea.title = 'Open settings';

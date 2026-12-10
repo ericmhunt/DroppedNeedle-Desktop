@@ -14,6 +14,11 @@ const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
 
+// Linux overlay scrollbars draw above content and fade without resizing the page.
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar');
+}
+
 // Discord DroppedNeedle appID
 const clientId = '1578537704897908776';
 const applicationTitle = 'DroppedNeedle Desktop';
@@ -253,38 +258,10 @@ async function verifyDroppedNeedleUrl(rawUrl) {
 }
 
 function getServerState() {
-  const url = serverConfig.getServerUrl();
-
-  if (!url) {
-    return {
-      configured: false,
-      title: applicationTitle,
-      url: null,
-      protocol: null,
-      displayUrl: null
-    };
-  }
-
-  try {
-    const parsedUrl = new URL(url);
-    const pathname = parsedUrl.pathname.replace(/\/+$/, '');
-
-    return {
-      configured: true,
-      title: applicationTitle,
-      url,
-      protocol: parsedUrl.protocol.replace(':', ''),
-      displayUrl: `${parsedUrl.host}${pathname}`
-    };
-  } catch {
-    return {
-      configured: true,
-      title: applicationTitle,
-      url,
-      protocol: null,
-      displayUrl: url.replace(/^https?:\/\//i, '')
-    };
-  }
+  return {
+    configured: Boolean(serverConfig.getServerUrl()),
+    title: applicationTitle
+  };
 }
 
 function isShellSender(sender) {
@@ -362,9 +339,7 @@ function createRemoteView(url) {
       preload: path.join(__dirname, 'preload.js')
     }
   });
-  view.webContents.on('dom-ready', () => {
-    view.webContents.send('remote-window-focus', Boolean(mainWindow?.isFocused()));
-  });
+
   const remoteOrigin = new URL(url).origin;
   const isSameOrigin = navigationUrl => {
     try {
@@ -730,12 +705,7 @@ function createWindow() {
   });
 
   mainWindow.on('resize', layoutViews);
-  mainWindow.on('focus', () => {
-    remoteView?.webContents.send('remote-window-focus', true);
-  });
-  mainWindow.on('blur', () => {
-    remoteView?.webContents.send('remote-window-focus', false);
-  });
+
   mainWindow.on('maximize', () => {
     shellView?.webContents.send('window-state', { maximized: true });
   });

@@ -1,6 +1,6 @@
 {
   "name": "droppedneedle-desktop",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "DroppedNeedle Electron Launcher for Desktop",
   "main": "main.js",
   "author": "Eric Hunt",
@@ -18,6 +18,7 @@
     "appId": "io.github.ericmhunt.droppedneedle-desktop",
     "productName": "DroppedNeedle Desktop",
     "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
+    "files": ["**/*", "!RELEASE_NOTES.md"],
     "toolsets": {
       "appimage": "1.0.3"
     },

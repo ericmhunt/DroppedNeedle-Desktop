@@ -1,3 +1,36 @@
+# DroppedNeedle Desktop 1.4.1
+
+Usability and maintenance release for the DroppedNeedle Desktop wrapper.
+
+## Highlights
+
+- Settings no longer steals focus from the server URL field when opened.
+- Settings reports whether a newer stable GitHub release is available.
+- The title bar uses the static DroppedNeedle Desktop name without showing the server address or HTTP/HTTPS security state; clicking it still opens Settings.
+- The Settings title bar stays opaque and retains its lower border.
+- Linux main-content scrollbars use overlay behavior so they can appear and fade without shifting page content; the collapsed sidebar scrollbar remains hidden while scrolling stays available.
+
+## Validation status
+
+- Linux x64 AppImage: built and maintainer-tested on Bazzite KDE; the reported Settings, title-bar, and scrollbar behavior was accepted.
+- Linux x64 `tar.gz`: built; archive structure verified to contain one top-level package directory. The packaged launcher/menu integration was not manually tested in this release cycle.
+- Windows x64 NSIS installer: cross-built in Fedora 45 `devbox`; a silent install passed in a fresh Wine 11.23 prefix. The installer is unsigned because no Authenticode certificate is configured.
+- Native Windows installation/runtime, upgrade, uninstall, and signature checks remain outstanding.
+
+## Release artifacts and fingerprints
+
+The AppImage and Windows installer filename, size, and SHA-512 values match `latest-linux.yml` and `latest.yml`, respectively. The Windows installer is unsigned.
+
+| Artifact | Size | SHA-256 |
+| --- | ---: | --- |
+| `DroppedNeedle-Desktop-1.4.1.AppImage` | 139200116 bytes | `559aa3990016a689d56b6438fc2a10c0f9fc67f21e76861dd5f3298a3920f736` |
+| `DroppedNeedle-Desktop-1.4.1.tar.gz` | 141444513 bytes | `45769c0d79b3d6b3b1ebea04f5da7c7768bb7f3787aabe3a77e772c8056f73a8` |
+| `DroppedNeedle-Desktop-1.4.1.exe` | 141976057 bytes | `2078ee6dfa356d9b889be74a06c1954d85b89958c0ab0aeb483d7b0c7d7419a4` |
+
+Recalculate these fingerprints if any packaged source or signing state changes.
+
+---
+
 # DroppedNeedle Desktop 1.4.0
 
 Feature and compatibility release of the DroppedNeedle Desktop Electron wrapper. This release adds a Linux tarball, per-user desktop integration for Linux packages, and Windows NSIS packaging, alongside the existing AppImage distribution.
