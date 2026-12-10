@@ -2,7 +2,7 @@
 
 An unofficial Electron desktop wrapper for the DroppedNeedle project.
 
-**Current release:** [`1.3.1`](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/tag/v1.3.1)
+**Current release:** [`1.4.0`](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/tag/v1.4.0)
 
 ![DroppedNeedle Desktop launch screen](assets/screenshot.png)
 
