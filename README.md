@@ -2,7 +2,7 @@
 
 An unofficial Electron desktop wrapper for the DroppedNeedle project.
 
-**Latest published release:** [`1.3.1`](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/tag/v1.3.1)
+**Latest release:** [`1.4.0`](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/tag/v1.4.0)
 
 ![DroppedNeedle Desktop launch screen](assets/screenshot.png)
 
@@ -23,7 +23,7 @@ DroppedNeedle Desktop provides a dedicated desktop experience for your DroppedNe
 
 ## Installation
 
-Download the package for your operating system from the project's release page. The latest published release, 1.3.1, contains the Linux x64 AppImage only. The tar.gz and Windows NSIS packages described below are part of the local, unreleased 1.4.0 work and are not available from the release page yet.
+Download the package for your operating system from the project's release page. Version 1.4.0 provides Linux x64 AppImage and tar.gz packages plus a Windows x64 NSIS installer.
 
 On Linux, choose either the AppImage or the extracted archive.
 
@@ -46,7 +46,7 @@ The app creates a per-user desktop launcher that points directly to the extracte
 
 Both packaged Linux options share one managed desktop-entry ID. The launcher follows the package most recently used to start the app and uses its friendly name and icon. Existing desktop entries not created by this app are left unchanged. If KDE does not show the generated entry, check whether its menu editor has excluded the app ID.
 
-For the unreleased Windows build, run `DroppedNeedle-Desktop-<version>.exe` and follow the installer prompts. The local 1.4.0 installer is unsigned, so Windows may show an Unknown Publisher warning. A future signature can identify the verified publisher, but does not guarantee that SmartScreen warnings disappear immediately.
+On Windows, run `DroppedNeedle-Desktop-<version>.exe` and follow the installer prompts. The 1.4.0 installer is unsigned, so Windows may show an Unknown Publisher warning. A future signature can identify the verified publisher, but does not guarantee that SmartScreen warnings disappear immediately.
 
 The first launch displays the server setup screen. Enter the URL of a reachable DroppedNeedle server. The URL is verified before it is saved.
 
@@ -66,7 +66,7 @@ The configuration is stored in the Electron user-data directory as `server-confi
 - **The server is offline:** The saved URL is retained. Restart or reload the application after the server is available again.
 - **Discord does not show activity:** Discord must be running on the same desktop session. Check that Rich Presence is enabled in Settings and that a track is actively playing.
 - **External links:** Links that leave the configured server origin are opened by the system browser instead of navigating the embedded application view.
-- **Wine says DroppedNeedle Desktop cannot be closed:** The initial local 1.4.0 installer can mistake Wine's PowerShell stub for a running app. Clicking OK only retries; choose Cancel. A patched local rebuild uses Wine's `tasklist`/`taskkill` fallback and passed a silent install in a fresh Wine prefix. The patched build is still unpublished; the latest public release is 1.3.1 and has no Windows installer. Native Windows validation of the patched installer is still outstanding.
+- **Wine says DroppedNeedle Desktop cannot be closed:** The first local 1.4.0 test build mistook Wine's PowerShell stub for a running app; clicking OK only repeated the prompt. The 1.4.0 release uses a Wine-aware `tasklist`/`taskkill` fallback and passed a silent install in a fresh Wine prefix. Cancel an older pre-fix test installer and use the release download. Native Windows validation remains outstanding.
 
 ## Original Project
 
