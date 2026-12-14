@@ -3,7 +3,9 @@ const {
   app,
   BrowserWindow,
   WebContentsView,
+  clipboard,
   ipcMain,
+  session: electronSession,
   shell: electronShell
 } = require('electron');
 
@@ -37,6 +39,7 @@ let mainWindow = null;
 let shellView = null;
 let launchView = null;
 let remoteView = null;
+let remoteServerIdentity = null;
 let settingsView = null;
 let activeContentView = null;
 let rpc = null;
@@ -52,6 +55,14 @@ let isRecoveringServer = false;
 const serverHealthChecks = new Set();
 let hasCreatedMainWindow = false;
 let pendingSecondInstanceFocus = false;
+let verifiedLaunchServerUrl = null;
+const defaultServerAppearancePreferences = Object.freeze({
+  noDecorations: false,
+  largerText: false,
+  squareCorners: false
+});
+let serverAppearanceServerIdentity = null;
+let serverAppearancePreferences = { ...defaultServerAppearancePreferences };
 
 function focusMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -213,6 +224,321 @@ function isSupportedServerUrl(rawUrl) {
   }
 }
 
+function getServerApiUrl(rawUrl, endpointPath) {
+  try {
+    const parsedUrl = new URL(rawUrl);
+    if (
+      !['http:', 'https:'].includes(parsedUrl.protocol) ||
+      parsedUrl.username ||
+      parsedUrl.password
+    ) {
+      return null;
+    }
+
+    const basePath = parsedUrl.pathname.replace(/\/+$/, '');
+    parsedUrl.pathname = `${basePath}/${endpointPath}`;
+    parsedUrl.search = '';
+    parsedUrl.hash = '';
+    return parsedUrl;
+  } catch {
+    return null;
+  }
+}
+
+async function getServerAuthProviders(rawUrl) {
+  const providersUrl = getServerApiUrl(rawUrl, 'api/v3/auth/providers');
+  if (!providersUrl) {
+    return {
+      available: false,
+      local: false,
+      otherMethods: false,
+      passwordRecovery: false,
+      minPasswordLength: null
+    };
+  }
+
+  try {
+    const response = await axios.get(providersUrl.toString(), {
+      timeout: 10000,
+      maxRedirects: 0,
+      maxContentLength: 64 * 1024,
+      maxBodyLength: 64 * 1024,
+      responseType: 'json',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'DroppedNeedle Desktop'
+      }
+    });
+    const data = response.data;
+    if (!data || typeof data.local !== 'boolean') {
+      return {
+        available: false,
+        local: false,
+        otherMethods: false,
+        passwordRecovery: false,
+        minPasswordLength: null
+      };
+    }
+
+    const minPasswordLength = Number.isSafeInteger(data.min_password_length) &&
+      data.min_password_length >= 1 &&
+      data.min_password_length <= 4096
+      ? data.min_password_length
+      : null;
+
+    return {
+      available: true,
+      local: data.local,
+      otherMethods: Boolean(data.plex || data.jellyfin || data.oidc),
+      passwordRecovery: data.password_recovery !== false,
+      minPasswordLength
+    };
+  } catch {
+    return {
+      available: false,
+      local: false,
+      otherMethods: false,
+      passwordRecovery: false,
+      minPasswordLength: null
+    };
+  }
+}
+
+async function readLimitedResponseText(response, maximumBytes) {
+  if (!response.body) return '';
+
+  const contentLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > maximumBytes) {
+    await response.body.cancel();
+    throw new Error('Authentication response is too large.');
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maximumBytes) {
+        await reader.cancel();
+        throw new Error('Authentication response is too large.');
+      }
+
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return Buffer.concat(chunks, totalBytes).toString('utf8');
+}
+
+async function authenticateServer(rawUrl, username, password, allowInsecureHttp) {
+  const loginUrl = getServerApiUrl(rawUrl, 'api/v3/auth/login');
+  if (!loginUrl || rawUrl !== verifiedLaunchServerUrl) {
+    return { success: false, message: 'Verify the server URL before signing in.' };
+  }
+
+  if (
+    typeof username !== 'string' ||
+    !username.trim() ||
+    username.length > 1024 ||
+    typeof password !== 'string' ||
+    !password ||
+    password.length > 4096
+  ) {
+    return { success: false, message: 'Enter a valid username and password.' };
+  }
+
+  if (loginUrl.protocol === 'http:' && allowInsecureHttp !== true) {
+    return {
+      success: false,
+      message: 'Confirm that you understand this HTTP connection is not encrypted.'
+    };
+  }
+
+  const providers = await getServerAuthProviders(rawUrl);
+  if (!providers.available || !providers.local) {
+    return {
+      success: false,
+      message: 'Password sign-in is unavailable. Use the server sign-in page instead.'
+    };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await electronSession.defaultSession.fetch(loginUrl.toString(), {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ username: username.trim(), password }),
+      credentials: 'include',
+      redirect: 'error',
+      signal: controller.signal
+    });
+
+    if (response.status === 401) {
+      await response.body?.cancel();
+      return { success: false, message: 'Invalid username or password.' };
+    }
+    if (response.status === 403) {
+      await response.body?.cancel();
+      return {
+        success: false,
+        message: 'Password sign-in is disabled for this server. Use its sign-in page.'
+      };
+    }
+    if (response.status === 429) {
+      await response.body?.cancel();
+      return { success: false, message: 'Too many sign-in attempts. Wait and try again.' };
+    }
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+      await response.body?.cancel();
+      return { success: false, message: 'The server could not complete sign-in.' };
+    }
+
+    const payload = JSON.parse(await readLimitedResponseText(response, 64 * 1024));
+    if (!payload?.user || typeof payload.user !== 'object') {
+      return { success: false, message: 'The server returned an invalid sign-in response.' };
+    }
+
+    selectAppearanceServer(rawUrl);
+    serverConfig.setServerUrl(rawUrl);
+    verifiedLaunchServerUrl = null;
+    sendServerState();
+    return { success: true };
+  } catch {
+    return {
+      success: false,
+      message: controller.signal.aborted
+        ? 'The server took too long to respond.'
+        : 'Unable to sign in to that server.'
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function resetServerPassword(rawUrl, username, recoveryCode, newPassword, allowInsecureHttp) {
+  const resetUrl = getServerApiUrl(rawUrl, 'api/v3/auth/password-recovery/reset');
+  if (!resetUrl || rawUrl !== verifiedLaunchServerUrl) {
+    return { success: false, message: 'Verify the server URL before resetting a password.' };
+  }
+
+  if (
+    typeof username !== 'string' ||
+    !username.trim() ||
+    username.length > 1024 ||
+    typeof recoveryCode !== 'string' ||
+    !recoveryCode.trim() ||
+    recoveryCode.length > 4096 ||
+    typeof newPassword !== 'string' ||
+    !newPassword ||
+    newPassword.length > 4096
+  ) {
+    return { success: false, message: 'Enter a valid username, recovery code, and new password.' };
+  }
+
+  if (resetUrl.protocol === 'http:' && allowInsecureHttp !== true) {
+    return {
+      success: false,
+      message: 'Confirm that you understand this HTTP connection is not encrypted.'
+    };
+  }
+
+  const providers = await getServerAuthProviders(rawUrl);
+  if (!providers.available || !providers.local) {
+    return {
+      success: false,
+      message: 'Local password recovery is unavailable. Use the server sign-in page.'
+    };
+  }
+  if (providers.passwordRecovery === false) {
+    return {
+      success: false,
+      unsupported: true,
+      message: 'This server does not support password recovery. Use its sign-in page.'
+    };
+  }
+  if (providers.minPasswordLength && newPassword.length < providers.minPasswordLength) {
+    return {
+      success: false,
+      message: `Choose a password with at least ${providers.minPasswordLength} characters.`
+    };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await electronSession.defaultSession.fetch(resetUrl.toString(), {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        username: username.trim(),
+        recovery_code: recoveryCode.trim(),
+        new_password: newPassword
+      }),
+      credentials: 'omit',
+      redirect: 'error',
+      signal: controller.signal
+    });
+
+    if (response.status === 204) {
+      if (response.body) await response.body.cancel().catch(() => {});
+      return { success: true };
+    }
+
+    if (response.body) await response.body.cancel().catch(() => {});
+
+    if (response.status === 404 || response.status === 405 || response.status === 501) {
+      return {
+        success: false,
+        unsupported: true,
+        message: 'This server does not support password recovery. Use its sign-in page.'
+      };
+    }
+    if (response.status === 400 || response.status === 401 || response.status === 422) {
+      return {
+        success: false,
+        message: 'The recovery code may be invalid or expired, or the new password does not meet the server requirements.'
+      };
+    }
+    if (response.status === 403) {
+      return {
+        success: false,
+        unsupported: true,
+        message: 'Password recovery is disabled for this server. Use its sign-in page.'
+      };
+    }
+    if (response.status === 429) {
+      return { success: false, message: 'Too many recovery attempts. Wait and try again.' };
+    }
+
+    return { success: false, message: 'The server could not reset the password.' };
+  } catch {
+    return {
+      success: false,
+      message: controller.signal.aborted
+        ? 'The server took too long to respond.'
+        : 'Unable to reset the password on that server.'
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // Verification checks that the address serves the DroppedNeedle application,
 // not merely that the host responds successfully.
 async function verifyDroppedNeedleUrl(rawUrl) {
@@ -224,6 +550,13 @@ async function verifyDroppedNeedleUrl(rawUrl) {
     return {
       valid: false,
       message: 'Please enter a valid URL.'
+    };
+  }
+
+  if (parsedUrl.username || parsedUrl.password) {
+    return {
+      valid: false,
+      message: 'Do not include credentials in the server URL.'
     };
   }
 
@@ -308,8 +641,50 @@ async function verifyDroppedNeedleUrl(rawUrl) {
 function getServerState() {
   return {
     configured: Boolean(serverConfig.getServerUrl()) && !isServerErrorState,
+    launcher: activeContentView === launchView,
     title: applicationTitle
   };
+}
+
+function getServerIdentity(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+
+  try {
+    const parsedUrl = new URL(rawUrl);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) return null;
+
+    const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/';
+    return `${parsedUrl.origin}${pathname}`;
+  } catch {
+    return null;
+  }
+}
+
+function getServerAppearancePreferences() {
+  const serverIdentity = getServerIdentity(serverConfig.getServerUrl());
+  if (!serverIdentity || serverIdentity !== serverAppearanceServerIdentity) {
+    return { ...defaultServerAppearancePreferences };
+  }
+
+  return { ...serverAppearancePreferences };
+}
+
+function notifyLauncherAppearancePreferences() {
+  if (!launchView || launchView.webContents.isDestroyed()) return;
+
+  launchView.webContents.send(
+    'server-appearance-preferences',
+    getServerAppearancePreferences()
+  );
+}
+
+function selectAppearanceServer(rawUrl) {
+  const serverIdentity = getServerIdentity(rawUrl);
+  if (serverIdentity === serverAppearanceServerIdentity) return;
+
+  serverAppearanceServerIdentity = serverIdentity;
+  serverAppearancePreferences = { ...defaultServerAppearancePreferences };
+  notifyLauncherAppearancePreferences();
 }
 
 // The native window title feeds taskbar previews; the custom title bar stays static.
@@ -330,6 +705,10 @@ function getNativeWindowTitle() {
 
 function isShellSender(sender) {
   return Boolean(shellView && sender === shellView.webContents);
+}
+
+function isLaunchSender(sender) {
+  return Boolean(launchView && sender === launchView.webContents);
 }
 
 function isLocalContentSender(sender) {
@@ -389,6 +768,7 @@ function ensureShellView() {
   return shellView;
 }
 
+
 function createLocalContentView() {
   return new WebContentsView({
     webPreferences: {
@@ -404,6 +784,19 @@ function createLaunchView() {
   return createLocalContentView();
 }
 
+function returnToLauncherSignIn(view) {
+  if (remoteView !== view || !mainWindow) return;
+
+  stopServerHealthMonitoring();
+  closeSettingsView();
+  isServerErrorState = false;
+  currentServerErrorState = null;
+  latestTrack = null;
+  void clearDiscordActivity();
+  loadLaunchView({ returnToSignIn: true });
+  sendServerState();
+}
+
 // Remote content is isolated from local settings APIs. Navigation is limited
 // to the verified origin, while intentional external links use the system browser.
 function createRemoteView(url) {
@@ -416,7 +809,9 @@ function createRemoteView(url) {
     }
   });
 
-  const remoteOrigin = new URL(url).origin;
+  const remoteUrl = new URL(url);
+  const remoteOrigin = remoteUrl.origin;
+  const remoteBasePath = remoteUrl.pathname.replace(/\/+$/, '');
   const isSameOrigin = navigationUrl => {
     try {
       return new URL(navigationUrl).origin === remoteOrigin;
@@ -424,8 +819,24 @@ function createRemoteView(url) {
       return false;
     }
   };
+  const isLauncherSignInUrl = navigationUrl => {
+    try {
+      const target = new URL(navigationUrl);
+      const targetPath = target.pathname.replace(/\/+$/, '') || '/';
+      return target.origin === remoteOrigin && (
+        targetPath === '/login' || targetPath === `${remoteBasePath}/login`
+      );
+    } catch {
+      return false;
+    }
+  };
 
   view.webContents.on('will-navigate', (event, navigationUrl) => {
+    if (isLauncherSignInUrl(navigationUrl)) {
+      event.preventDefault();
+      returnToLauncherSignIn(view);
+      return;
+    }
     if (isSameOrigin(navigationUrl)) return;
 
     event.preventDefault();
@@ -433,9 +844,20 @@ function createRemoteView(url) {
   });
 
   view.webContents.on('will-redirect', (event, navigationUrl) => {
+    if (isLauncherSignInUrl(navigationUrl)) {
+      event.preventDefault();
+      returnToLauncherSignIn(view);
+      return;
+    }
     if (isSameOrigin(navigationUrl)) return;
     event.preventDefault();
     console.warn('Blocked cross-origin redirect from DroppedNeedle server:', navigationUrl);
+  });
+
+  view.webContents.on('did-navigate-in-page', (_event, navigationUrl, isMainFrame) => {
+    if (isMainFrame && isLauncherSignInUrl(navigationUrl)) {
+      returnToLauncherSignIn(view);
+    }
   });
 
   view.webContents.setWindowOpenHandler(({ url: navigationUrl }) => {
@@ -468,7 +890,10 @@ function destroyContentView(view) {
 
   if (activeContentView === view) activeContentView = null;
   if (launchView === view) launchView = null;
-  if (remoteView === view) remoteView = null;
+  if (remoteView === view) {
+    remoteView = null;
+    remoteServerIdentity = null;
+  }
   if (serverErrorView === view) {
     serverErrorView = null;
     currentServerErrorState = null;
@@ -501,16 +926,25 @@ function showContentView(view) {
   layoutViews();
 }
 
-function loadLaunchView() {
+function loadLaunchView({ returnToSignIn = false } = {}) {
+  verifiedLaunchServerUrl = null;
   const view = createLaunchView();
   launchView = view;
   showContentView(view);
-  view.webContents.loadFile(path.join(__dirname, 'assets', 'launch.html'));
+  const launchPage = path.join(__dirname, 'assets', 'launch.html');
+  const loadPromise = returnToSignIn
+    ? view.webContents.loadFile(launchPage, { query: { returnToSignIn: '1' } })
+    : view.webContents.loadFile(launchPage);
+  loadPromise.catch(error => {
+    console.error('Unable to load the Desktop launcher:', error);
+  });
 }
 
 function loadRemoteView(url) {
+  selectAppearanceServer(url);
   const view = createRemoteView(url);
   remoteView = view;
+  remoteServerIdentity = getServerIdentity(url);
   showContentView(view);
   view.webContents.loadURL(url).catch(error => {
     console.error('Unable to load DroppedNeedle server:', error);
@@ -656,6 +1090,7 @@ async function recoverServer(url, generation) {
   const view = createRemoteView(url);
   recoveryRemoteView = view;
   remoteView = view;
+  remoteServerIdentity = getServerIdentity(url);
   addRecoveryViewUnderError(view);
 
   try {
@@ -795,6 +1230,7 @@ function loadConfiguredContent() {
   void clearDiscordActivity();
 
   const url = serverConfig.getServerUrl();
+  selectAppearanceServer(url);
   if (url && isSupportedServerUrl(url)) {
     loadRemoteView(url);
     startServerHealthMonitoring(url);
@@ -883,20 +1319,82 @@ function registerIpcHandlers() {
     return serverConfig.getServerUrl();
   });
 
-  ipcMain.handle('verify-server-url', (event, url) => {
+  ipcMain.handle('get-server-appearance-preferences', event => {
+    if (!isLaunchSender(event.sender)) {
+      throw new Error('Unauthorized launcher appearance request.');
+    }
+
+    return getServerAppearancePreferences();
+  });
+
+  ipcMain.handle('verify-server-url', async (event, url) => {
     if (!isLocalContentSender(event.sender)) {
       throw new Error('Unauthorized server verification request.');
     }
 
-    return verifyDroppedNeedleUrl(url);
+    const verification = await verifyDroppedNeedleUrl(url);
+    if (isLaunchSender(event.sender)) {
+      verifiedLaunchServerUrl = verification.valid ? verification.url : null;
+      if (verification.valid) selectAppearanceServer(verification.url);
+    }
+    return verification;
+  });
+
+  ipcMain.handle('get-auth-providers', async (event, url) => {
+    if (!isLaunchSender(event.sender) || url !== verifiedLaunchServerUrl) {
+      throw new Error('Unauthorized server authentication request.');
+    }
+
+    return getServerAuthProviders(url);
+  });
+
+  ipcMain.handle('login-server', async (event, credentials) => {
+    if (!isLaunchSender(event.sender) || !credentials || typeof credentials !== 'object') {
+      throw new Error('Unauthorized server sign-in request.');
+    }
+
+    return authenticateServer(
+      credentials.url,
+      credentials.username,
+      credentials.password,
+      credentials.allowInsecureHttp
+    );
+  });
+
+  ipcMain.handle('reset-server-password', async (event, request) => {
+    if (!isLaunchSender(event.sender) || !request || typeof request !== 'object') {
+      throw new Error('Unauthorized password recovery request.');
+    }
+
+    return resetServerPassword(
+      request.url,
+      request.username,
+      request.recoveryCode,
+      request.newPassword,
+      request.allowInsecureHttp
+    );
+  });
+
+  ipcMain.handle('copy-owner-recovery-command', event => {
+    if (!isLaunchSender(event.sender)) {
+      throw new Error('Unauthorized owner recovery clipboard request.');
+    }
+
+    clipboard.writeText('docker compose run --rm droppedneedle droppedneedle-tool recovery-code YOUR_USERNAME');
+    return true;
   });
 
   ipcMain.handle('set-server-url', (event, url) => {
     if (!isLocalContentSender(event.sender)) {
       throw new Error('Unauthorized server URL update.');
     }
+    if (isLaunchSender(event.sender) && url !== verifiedLaunchServerUrl) {
+      throw new Error('Verify the server URL before saving it.');
+    }
 
+    selectAppearanceServer(url);
     serverConfig.setServerUrl(url);
+    if (isLaunchSender(event.sender)) verifiedLaunchServerUrl = null;
     sendServerState();
     return true;
   });
@@ -906,6 +1404,7 @@ function registerIpcHandlers() {
       throw new Error('Unauthorized server URL removal.');
     }
 
+    selectAppearanceServer(null);
     serverConfig.clearServerUrl();
     sendServerState();
     return true;
@@ -1120,6 +1619,44 @@ if (hasSingleInstanceLock) {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
     }
+  });
+
+  // Remote content reports only computed, allowlisted appearance hints.
+  ipcMain.on('remote-appearance-preferences', (event, preferences) => {
+    if (!remoteView || event.sender !== remoteView.webContents ||
+      !preferences || typeof preferences !== 'object' || Array.isArray(preferences)) {
+      return;
+    }
+    if (event.senderFrame && event.senderFrame !== event.sender.mainFrame) return;
+
+    const configuredUrl = serverConfig.getServerUrl();
+    const configuredIdentity = getServerIdentity(configuredUrl);
+    if (!configuredIdentity ||
+      configuredIdentity !== serverAppearanceServerIdentity ||
+      configuredIdentity !== remoteServerIdentity) {
+      return;
+    }
+
+    try {
+      const senderUrl = event.senderFrame?.url || event.sender.getURL();
+      if (new URL(senderUrl).origin !== new URL(configuredUrl).origin) return;
+    } catch {
+      return;
+    }
+
+    const nextPreferences = {
+      noDecorations: preferences.noDecorations === true,
+      largerText: preferences.largerText === true,
+      squareCorners: preferences.squareCorners === true
+    };
+    if (Object.keys(nextPreferences).every(
+      key => nextPreferences[key] === serverAppearancePreferences[key]
+    )) {
+      return;
+    }
+
+    serverAppearancePreferences = nextPreferences;
+    notifyLauncherAppearancePreferences();
   });
 
   // External-link requests originate in the remote preload, but are still

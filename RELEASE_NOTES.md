@@ -1,3 +1,18 @@
+# DroppedNeedle Desktop 1.6.0 (in progress)
+
+Staged release work; the scope and release validation are not final.
+
+## Highlights
+
+- First-run setup can sign in with a server's local username/password method after verifying the server, while retaining a path to the server's own sign-in page.
+- Added a native Forgot Password flow using a one-time recovery code, server password-length guidance, an explicit HTTP warning, and separate owner recovery instructions.
+
+## Validation status
+
+- Feature validation is in progress. Final release checks and artifact fingerprints will be recorded after the 1.6.0 scope is complete.
+
+---
+
 # DroppedNeedle Desktop 1.5.1
 
 Documentation, packaging, and Linux rendering compatibility update for the DroppedNeedle Desktop wrapper.

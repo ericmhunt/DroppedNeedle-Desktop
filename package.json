@@ -1,6 +1,6 @@
 {
   "name": "droppedneedle-desktop",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "DroppedNeedle Electron Launcher for Desktop",
   "main": "main.js",
   "author": "Eric Hunt",
@@ -19,7 +19,7 @@
     "productName": "DroppedNeedle Desktop",
     "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
     "afterPack": "./build/after-pack.js",
-    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js"],
+    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js", "!AGENTS.md", "!COPILOT.md.pre-split.bak", "!docs/**"],
     "toolsets": {
       "appimage": "1.0.3"
     },
