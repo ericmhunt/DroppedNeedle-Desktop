@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=DroppedNeedle Desktop
+Exec=droppedneedle-desktop %U
+Terminal=false
+Type=Application
+Icon=droppedneedle-desktop
+StartupWMClass=io.github.ericmhunt.droppedneedle-desktop
+Comment=DroppedNeedle Electron Launcher for Desktop
+Categories=Audio;AudioVideo;
