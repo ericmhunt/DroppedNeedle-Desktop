@@ -3,7 +3,7 @@
   "version": "1.6.0",
   "description": "DroppedNeedle Electron Launcher for Desktop",
   "main": "main.js",
-  "author": "Eric Hunt",
+  "author": "Eric Hunt <erichunt@outlook.com>",
   "desktopName": "io.github.ericmhunt.droppedneedle-desktop",
   "license": "ISC",
   "scripts": {
@@ -19,13 +19,14 @@
     "productName": "DroppedNeedle Desktop",
     "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
     "afterPack": "./build/after-pack.js",
-    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js", "!AGENTS.md", "!docs/**"],
+    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js", "!AGENTS.md", "!docs/**", "!packaging/**"],
     "toolsets": {
       "appimage": "1.0.3"
     },
     "linux": {
-      "target": ["AppImage"],
-      "category": "Audio",
+      "target": ["AppImage", "deb", "flatpak"],
+      "category": "Audio;AudioVideo",
+      "maintainer": "Eric Hunt <erichunt@outlook.com>",
       "icon": "assets/icon-square.png",
       "syncDesktopName": true
     },
@@ -35,6 +36,32 @@
     },
     "nsis": {
       "include": "build/installer.nsh"
+    },
+    "deb": {
+      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0", "libasound2"]
+    },
+    "flatpak": {
+      "runtimeVersion": "26.08",
+      "baseVersion": "26.08",
+      "finishArgs": [
+        "--socket=wayland",
+        "--socket=x11",
+        "--share=ipc",
+        "--device=dri",
+        "--socket=pulseaudio",
+        "--share=network",
+        "--talk-name=org.freedesktop.Notifications",
+        "--filesystem=xdg-run/discord-ipc-0",
+        "--filesystem=xdg-run/discord-ipc-1",
+        "--filesystem=xdg-run/discord-ipc-2",
+        "--filesystem=xdg-run/discord-ipc-3",
+        "--filesystem=xdg-run/discord-ipc-4",
+        "--filesystem=xdg-run/discord-ipc-5",
+        "--filesystem=xdg-run/discord-ipc-6",
+        "--filesystem=xdg-run/discord-ipc-7",
+        "--filesystem=xdg-run/discord-ipc-8",
+        "--filesystem=xdg-run/discord-ipc-9"
+      ]
     }
   },
   "dependencies": {

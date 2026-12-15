@@ -1541,15 +1541,16 @@ function createWindow() {
   }
 }
 
-// Register a per-user launcher for packaged Linux runs so desktop shells can
-// resolve the runtime app ID to the friendly name and icon.
+// Register a per-user launcher for AppImage runs so desktop shells can resolve
+// the runtime app ID to the friendly name and icon. Deb, Flatpak, and AUR
+// installs provide their own desktop entries.
 if (hasSingleInstanceLock && process.platform === 'linux') {
   app.setDesktopName(desktopEntryName);
 
-  // APPIMAGE is the outer image path; process.execPath is the tar package binary.
+  // APPIMAGE is the outer image path.
   const executablePath = process.env.APPIMAGE
     ? path.resolve(process.env.APPIMAGE)
-    : (app.isPackaged ? process.execPath : null);
+    : null;
 
   if (executablePath) {
     try {
@@ -1565,9 +1566,7 @@ if (hasSingleInstanceLock && process.platform === 'linux') {
         displayName: applicationTitle,
         description: 'DroppedNeedle desktop music client',
         // A generated desktop launcher can pass this flag; direct file launches cannot.
-        execArguments: process.env.APPIMAGE
-          ? ['--appimage-extract-and-run']
-          : []
+        execArguments: ['--appimage-extract-and-run']
       });
 
       if (!result.registered) {
