@@ -19,7 +19,7 @@
     "productName": "DroppedNeedle Desktop",
     "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
     "afterPack": "./build/after-pack.js",
-    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js", "!AGENTS.md", "!COPILOT.md.pre-split.bak", "!docs/**"],
+    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js", "!AGENTS.md", "!docs/**"],
     "toolsets": {
       "appimage": "1.0.3"
     },
