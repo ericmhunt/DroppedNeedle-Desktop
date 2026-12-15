@@ -3,8 +3,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 // Keep the remote-facing settings page isolated while exposing only the
 // application actions it needs for server and preference management.
 contextBridge.exposeInMainWorld('serverAPI', {
-  // The trusted local pages display the packaged version and can open its release notes.
+  // The trusted local pages display the packaged version, its package format, and can open its release notes.
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+  getAppPackageKind: () => ipcRenderer.invoke('get-app-package-kind'),
   checkLatestVersion: () => ipcRenderer.invoke('check-latest-version'),
   openReleaseNotes: () => ipcRenderer.invoke('open-release-notes'),
   getServerUrl: () => ipcRenderer.invoke('get-server-url'),

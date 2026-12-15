@@ -16,6 +16,7 @@ const { Client } = require('@xhayper/discord-rpc');
 const axios = require('axios');
 const serverConfig = require('./serverConfig');
 const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
+const { detectPackageKind } = require('./packageKind');
 
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
@@ -1258,6 +1259,18 @@ function registerIpcHandlers() {
     }
 
     return app.getVersion();
+  });
+
+  ipcMain.handle('get-app-package-kind', event => {
+    if (!isLocalContentSender(event.sender)) {
+      throw new Error('Unauthorized application package request.');
+    }
+
+    return detectPackageKind({
+      isPackaged: app.isPackaged,
+      platform: process.platform,
+      env: process.env
+    });
   });
 
   ipcMain.handle('check-latest-version', async event => {
