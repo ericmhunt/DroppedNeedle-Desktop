@@ -23,8 +23,13 @@ appVersion.addEventListener('click', event => {
 window.addEventListener('DOMContentLoaded', async () => {
   try {
     const version = await window.serverAPI.getAppVersion();
-    appVersion.textContent = `v${version}`;
-    appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop v${version} release notes`);
+    const packageKind = await window.serverAPI.getAppPackageKind().catch(error => {
+      console.error('Unable to load application package type:', error);
+      return null;
+    });
+    const label = packageKind ? `v${version} (${packageKind})` : `v${version}`;
+    appVersion.textContent = label;
+    appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop ${label} release notes`);
   } catch (error) {
     console.error('Unable to load application version:', error);
   }

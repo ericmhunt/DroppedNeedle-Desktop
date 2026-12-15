@@ -8,7 +8,11 @@
   "license": "ISC",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder"
+    "build": "electron-builder",
+    "build:appimage": "electron-builder --linux AppImage",
+    "build:deb": "electron-builder --linux deb",
+    "build:flatpak": "electron-builder --linux flatpak",
+    "build:win": "electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "^45.7.0",
