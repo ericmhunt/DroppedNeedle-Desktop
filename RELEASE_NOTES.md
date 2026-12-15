@@ -32,24 +32,22 @@ Test matrix:
 
 | Check | AppImage | `.deb` | Flatpak | `.exe` | AUR |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| Fingerprint | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) |
+| Fingerprint | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) |
 | Manifest | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) |
-| Version Check | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) Wine | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
-| Launch smoke | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) Wine | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
-| Install | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) Wine | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
-| Desktop entry | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
+| Version Check | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Launch smoke | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Install | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Desktop entry | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
 | Menu-entry click (agent `xdotool`; Start menu for `.exe`) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| Check for File Exclusions | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
+| Check for File Exclusions | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
 
 Agent launch checks that use `gio launch` or read the entry's `Exec` line are not true menu launches.
 
 Test notes:
 
-- AppImage (`v1.6.0-APP`): launched with `--appimage-extract-and-run` and an isolated `XDG_CONFIG_HOME`. The log was clean until the 90-second timeout, and Discord login succeeded. Keyboard sign-in to `dn.mybasic.cloud` succeeded, a relaunch restored the session, and shutdown was clean. `desktop-file-validate` passed on the generated entry. The packaged `app.asar` contains only dependency test-like files.
-- `.deb` (`v1.6.0-DEB`): `apt-get install --reinstall` in the Ubuntu 24.04 distrobox exited 0. The footer read `v1.6.0-DEB`. The launch log shows D-Bus system-bus errors, which are expected in a distrobox. The installed entry was validated, and its `Exec` points at `/opt/...`. A menu-entry click is not done. Login was not tested on the `.deb`.
-- Flatpak (`v1.6.0-PAK`): `flatpak install --user --reinstall` exited 0 (runtime 26.08). Launched with `--command=sh` and an isolated config; the footer read `v1.6.0-PAK`. The entry passed `desktop-file-validate`, and `gio launch` opened the login screen with footer `v1.6.0-PAK`. That is not a true menu launch. The packaged `app.asar` contains only dependency test-like files. zypak warnings appear in the log, as documented. Discord Rich Presence inside the sandbox is not verified.
-- Windows `.exe` (`v1.6.0-EXE`, Wine only): the silent install (`/S`) in a fresh Wine prefix exited 0, and the installed `app.asar` is identical to the build output and reports 1.6.0. The footer read `v1.6.0-EXE`. The app was closed with a window close and `wineserver -k`. The launch log has three `GPU process exited unexpectedly: exit_code=34` lines, `connect failed: 10051`, and `DISCORD LOGIN FAILED`, which is expected without Discord in Wine. These lines are not investigated. Native Windows checks have not been done. The installer is unsigned. The check for file exclusions was run on the installed `app.asar`.
-- AUR (`v1.6.0-AUR`, local only, not a release artifact): rebuilt in `archbox` from the pinned AppImage with `makepkg -sf` (exit 0). `.SRCINFO` was regenerated and matches the repository copy. `namcap` reports only the expected notes. Installed with `pacman -U` (exit 0), and the footer read `v1.6.0-AUR` in the launch capture. The launch log has only D-Bus system-bus errors. The local test install was removed after the maintainer approved cleanup.
+- The 1.6.0 artifacts were rebuilt in `devbox` (AppImage, `.deb`, Flatpak, `.exe`) and `archbox` (AUR). Earlier check results were recorded against superseded host-built artifacts and are not carried forward. The per-artifact VM checks are pending.
+- Fingerprint and manifest checks ran against the rebuilt artifacts. The SHA-256 and SHA-512 values match `latest-linux.yml` and `latest.yml` for the AppImage, `.deb`, and `.exe`. The AUR build verified the AppImage pin with `makepkg`. The Flatpak has no manifest entry, so its fingerprint check is pending a VM run.
+- The check for file exclusions found no project test files in the AppImage's `app.asar` (checked in the unpacked build output), the `.deb`, the `.exe`'s `app.asar`, or the AUR package. The Flatpak check is pending a VM run.
 
 Gaps:
 
@@ -65,13 +63,13 @@ Gaps:
 
 | Artifact | Size | SHA-256 |
 | --- | ---: | --- |
-| `DroppedNeedle-Desktop-1.6.0.AppImage` | 139004116 bytes | `aee9a9224ac0071f8f2f65e84060533092459ec90ac11a735632ce3905c8ed13` |
-| `DroppedNeedle-Desktop-1.6.0.deb` | 121735960 bytes | `c316e1cf5cce0de9c5d4919b14ff8a5f5e07065c94cacd06152d899a3a2a1350` |
-| `DroppedNeedle-Desktop-1.6.0.flatpak` | 113243960 bytes | `b6f279a3b8a640076dc661942519fafba9eff7f703d2bb31980909cc420f1285` |
-| `DroppedNeedle-Desktop-1.6.0.exe` | 141856916 bytes | `80efbf61578ad75a199c6efe913f27a260bd1e4176d2c611b7dcac2c726fbbaa` |
-| `droppedneedle-desktop-bin-1.6.0-1-x86_64.pkg.tar.zst` (AUR, local only) | 140240253 bytes | `0d873b60f4df0425337debe58f57df5228c5af46dec6b78cef12555d0aa93adb` |
+| `DroppedNeedle-Desktop-1.6.0.AppImage` | 139004116 bytes | `34eaf0515bef1ceadac4b8e784d24ec652f24a88a8d0dede68e615187f1ae8bc` |
+| `DroppedNeedle-Desktop-1.6.0.deb` | 121736088 bytes | `b7c8825a4742ba9da5632cf048264321f61084b2ec263ab7e20788a81e997fef` |
+| `DroppedNeedle-Desktop-1.6.0.flatpak` | 113241240 bytes | `027d1a0ed8c85510c3b727355a5082ad21f48209dde42af9bf498af6db885e89` |
+| `DroppedNeedle-Desktop-1.6.0.exe` | 141856917 bytes | `23ab205fc2c7b0f47dbae3d16e6943e1c0c2d30b97aed6fbcb02008026e8fe00` |
+| `droppedneedle-desktop-bin-1.6.0-1-x86_64.pkg.tar.zst` (AUR, local only) | 140235263 bytes | `a0bd994c246dc51be40cea03ff25f445ba34e0b60d93c6f667732d3b91b4beb4` |
 
-The `.exe.blockmap` is present (152610 bytes). The AppImage, `.deb`, and `.exe` SHA-512 values match `latest-linux.yml` and `latest.yml`. The Flatpak is not in `latest-linux.yml`; its SHA-512 is `laUCJEm5vSdwpNk5Rzd65CbE6Ux4XsAlTX4jSYCxZ1rfF8TtyOh9nDmVeFTGkz7QmjFrIjYiMXM7Wdb6kLecsA==`. The AUR package's SHA-512 is `1sjcCDkq3XjbARFmlLFnmgcqiXcj1U0x0hy8lHtRbszdpID/L0TdhobaydXBjfqT5jPeYRaUPRLaFBHMQJDFvw==`. Recalculate these fingerprints if any packaged source or signing state changes.
+The `.exe.blockmap` is present (152611 bytes). The AppImage, `.deb`, and `.exe` SHA-512 values match `latest-linux.yml` and `latest.yml`. The Flatpak is not in `latest-linux.yml`; its SHA-512 is `sh8nctMRwqEWENaEEAEq8cR6BmZ2eoIm/R+XFpmCq9ggsxWdFSkyAM18oq9Wpkakl+CmNzxSEz1LI3VhNL6TWw==`. The AUR package's SHA-512 is `uSajI5XnFIZ14gECvi3a950vSuzIJ5+NWTF7Gt9EortJrEtB1O4Nd6NsGUihKQD2bGEKxjG1Wh+vj2sKhJba0w==`. Recalculate these fingerprints if any packaged source or signing state changes.
 
 ---
 
