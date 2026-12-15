@@ -27,7 +27,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       console.error('Unable to load application package type:', error);
       return null;
     });
-    const label = packageKind ? `v${version} (${packageKind})` : `v${version}`;
+    const label = packageKind ? `v${version}-${packageKind}` : `v${version}`;
     appVersion.textContent = label;
     appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop ${label} release notes`);
   } catch (error) {

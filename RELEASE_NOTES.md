@@ -7,12 +7,31 @@ Staged release work; the scope and release validation are not final.
 - First-run setup can sign in with a server's local username/password method after verifying the server, while retaining a path to the server's own sign-in page.
 - Added a native Forgot Password flow using a one-time recovery code, server password-length guidance, an explicit HTTP warning, and separate owner recovery instructions.
 - Hid the sidebar Search entry and the divider beneath it on the DroppedNeedle site, since the large search field at the top of the page provides the same search.
-- The launcher and Settings footers label the packaged format after the version: `APP` (AppImage), `PAK` (Flatpak), `DEB`, or `EXE` (Windows). A locally built Arch package also reports `AUR`.
+- The launcher and Settings footers label the packaged format after the version with a hyphen, for example `v1.6.0-APP`: `APP` (AppImage), `PAK` (Flatpak), `DEB`, or `EXE` (Windows). A locally built Arch package also reports `AUR`.
 - Linux packages are AppImage, `.deb`, and Flatpak; the `tar.gz` package is no longer built or published.
 
 ## Validation status
 
-- Feature validation is in progress. Final release checks and artifact fingerprints will be recorded after the 1.6.0 scope is complete.
+- Feature validation is in progress. Final release checks will be recorded after the 1.6.0 scope is complete.
+- Footer smoke tests on the local staged artifacts below. Each launch was checked from its log and a cropped window capture. These tests ran on the builds made before the MIT license rebuild; the rebuilt AppImage, `.deb`, Flatpak, and `.exe` have not been re-smoke-tested. Only the Arch package was re-tested after the rebuild:
+  - AppImage (`v1.6.0-APP`): launched with `--appimage-extract-and-run` and an isolated `XDG_CONFIG_HOME`.
+  - `.deb` (`v1.6.0-DEB`): installed with `apt-get install --reinstall` in an Ubuntu 24.04 distrobox, then launched `/usr/bin/droppedneedle-desktop` with an isolated config.
+  - Flatpak (`v1.6.0-PAK`): user install with `flatpak install --user --reinstall`, launched inside the sandbox with `--command=sh` and an isolated config. Discord RPC inside the Flatpak was not verified.
+  - Windows `.exe` (`v1.6.0-EXE`): Wine 11.23 Staging only, silent install with `/S` into a fresh prefix. This is not native Windows validation.
+  - Arch package (`v1.6.0-AUR`, local only, not a release artifact): built with `makepkg` in the Arch distrobox from the pinned AppImage (`droppedneedle-desktop-bin-1.6.0-1`, SHA-256 `2b30b0599fea4dadff05c561191bc3b90a35bc37b581918a00aea1237e159fc2`), upgraded over the previous test install with `pacman -U`, and launched with an isolated config. The footer read `v1.6.0-AUR` and the log had no sandbox or user-namespace errors. `namcap` reported no world-writable regular files after the `chmod -R go-w` fix; the only match was the symlink `usr/bin/droppedneedle-desktop`, whose permissions Linux ignores. The desktop entry passed `desktop-file-validate`. Menu launch was not tested, and Discord RPC connected to the running host client because the distrobox shares the runtime directory.
+- Gaps: the `.exe` is unsigned, and native Windows install, runtime, upgrade, uninstall, and signature checks are not done. The AppImage menu-entry, the `.deb` menu-entry launch (its `Exec` points at `/opt/...`), AppArmor behavior, and owner-bypass scope are not verified. Zypak warnings are deferred to the Flathub work. The Flatpak is not listed in `latest-linux.yml`.
+- `app.asar` includes test-like files from the `magic-bytes` dependency. They are not project test files.
+
+## Staged artifact fingerprints
+
+| Artifact | Size | SHA-256 |
+| --- | ---: | --- |
+| `DroppedNeedle-Desktop-1.6.0.AppImage` | 138815632 bytes | `69184e1eeb530d67af23010efb7a82fb03e20feb78760232ce216b1d67211f92` |
+| `DroppedNeedle-Desktop-1.6.0.deb` | 121552884 bytes | `84560b60933b1c89cac17f422bf9daf887740be560898380a05ebcb4fca41937` |
+| `DroppedNeedle-Desktop-1.6.0.flatpak` | 113043304 bytes | `736110f4507e4f9bc1d599bf2cc7af7fb503a8737dd26d31a3a16ec4cd8623fe` |
+| `DroppedNeedle-Desktop-1.6.0.exe` | 141649418 bytes | `bb900069efbb8cbe406ecaee03282fe6c1c01714432a8ea4e572c64a5003d3de` |
+
+The `.exe.blockmap` is present. The AppImage, `.deb`, and `.exe` SHA-512 values match `latest-linux.yml` and `latest.yml`. Recalculate these fingerprints if any packaged source or signing state changes.
 
 ---
 

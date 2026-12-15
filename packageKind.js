@@ -3,7 +3,8 @@ const fs = require('fs');
 const DEB_PACKAGE_LIST = '/var/lib/dpkg/info/droppedneedle-desktop.list';
 const PACMAN_LOCAL_DB = '/var/lib/pacman/local';
 // pacman names installed package directories `<name>-<pkgver>-<pkgrel>`; pkgver and pkgrel contain no hyphens.
-const PACMAN_PACKAGE_DIR = /^droppedneedle-desktop-[^-]+-[^-]+$/;
+// The optional `-bin` covers the prebuilt AUR package name.
+const PACMAN_PACKAGE_DIR = /^droppedneedle-desktop(-bin)?-[^-]+-[^-]+$/;
 
 function hasPacmanPackage(listDirectory) {
   try {
