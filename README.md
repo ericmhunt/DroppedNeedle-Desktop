@@ -8,10 +8,10 @@ An unofficial desktop app for connecting to an existing DroppedNeedle music serv
 
 ## Features
 
-- Configure and verify a DroppedNeedle server URL.
+- Configure, verify and sign into a DroppedNeedle server.
 - Automatically detects server outages, reconnects when the server recovers, and offers a hold-to-reset recovery screen.
 - Discord Rich Presence with track and playback details.
-- Linux x64 AppImage and `tar.gz` packages; Windows x64 installer.
+- Installers available for Windows and Linux.
 - External links open in your system browser.
 
 > DroppedNeedle Desktop does not include or install the DroppedNeedle server. You need a reachable server to use the app.
@@ -49,7 +49,7 @@ Run `DroppedNeedle-Desktop-1.6.0.exe` and follow the installer prompts. The inst
 
 ## First launch and settings
 
-Enter a reachable `http://` or `https://` server URL and verify it. If the server allows username and password sign-in, the launcher offers those fields; otherwise, continue to the server's sign-in page. For local sign-in, **Forgot password?** accepts a one-time recovery code from a server administrator and resets the password without signing you in. If all server administrators are locked out, a server owner with host access can use the owner recovery instructions shown in the launcher. Recovery over HTTP requires acknowledging that the connection is unencrypted. To change the server later, click the app name in the title bar. Discord Rich Presence can be turned on or off in Settings; Discord must be running in the same desktop session.
+Enter a reachable `http://` or `https://` server URL and verify it. Desktop signs in only with a local username and password account on the server. If local sign-in is unavailable, the launcher explains why and lets you change the URL. For local sign-in, **Forgot password?** accepts a one-time recovery code from a server administrator and resets the password without signing you in. If all server administrators are locked out, a server owner with host access can use the owner recovery instructions shown in the launcher. Recovery over HTTP requires acknowledging that the connection is unencrypted. To change the server later, click the app name in the title bar. Discord Rich Presence can be turned on or off in Settings; Discord must be running in the same desktop session.
 
 ## Troubleshooting
 

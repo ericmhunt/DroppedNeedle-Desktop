@@ -61,6 +61,12 @@ window.addEventListener('DOMContentLoaded', () => {
     #main-drawer:not(:checked) ~ .drawer-side *::-webkit-scrollbar {
       display: none !important;
     }
+
+    /* The sidebar Search entry duplicates the large search field in the top bar, so hide it with the divider that followed it. */
+    [data-part="sidebar"] li:has(> button[aria-label="Search"]),
+    [data-part="sidebar"] li:has(> button[aria-label="Search"]) + .dn-rail__rule {
+      display: none !important;
+    }
   `);
 });
 
