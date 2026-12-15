@@ -24,7 +24,7 @@
       "appimage": "1.0.3"
     },
     "linux": {
-      "target": ["AppImage", "tar.gz"],
+      "target": ["AppImage"],
       "category": "Audio",
       "icon": "assets/icon-square.png",
       "syncDesktopName": true

@@ -31,17 +31,7 @@ chmod +x DroppedNeedle-Desktop-1.6.0.AppImage
 
 On Wayland sessions with XWayland available, the app prefers XWayland as a workaround for current native Wayland rendering issues. To test native Wayland, pass `--ozone-platform=wayland` when launching the app.
 
-### Linux tar.gz
-
-Extract the archive to a permanent folder and run the app:
-
-```sh
-mkdir -p "$HOME/Applications"
-tar -xzf DroppedNeedle-Desktop-1.6.0.tar.gz -C "$HOME/Applications"
-"$HOME/Applications/DroppedNeedle-Desktop-1.6.0/droppedneedle-desktop"
-```
-
-The first launch creates a per-user app-menu shortcut. Keep the extracted folder in place so the shortcut continues to work.
+The first launch creates a per-user app-menu shortcut that points to the AppImage. Keep the AppImage in place so the shortcut continues to work.
 
 ### Windows
 

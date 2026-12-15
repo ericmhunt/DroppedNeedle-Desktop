@@ -7,6 +7,7 @@ Staged release work; the scope and release validation are not final.
 - First-run setup can sign in with a server's local username/password method after verifying the server, while retaining a path to the server's own sign-in page.
 - Added a native Forgot Password flow using a one-time recovery code, server password-length guidance, an explicit HTTP warning, and separate owner recovery instructions.
 - Hid the sidebar Search entry and the divider beneath it on the DroppedNeedle site, since the large search field at the top of the page provides the same search.
+- Linux releases are now AppImage only; the `tar.gz` package is no longer built or published.
 
 ## Validation status
 
