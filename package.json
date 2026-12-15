@@ -18,8 +18,8 @@
     "appId": "io.github.ericmhunt.droppedneedle-desktop",
     "productName": "DroppedNeedle Desktop",
     "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
-    "afterPack": "./build/after-pack.js",
-    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js", "!AGENTS.md", "!docs/**", "!packaging/**"],
+    "afterPack": "./packaging/linux/after-pack.js",
+    "files": ["**/*", "!RELEASE_NOTES.md", "!AGENTS.md", "!docs/**", "!packaging/**"],
     "toolsets": {
       "appimage": "1.0.3"
     },
@@ -35,7 +35,7 @@
       "icon": "assets/icon-square.png"
     },
     "nsis": {
-      "include": "build/installer.nsh"
+      "include": "packaging/windows/installer.nsh"
     },
     "deb": {
       "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0", "libasound2"]
