@@ -32,7 +32,7 @@
       "target": ["AppImage", "deb", "flatpak"],
       "category": "Audio;AudioVideo",
       "maintainer": "Eric Hunt <erichunt@outlook.com>",
-      "icon": "assets/icon-square.png",
+      "icon": "packaging/linux/icons",
       "syncDesktopName": true
     },
     "win": {

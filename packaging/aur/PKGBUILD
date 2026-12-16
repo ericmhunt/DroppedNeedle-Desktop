@@ -48,8 +48,8 @@ package() {
   cp -a "$srcdir/squashfs-root/." "$appdir/"
 
   # The AppImage's bundled usr/ libraries and AppImage-only entries are not installed; the .deb relies on system libraries too.
-  install -Dm644 "$appdir/usr/share/icons/hicolor/420x420/apps/droppedneedle-desktop.png" \
-    "$pkgdir/usr/share/icons/hicolor/420x420/apps/droppedneedle-desktop.png"
+  install -dm755 "$pkgdir/usr/share/icons"
+  cp -a "$appdir/usr/share/icons/hicolor" "$pkgdir/usr/share/icons/"
   rm -rf "$appdir/usr" "$appdir/AppRun" "$appdir/.DirIcon" \
     "$appdir/droppedneedle-desktop.png" \
     "$appdir/io.github.ericmhunt.droppedneedle-desktop.desktop"
