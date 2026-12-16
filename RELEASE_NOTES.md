@@ -9,7 +9,7 @@ Staged release work; the scope and release validation are not final.
 - Hid the sidebar Search entry and the divider beneath it on the DroppedNeedle site, since the large search field at the top of the page provides the same search.
 - The launcher and Settings footers label the packaged format after the version with a hyphen, for example `v1.6.0-APP`: `APP` (AppImage), `PAK` (Flatpak), `DEB`, or `EXE` (Windows). A locally built Arch package also reports `AUR`.
 - Linux packages are AppImage, `.deb`, and Flatpak; the `tar.gz` package is no longer built or published.
-- Linux packages now use standard icon sizes (16–256 px).
+- Linux packages now use standard icon sizes (16–256 px). The managed AppImage desktop entry uses a 256 px icon.
 
 ## Validation status
 
@@ -54,7 +54,8 @@ Test notes:
 Gaps:
 
 - VM checks on the rebuilt artifacts: none yet for any format. Desktop-grid icon rendering is not VM-verified on the rebuilt packages.
-- AppImage: the managed desktop entry writes an absolute `Icon=` path to a 420×420 copy of `assets/icon-square.png`. The hicolor fix does not cover it. Whether a direct run fails without `libfuse2t64` was not re-tested.
+- Icons: the 1.6.0 artifacts predate the icon change (SVG master, 16–256 px sizes, 256 px runtime copy). Rebuild the affected artifacts before tagging.
+- AppImage: the managed desktop entry writes an absolute `Icon=` path to a 256×256 copy of `assets/icon-square.png`, which the hicolor sizes do not cover. Its rendering is not VM-verified. Whether a direct run fails without `libfuse2t64` was not re-tested.
 - Flatpak: a clean-host install is not confirmed, because the 2026-12-15 Fedora VM already had `org.electronjs.Electron2.BaseApp`. Discord Rich Presence in the sandbox is unverified. AppArmor is not verified. The zypak warnings are deferred to the Flathub work.
 - `.exe`: unsigned (`NotSigned`). Open on the rebuilt `.exe`: a native uninstall check that keeps `%APPDATA%\droppedneedle-desktop`, a running-app upgrade (not tested), and the Wine silent-install rerun. Wine results are not native results. The Tests cell stays Pending until these are recorded and the maintainer accepts the remaining gaps.
 - AUR: no sign-in or library check. The maintainer's menu-entry check is open. AppArmor, a native Arch KDE session, and the update path are not verified.
