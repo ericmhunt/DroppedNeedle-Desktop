@@ -19,7 +19,7 @@ Legend: ![Pass](https://img.shields.io/badge/Pass-brightgreen) ![Fail](https://i
 - **Tests:** the combined automated and agent checks. Each cell in the Tests column is Pass only when every check for that artifact passed (see the check matrix below).
 - **Verification:** the maintainer's manual check in a real desktop session.
 
-Artifacts are built and checked by the agent one at a time, in this order: AppImage, `.deb`, Flatpak, `.exe`, then the local AUR package. The maintainer runs one manual-check pass only after every artifact has passed its automated and agent checks, then records approval by changing each artifact's Verification cell to Pass.
+Final Linux artifacts are built together in one batch, followed by the separate Windows build and the local AUR package pinned to the final AppImage. Publication still waits for the full release gate, including required AUR checks (rules in the project requirements).
 
 | Artifact | Build | Tests | Verification |
 | --- | :---: | :---: | :---: |
@@ -35,9 +35,9 @@ Test matrix:
 | --- | :---: | :---: | :---: | :---: | :---: |
 | Fingerprint | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
 | Manifest | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) |
-| Version Check | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| Launch smoke | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| Install | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Version Check | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Launch smoke | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Install | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
 | Desktop entry | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
 | Menu-entry click (agent `xdotool`; Start menu for `.exe`) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
 | Check for File Exclusions | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
@@ -49,14 +49,14 @@ Test notes:
 - Build commits: the AppImage, `.deb`, and Flatpak were built in `devbox` from `a29bbb3` at 14:29–14:31. The `.exe` was built in `devbox` from `a29bbb3` at 14:40. The AUR package was built in `archbox` from `a29bbb3` at 14:42, after the PKGBUILD pin was set at 14:41.
 - Fingerprint and manifest checks (2026-12-16): the SHA-512 values match `latest-linux.yml` (AppImage, `.deb`) and `latest.yml` (`.exe`). The AUR `PKGBUILD` pin of the rebuilt AppImage's SHA-256 was set at 14:41, before the 14:42 AUR build, and `makepkg` checked it. The Flatpak has no manifest entry, so its hashes come from the bundle on the host.
 - File exclusions (2026-12-16): no project test files in the AppImage `app.asar` (checked in the unpacked build output), the `.deb`, the `.exe`'s `app.asar`, the AUR package, or the Flatpak `app.asar`. `magic-bytes` and `undici` ship test-like files in `app.asar`, and libsecret's `COPYING.TESTS` is in the Flatpak runtime license folder. These are dependency files, not project files.
-- No agent VM check has run on the rebuilt artifacts. Earlier VM results were recorded against superseded builds and do not count. They are in `docs/project/test-log.md`.
+- Agent VM checks on the rebuilt artifacts cover the `.exe` only. Earlier VM results were recorded against superseded builds and do not count. They are in `docs/project/test-log.md`.
 
 Gaps:
 
-- VM checks on the rebuilt artifacts: none yet for any format. Desktop-grid icon rendering is not VM-verified on the rebuilt packages.
+- VM checks on the rebuilt artifacts: `.exe` only. AppImage, `.deb`, Flatpak, and AUR have none yet. Desktop-grid icon rendering is not VM-verified on the rebuilt packages.
 - AppImage: the managed desktop entry writes an absolute `Icon=` path to a 256×256 copy of `assets/icon-square.png`, which the hicolor sizes do not cover. Its rendering is not VM-verified. Whether a direct run fails without `libfuse2t64` was not re-tested.
 - Flatpak: a clean-host install is not confirmed, because the 2026-12-15 Fedora VM already had `org.electronjs.Electron2.BaseApp`. Discord Rich Presence in the sandbox is unverified. AppArmor is not verified. The zypak warnings are deferred to the Flathub work.
-- `.exe`: unsigned (`NotSigned`). Open on the rebuilt `.exe`: a native uninstall check that keeps `%APPDATA%\droppedneedle-desktop`, a running-app upgrade (not tested), and the Wine silent-install rerun. Wine results are not native results. The Tests cell stays Pending until these are recorded and the maintainer accepts the remaining gaps.
+- `.exe`: unsigned (`NotSigned`). Open on the rebuilt `.exe`: the Start menu click check and the desktop-entry check, the required running-app upgrade check (not tested), and the Wine silent-install rerun. Wine results are not native results. The Tests cell stays Pending until these are recorded and the maintainer accepts the remaining gaps.
 - AUR: no sign-in or library check. The maintainer's menu-entry check is open. AppArmor, a native Arch KDE session, and the update path are not verified.
 - The maintainer's manual pass is still required for every artifact (see the matrix).
 
@@ -72,6 +72,8 @@ Gaps:
 | `DroppedNeedle-Desktop-1.6.0.exe` | 141860602 | `7eef76b195eb611d36629cde2a832ffb93d966e8efb27326f6435863f01f5069` | `R+XsB4HrQOl7VAmn5AWjzBcBiPoyRFbbrCk5fZsGy90c5ysvcrYWzmbzhkSxbOpFjvL5+QiXEZui0IOU4sC+zA==` |
 | `DroppedNeedle-Desktop-1.6.0.exe.blockmap` | 152541 | `b18deb289a4271a6d666439b6d9fe70b80a6d1494debf1eab23171b87da9e048` | `OXtvCNtW93rwYeheDu+tWFSMsJJFhMNiEzQnUqxi9wnEwIOFjsRBbfWEfNOJGjHlMIHPF/JPGFDtWdJIHMQsYw==` |
 | `droppedneedle-desktop-bin-1.6.0-1-x86_64.pkg.tar.zst` (AUR, local only) | 140259308 | `f2effce2da0e744cf65da15f9b7f4c01944c448118d5f616fe04a4ea34a6cab5` | `iLMu1/A+C6TvtGMyuTB0+cY49RziFMG+y/bumqDZeIMn+Au6aj7HoSBgyYSR4EkjXb3vVv84ltp0bNcQQfqBZg==` |
+| `latest-linux.yml` | 556 | `c963a79a3b0b3cbbff77449640bca96cdddccacbebe8a224cca7ba972736da17` | `DXDk1lkOXXpQ0j3wRcvV26cUkJauE2ZBPRjMZlaxDm1o5mr7XpzXza6syJSjodZKugv4FqWanw51Rkvqa0hKtA==` |
+| `latest.yml` | 359 | `2d1c9341b557742b0921ac6e9ca4228efb9833856fec9b4756d46b751436e321` | `hDMTLdTM1UKk/dFXm/4ZxX1Gp2/BwoSFFsq00PjHj1pDJNj8nOciCXS8y4WnJANJwE88CiJXZlV/szMaZZ0BXA==` |
 <!-- fingerprints:end -->
 
 Values are generated from `dist/` and checked against `latest-linux.yml` and `latest.yml`. Recalculate them if packaged source or signing state changes. Superseded hashes are in `docs/project/test-log.md`.
