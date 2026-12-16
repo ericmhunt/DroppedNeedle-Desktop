@@ -17,6 +17,8 @@ const axios = require('axios');
 const serverConfig = require('./serverConfig');
 const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 const { detectPackageKind } = require('./packageKind');
+const { inspectServerResponse, describeRequestError } = require('./serverVerification');
+const { createSenderGuards } = require('./ipcSenders');
 
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
@@ -582,60 +584,9 @@ async function verifyDroppedNeedleUrl(rawUrl) {
       }
     });
 
-    const html = typeof response.data === 'string' ? response.data : '';
-    const contentType = String(response.headers['content-type'] || '').toLowerCase();
-    const hasHtmlContentType =
-      contentType.includes('text/html') ||
-      contentType.includes('application/xhtml+xml');
-    const hasDroppedNeedleBranding = /DroppedNeedle/i.test(html);
-    const hasExpectedAppShell =
-      /id=["']app-root["']/i.test(html) ||
-      /_app\/immutable/i.test(html) ||
-      /site\.webmanifest/i.test(html);
-
-    if (!hasHtmlContentType || !hasDroppedNeedleBranding || !hasExpectedAppShell) {
-      return {
-        valid: false,
-        message: 'DroppedNeedle server not found.',
-        statusCode: response.status
-      };
-    }
-
-    return {
-      valid: true,
-      url: parsedUrl.toString(),
-      statusCode: response.status
-    };
+    return inspectServerResponse(parsedUrl.toString(), response);
   } catch (error) {
-    if (
-      error.code === 'ERR_FR_MAX_BODY_LENGTH_EXCEEDED' ||
-      /maxContentLength|maxBodyLength/i.test(error.message || '')
-    ) {
-      return {
-        valid: false,
-        message: 'The site response is too large.'
-      };
-    }
-
-    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-      return {
-        valid: false,
-        message: 'The site took too long to respond.'
-      };
-    }
-
-    if (error.response) {
-      return {
-        valid: false,
-        message: `The site returned HTTP ${error.response.status}.`,
-        statusCode: error.response.status
-      };
-    }
-
-    return {
-      valid: false,
-      message: 'Unable to reach that address.'
-    };
+    return describeRequestError(error);
   }
 }
 
@@ -704,21 +655,12 @@ function getNativeWindowTitle() {
   }
 }
 
-function isShellSender(sender) {
-  return Boolean(shellView && sender === shellView.webContents);
-}
-
-function isLaunchSender(sender) {
-  return Boolean(launchView && sender === launchView.webContents);
-}
-
-function isLocalContentSender(sender) {
-  return Boolean(
-    (launchView && sender === launchView.webContents) ||
-    (settingsView && sender === settingsView.webContents) ||
-    (serverErrorView && sender === serverErrorView.webContents)
-  );
-}
+const { isShellSender, isLaunchSender, isLocalContentSender } = createSenderGuards(() => ({
+  shell: shellView,
+  launch: launchView,
+  settings: settingsView,
+  serverError: serverErrorView
+}));
 
 // Each WebContentsView occupies a different region of the frameless window.
 // The shell spans only the title bar; launch/error/settings span the full window.
