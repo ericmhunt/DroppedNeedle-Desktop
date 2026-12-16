@@ -50,6 +50,7 @@ package() {
   # The AppImage's bundled usr/ libraries and AppImage-only entries are not installed; the .deb relies on system libraries too.
   install -dm755 "$pkgdir/usr/share/icons"
   cp -a "$appdir/usr/share/icons/hicolor" "$pkgdir/usr/share/icons/"
+  chmod -R go-w "$pkgdir/usr/share/icons/hicolor"
   rm -rf "$appdir/usr" "$appdir/AppRun" "$appdir/.DirIcon" \
     "$appdir/droppedneedle-desktop.png" \
     "$appdir/io.github.ericmhunt.droppedneedle-desktop.desktop"
