@@ -33,7 +33,7 @@ On Wayland sessions with XWayland available, the app prefers XWayland as a worka
 
 The first launch creates a per-user app-menu shortcut that points to the AppImage. Keep the AppImage in place so the shortcut continues to work.
 
-The current Linux release offers the AppImage only. DEB builds are paused; see the [release notes](RELEASE_NOTES.md) for status.
+The current Linux release offers the AppImage only. Future releases will also include a DEB package; see the [release notes](RELEASE_NOTES.md) for status.
 
 ### Windows
 
