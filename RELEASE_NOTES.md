@@ -1,6 +1,6 @@
-# DroppedNeedle Desktop 1.6.0 (in progress)
+# DroppedNeedle Desktop 1.6.0
 
-Staged release work; the scope and release validation are not final.
+Verified release artifacts and validation status for version 1.6.0.
 
 ## Highlights
 
