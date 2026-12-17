@@ -60,7 +60,28 @@ function describeRequestError(error) {
   };
 }
 
+function getSameOriginRedirectUrl(currentUrl, location, expectedOrigin) {
+  if (typeof location !== 'string' || !location.trim()) return null;
+
+  try {
+    const redirectedUrl = new URL(location, currentUrl);
+    if (
+      !['http:', 'https:'].includes(redirectedUrl.protocol) ||
+      redirectedUrl.username ||
+      redirectedUrl.password ||
+      redirectedUrl.origin !== expectedOrigin
+    ) {
+      return null;
+    }
+
+    return redirectedUrl.toString();
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   inspectServerResponse,
-  describeRequestError
+  describeRequestError,
+  getSameOriginRedirectUrl
 };

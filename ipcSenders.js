@@ -1,25 +1,63 @@
-// Every IPC handler checks that the request came from the WebContents it expects.
+// Every IPC handler checks the expected view, its main frame, and its trusted document.
 // The views are read on each call because they are created and destroyed at runtime.
-function createSenderGuards(getViews) {
-  const isViewSender = (sender, view) =>
-    Boolean(view && view.webContents && sender === view.webContents);
+function isMainFrameSender(event, webContents) {
+  return Boolean(
+    webContents &&
+    event?.sender === webContents &&
+    event.senderFrame &&
+    event.senderFrame === webContents.mainFrame
+  );
+}
+
+function isMainFrameFromOrigin(event, webContents, expectedOrigin) {
+  if (!isMainFrameSender(event, webContents)) return false;
+
+  try {
+    return new URL(event.senderFrame.url).origin === expectedOrigin;
+  } catch {
+    return false;
+  }
+}
+
+function createSenderGuards(getViews, expectedDocuments) {
+  const isViewSender = (event, view, expectedDocument) => {
+    if (!isMainFrameSender(event, view?.webContents)) return false;
+
+    try {
+      const actual = new URL(event.senderFrame.url);
+      const expected = new URL(expectedDocument);
+      return actual.protocol === expected.protocol &&
+        actual.host === expected.host &&
+        actual.pathname === expected.pathname;
+    } catch {
+      return false;
+    }
+  };
 
   return {
-    isShellSender(sender) {
-      return isViewSender(sender, getViews().shell);
+    isShellSender(event) {
+      return isViewSender(event, getViews().shell, expectedDocuments.shell);
     },
-    isLaunchSender(sender) {
-      return isViewSender(sender, getViews().launch);
+    isLaunchSender(event) {
+      return isViewSender(event, getViews().launch, expectedDocuments.launch);
     },
-    isLocalContentSender(sender) {
+    isSettingsSender(event) {
+      return isViewSender(event, getViews().settings, expectedDocuments.settings);
+    },
+    isLocalContentSender(event) {
       const views = getViews();
-      return [views.launch, views.settings, views.serverError].some(view =>
-        isViewSender(sender, view)
+      return [
+        ['launch', views.launch],
+        ['settings', views.settings],
+        ['serverError', views.serverError]
+      ].some(([name, view]) =>
+        isViewSender(event, view, expectedDocuments[name])
       );
     }
   };
 }
 
 module.exports = {
-  createSenderGuards
+  createSenderGuards,
+  isMainFrameFromOrigin
 };

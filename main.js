@@ -1,4 +1,5 @@
 const path = require('path');
+const { pathToFileURL } = require('url');
 const {
   app,
   BrowserWindow,
@@ -17,8 +18,13 @@ const axios = require('axios');
 const serverConfig = require('./serverConfig');
 const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 const { detectPackageKind } = require('./packageKind');
-const { inspectServerResponse, describeRequestError } = require('./serverVerification');
-const { createSenderGuards } = require('./ipcSenders');
+const { createServerUrlVerifications } = require('./serverUrlVerifications');
+const {
+  inspectServerResponse,
+  describeRequestError,
+  getSameOriginRedirectUrl
+} = require('./serverVerification');
+const { createSenderGuards, isMainFrameFromOrigin } = require('./ipcSenders');
 
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
@@ -50,6 +56,7 @@ let latestTrack = null;
 let serverErrorView = null;
 let serverHealthTimer = null;
 let serverHealthGeneration = 0;
+let pendingInitialServerLoadGeneration = null;
 let recoveryRemoteView = null;
 let recoveryTransitionTimer = null;
 let currentServerErrorState = null;
@@ -58,7 +65,8 @@ let isRecoveringServer = false;
 const serverHealthChecks = new Set();
 let hasCreatedMainWindow = false;
 let pendingSecondInstanceFocus = false;
-let verifiedLaunchServerUrl = null;
+const serverUrlVerifications = createServerUrlVerifications();
+let discordWork = Promise.resolve();
 const defaultServerAppearancePreferences = Object.freeze({
   noDecorations: false,
   largerText: false,
@@ -174,6 +182,13 @@ async function disableDiscord() {
   } finally {
     rpc = null;
   }
+}
+
+function enqueueDiscordWork(work) {
+  discordWork = discordWork.then(work, work).catch(error => {
+    console.error('Discord Rich Presence operation failed:', error);
+  });
+  return discordWork;
 }
 
 async function updateDiscordActivity(track) {
@@ -342,9 +357,7 @@ async function readLimitedResponseText(response, maximumBytes) {
 
 async function authenticateServer(rawUrl, username, password, allowInsecureHttp) {
   const loginUrl = getServerApiUrl(rawUrl, 'api/v3/auth/login');
-  if (!loginUrl || rawUrl !== verifiedLaunchServerUrl) {
-    return { success: false, message: 'Verify the server URL before signing in.' };
-  }
+  if (!loginUrl) return { success: false, message: 'Verify the server URL before signing in.' };
 
   if (
     typeof username !== 'string' ||
@@ -415,7 +428,6 @@ async function authenticateServer(rawUrl, username, password, allowInsecureHttp)
 
     selectAppearanceServer(rawUrl);
     serverConfig.setServerUrl(rawUrl);
-    verifiedLaunchServerUrl = null;
     sendServerState();
     return { success: true };
   } catch {
@@ -432,9 +444,7 @@ async function authenticateServer(rawUrl, username, password, allowInsecureHttp)
 
 async function resetServerPassword(rawUrl, username, recoveryCode, newPassword, allowInsecureHttp) {
   const resetUrl = getServerApiUrl(rawUrl, 'api/v3/auth/password-recovery/reset');
-  if (!resetUrl || rawUrl !== verifiedLaunchServerUrl) {
-    return { success: false, message: 'Verify the server URL before resetting a password.' };
-  }
+  if (!resetUrl) return { success: false, message: 'Verify the server URL before resetting a password.' };
 
   if (
     typeof username !== 'string' ||
@@ -570,21 +580,53 @@ async function verifyDroppedNeedleUrl(rawUrl) {
     };
   }
 
-  try {
-    const response = await axios.get(parsedUrl.toString(), {
-      timeout: 10000,
-      maxRedirects: 5,
-      maxContentLength: 2 * 1024 * 1024,
-      maxBodyLength: 2 * 1024 * 1024,
-      responseType: 'text',
-      validateStatus: status => status >= 200 && status < 400,
-      headers: {
-        Accept: 'text/html,application/xhtml+xml',
-        'User-Agent': 'DroppedNeedle Desktop'
-      }
-    });
+  const requestedUrl = parsedUrl.toString();
+  const expectedOrigin = parsedUrl.origin;
 
-    return inspectServerResponse(parsedUrl.toString(), response);
+  try {
+    for (let redirects = 0; redirects <= 5; redirects++) {
+      const response = await axios.get(parsedUrl.toString(), {
+        timeout: 10000,
+        maxRedirects: 0,
+        maxContentLength: 2 * 1024 * 1024,
+        maxBodyLength: 2 * 1024 * 1024,
+        responseType: 'text',
+        validateStatus: status => status >= 200 && status < 400,
+        headers: {
+          Accept: 'text/html,application/xhtml+xml',
+          'User-Agent': 'DroppedNeedle Desktop'
+        }
+      });
+
+      if (response.status < 300) {
+        return inspectServerResponse(requestedUrl, response);
+      }
+
+      const location = response.headers.location;
+      const redirectedUrl = getSameOriginRedirectUrl(
+        parsedUrl.toString(),
+        location,
+        expectedOrigin
+      );
+      if (!redirectedUrl) {
+        return {
+          valid: false,
+          message: 'The server redirected to an unsupported address.',
+          statusCode: response.status
+        };
+      }
+      if (redirects === 5) {
+        return {
+          valid: false,
+          message: 'The server redirected too many times.',
+          statusCode: response.status
+        };
+      }
+
+      parsedUrl = new URL(redirectedUrl);
+    }
+
+    return { valid: false, message: 'The server redirected too many times.' };
   } catch (error) {
     return describeRequestError(error);
   }
@@ -655,12 +697,47 @@ function getNativeWindowTitle() {
   }
 }
 
-const { isShellSender, isLaunchSender, isLocalContentSender } = createSenderGuards(() => ({
+const trustedLocalDocuments = {
+  shell: pathToFileURL(path.join(__dirname, 'assets', 'shell.html')).href,
+  launch: pathToFileURL(path.join(__dirname, 'assets', 'launch.html')).href,
+  settings: pathToFileURL(path.join(__dirname, 'assets', 'settings.html')).href,
+  serverError: pathToFileURL(path.join(__dirname, 'assets', 'server-error.html')).href
+};
+
+const {
+  isShellSender,
+  isLaunchSender,
+  isSettingsSender,
+  isLocalContentSender
+} = createSenderGuards(() => ({
   shell: shellView,
   launch: launchView,
   settings: settingsView,
   serverError: serverErrorView
-}));
+}), trustedLocalDocuments);
+
+function isRemoteMainFrameSender(event) {
+  if (
+    !remoteView ||
+    !event.sender
+  ) {
+    return false;
+  }
+
+  const configuredUrl = serverConfig.getServerUrl();
+  const configuredIdentity = getServerIdentity(configuredUrl);
+  if (!configuredIdentity || configuredIdentity !== remoteServerIdentity) return false;
+
+  try {
+    return isMainFrameFromOrigin(
+      event,
+      remoteView.webContents,
+      new URL(configuredUrl).origin
+    );
+  } catch {
+    return false;
+  }
+}
 
 // Each WebContentsView occupies a different region of the frameless window.
 // The shell spans only the title bar; launch/error/settings span the full window.
@@ -735,7 +812,7 @@ function returnToLauncherSignIn(view) {
   isServerErrorState = false;
   currentServerErrorState = null;
   latestTrack = null;
-  void clearDiscordActivity();
+  void enqueueDiscordWork(clearDiscordActivity);
   loadLaunchView({ returnToSignIn: true });
   sendServerState();
 }
@@ -783,7 +860,7 @@ function createRemoteView(url) {
     if (isSameOrigin(navigationUrl)) return;
 
     event.preventDefault();
-    openExternalUrl(navigationUrl);
+    console.warn('Blocked unsolicited cross-origin navigation from DroppedNeedle server.');
   });
 
   view.webContents.on('will-redirect', (event, navigationUrl) => {
@@ -803,8 +880,7 @@ function createRemoteView(url) {
     }
   });
 
-  view.webContents.setWindowOpenHandler(({ url: navigationUrl }) => {
-    openExternalUrl(navigationUrl);
+  view.webContents.setWindowOpenHandler(() => {
     return { action: 'deny' };
   });
 
@@ -870,7 +946,6 @@ function showContentView(view) {
 }
 
 function loadLaunchView({ returnToSignIn = false } = {}) {
-  verifiedLaunchServerUrl = null;
   const view = createLaunchView();
   launchView = view;
   showContentView(view);
@@ -895,7 +970,7 @@ function loadRemoteView(url) {
   });
 }
 
-// Keep the outage screen and shell above the candidate remote until it verifies.
+// Keep the outage screen and shell above the candidate remote during recovery.
 function addRecoveryViewUnderError(view) {
   if (!mainWindow || !view) return;
 
@@ -937,6 +1012,7 @@ function stopServerHealthMonitoring() {
 
   // Invalidate results from any asynchronous checks started by the old monitor.
   serverHealthGeneration += 1;
+  pendingInitialServerLoadGeneration = null;
   cancelServerRecovery();
 }
 
@@ -973,7 +1049,7 @@ function showServerErrorView(result) {
 
   if (!wasAlreadyShowingError || latestTrack) {
     latestTrack = null;
-    void clearDiscordActivity();
+    void enqueueDiscordWork(clearDiscordActivity);
   }
 
   if (serverErrorView && !serverErrorView.webContents.isDestroyed()) {
@@ -1052,19 +1128,6 @@ async function recoverServer(url, generation) {
     return;
   }
 
-  // Recheck identity after each await so an obsolete recovery cannot replace a newer state.
-  const verification = await verifyDroppedNeedleUrl(url);
-  if (generation !== serverHealthGeneration ||
-    serverConfig.getServerUrl() !== url ||
-    recoveryRemoteView !== view) {
-    return;
-  }
-
-  if (!verification.valid) {
-    showServerErrorView(verification);
-    return;
-  }
-
   errorView.webContents.send('server-recovered');
   recoveryTransitionTimer = setTimeout(() => {
     finishServerRecovery(url, generation, errorView, view);
@@ -1080,16 +1143,25 @@ async function checkServerHealth(url, generation) {
     if (generation !== serverHealthGeneration || serverConfig.getServerUrl() !== url) return;
 
     if (!result.valid) {
+      if (pendingInitialServerLoadGeneration === generation) {
+        pendingInitialServerLoadGeneration = null;
+      }
       showServerErrorView(result);
       return;
     }
 
     if (isServerErrorState) {
       await recoverServer(url, generation);
+    } else if (pendingInitialServerLoadGeneration === generation) {
+      pendingInitialServerLoadGeneration = null;
+      loadRemoteView(url);
     }
   } catch (error) {
     console.error('Unexpected server health-check failure:', error);
     if (generation === serverHealthGeneration && serverConfig.getServerUrl() === url) {
+      if (pendingInitialServerLoadGeneration === generation) {
+        pendingInitialServerLoadGeneration = null;
+      }
       showServerErrorView({ statusCode: null });
     }
   } finally {
@@ -1097,9 +1169,10 @@ async function checkServerHealth(url, generation) {
   }
 }
 
-function startServerHealthMonitoring(url) {
+function startServerHealthMonitoring(url, { loadInitially = false } = {}) {
   serverHealthGeneration += 1;
   const generation = serverHealthGeneration;
+  pendingInitialServerLoadGeneration = loadInitially ? generation : null;
 
   serverHealthTimer = setInterval(() => {
     void checkServerHealth(url, generation);
@@ -1170,13 +1243,13 @@ function loadConfiguredContent() {
   closeSettingsView();
   currentServerErrorState = null;
   latestTrack = null;
-  void clearDiscordActivity();
+  void enqueueDiscordWork(clearDiscordActivity);
 
   const url = serverConfig.getServerUrl();
   selectAppearanceServer(url);
   if (url && isSupportedServerUrl(url)) {
-    loadRemoteView(url);
-    startServerHealthMonitoring(url);
+    loadLaunchView();
+    startServerHealthMonitoring(url, { loadInitially: true });
   } else {
     loadLaunchView();
   }
@@ -1188,7 +1261,7 @@ function loadConfiguredContent() {
 // the same main-process channel namespace.
 function registerIpcHandlers() {
   ipcMain.handle('get-server-state', event => {
-    if (!isShellSender(event.sender)) {
+    if (!isShellSender(event)) {
       throw new Error('Unauthorized server-state request.');
     }
 
@@ -1196,7 +1269,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('get-app-version', event => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized application version request.');
     }
 
@@ -1204,7 +1277,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('get-app-package-kind', event => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized application package request.');
     }
 
@@ -1216,7 +1289,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('check-latest-version', async event => {
-    if (!settingsView || event.sender !== settingsView.webContents) {
+    if (!isSettingsSender(event)) {
       throw new Error('Unauthorized version check request.');
     }
 
@@ -1257,7 +1330,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('open-release-notes', event => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized release notes request.');
     }
 
@@ -1267,7 +1340,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('get-server-url', event => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized server URL request.');
     }
 
@@ -1275,7 +1348,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('get-server-appearance-preferences', event => {
-    if (!isLaunchSender(event.sender)) {
+    if (!isLaunchSender(event)) {
       throw new Error('Unauthorized launcher appearance request.');
     }
 
@@ -1283,20 +1356,22 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('verify-server-url', async (event, url) => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLaunchSender(event) && !isSettingsSender(event)) {
       throw new Error('Unauthorized server verification request.');
     }
+    if (isLaunchSender(event)) pendingInitialServerLoadGeneration = null;
 
+    const attempt = serverUrlVerifications.begin(event.sender);
     const verification = await verifyDroppedNeedleUrl(url);
-    if (isLaunchSender(event.sender)) {
-      verifiedLaunchServerUrl = verification.valid ? verification.url : null;
-      if (verification.valid) selectAppearanceServer(verification.url);
+    if (verification.valid &&
+      serverUrlVerifications.record(event.sender, attempt, verification.url)) {
+      if (isLaunchSender(event)) selectAppearanceServer(verification.url);
     }
     return verification;
   });
 
   ipcMain.handle('get-auth-providers', async (event, url) => {
-    if (!isLaunchSender(event.sender) || url !== verifiedLaunchServerUrl) {
+    if (!isLaunchSender(event) || url !== serverUrlVerifications.get(event.sender)?.url) {
       throw new Error('Unauthorized server authentication request.');
     }
 
@@ -1304,21 +1379,33 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('login-server', async (event, credentials) => {
-    if (!isLaunchSender(event.sender) || !credentials || typeof credentials !== 'object') {
+    if (!isLaunchSender(event) || !credentials || typeof credentials !== 'object') {
       throw new Error('Unauthorized server sign-in request.');
     }
 
-    return authenticateServer(
+    const verification = serverUrlVerifications.get(event.sender);
+    if (!verification || credentials.url !== verification.url) {
+      throw new Error('Verify the server URL before signing in.');
+    }
+
+    const result = await authenticateServer(
       credentials.url,
       credentials.username,
       credentials.password,
       credentials.allowInsecureHttp
     );
+    if (result.success) serverUrlVerifications.consume(event.sender, verification);
+    return result;
   });
 
   ipcMain.handle('reset-server-password', async (event, request) => {
-    if (!isLaunchSender(event.sender) || !request || typeof request !== 'object') {
+    if (!isLaunchSender(event) || !request || typeof request !== 'object') {
       throw new Error('Unauthorized password recovery request.');
+    }
+
+    const verification = serverUrlVerifications.get(event.sender);
+    if (!verification || request.url !== verification.url) {
+      throw new Error('Verify the server URL before resetting a password.');
     }
 
     return resetServerPassword(
@@ -1331,7 +1418,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('copy-owner-recovery-command', event => {
-    if (!isLaunchSender(event.sender)) {
+    if (!isLaunchSender(event)) {
       throw new Error('Unauthorized owner recovery clipboard request.');
     }
 
@@ -1340,22 +1427,23 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('set-server-url', (event, url) => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized server URL update.');
     }
-    if (isLaunchSender(event.sender) && url !== verifiedLaunchServerUrl) {
+    const verification = serverUrlVerifications.get(event.sender);
+    if (!verification || url !== verification.url) {
       throw new Error('Verify the server URL before saving it.');
     }
 
     selectAppearanceServer(url);
     serverConfig.setServerUrl(url);
-    if (isLaunchSender(event.sender)) verifiedLaunchServerUrl = null;
+    serverUrlVerifications.consume(event.sender, verification);
     sendServerState();
     return true;
   });
 
   ipcMain.handle('clear-server-url', event => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized server URL removal.');
     }
 
@@ -1366,7 +1454,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('get-discord-rich-presence', event => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized Discord Rich Presence request.');
     }
 
@@ -1374,30 +1462,28 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('set-discord-rich-presence', async (event, enabled) => {
-    if (!isLocalContentSender(event.sender)) {
+    if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized Discord Rich Presence update.');
     }
 
     const isEnabled = Boolean(enabled);
     serverConfig.setDiscordRichPresenceEnabled(isEnabled);
 
-    if (isEnabled) {
-      await initializeDiscord();
-
-      try {
-        await updateDiscordActivity(latestTrack);
-      } catch (error) {
-        console.error('Unable to publish the current Discord activity:', error);
+    await enqueueDiscordWork(async () => {
+      if (!serverConfig.getDiscordRichPresenceEnabled()) {
+        await disableDiscord();
+        return;
       }
-    } else {
-      await disableDiscord();
-    }
+
+      await initializeDiscord();
+      await updateDiscordActivity(latestTrack);
+    });
 
     return isEnabled;
   });
 
   ipcMain.handle('window-toggle-maximize', event => {
-    if (!isShellSender(event.sender) || !mainWindow) {
+    if (!isShellSender(event) || !mainWindow) {
       throw new Error('Unauthorized window control request.');
     }
 
@@ -1411,7 +1497,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('window-is-maximized', event => {
-    if (!isShellSender(event.sender) || !mainWindow) {
+    if (!isShellSender(event) || !mainWindow) {
       throw new Error('Unauthorized window state request.');
     }
 
@@ -1419,17 +1505,17 @@ function registerIpcHandlers() {
   });
 
   ipcMain.on('reload-app', event => {
-    if (!isLocalContentSender(event.sender)) return;
+    if (!isLocalContentSender(event)) return;
     loadConfiguredContent();
   });
 
   ipcMain.on('close-settings', event => {
-    if (!isShellSender(event.sender) && !isLocalContentSender(event.sender)) return;
+    if (!isShellSender(event) && !isLocalContentSender(event)) return;
     closeSettingsView();
   });
 
   ipcMain.handle('open-settings', event => {
-    if (!isShellSender(event.sender)) {
+    if (!isShellSender(event)) {
       throw new Error('Unauthorized settings request.');
     }
 
@@ -1438,12 +1524,12 @@ function registerIpcHandlers() {
   });
 
   ipcMain.on('window-minimize', event => {
-    if (!isShellSender(event.sender) || !mainWindow) return;
+    if (!isShellSender(event) || !mainWindow) return;
     mainWindow.minimize();
   });
 
   ipcMain.on('window-close', event => {
-    if (!isShellSender(event.sender) || !mainWindow) return;
+    if (!isShellSender(event) || !mainWindow) return;
     mainWindow.close();
   });
 }
@@ -1470,6 +1556,10 @@ function createWindow() {
 
   mainWindow.on('resize', layoutViews);
 
+  mainWindow.on('close', () => {
+    stopServerHealthMonitoring();
+  });
+
   mainWindow.on('maximize', () => {
     shellView?.webContents.send('window-state', { maximized: true });
   });
@@ -1477,12 +1567,34 @@ function createWindow() {
     shellView?.webContents.send('window-state', { maximized: false });
   });
   mainWindow.on('closed', () => {
+    for (const view of new Set([
+      shellView,
+      launchView,
+      remoteView,
+      settingsView,
+      serverErrorView,
+      recoveryRemoteView
+    ])) {
+      if (view && !view.webContents.isDestroyed()) {
+        view.webContents.destroy();
+      }
+    }
+
     mainWindow = null;
     shellView = null;
     activeContentView = null;
     launchView = null;
     remoteView = null;
+    remoteServerIdentity = null;
     settingsView = null;
+    serverErrorView = null;
+    recoveryRemoteView = null;
+    currentServerErrorState = null;
+    isServerErrorState = false;
+    isRecoveringServer = false;
+    pendingInitialServerLoadGeneration = null;
+    latestTrack = null;
+    void enqueueDiscordWork(clearDiscordActivity);
   });
 
   const shell = ensureShellView();
@@ -1543,7 +1655,7 @@ let isQuitting = false;
 if (hasSingleInstanceLock) {
   app.whenReady().then(async () => {
     registerIpcHandlers();
-    await initializeDiscord();
+    await enqueueDiscordWork(initializeDiscord);
     createWindow();
   });
 
@@ -1554,10 +1666,7 @@ if (hasSingleInstanceLock) {
     stopServerHealthMonitoring();
     event.preventDefault();
 
-    disableDiscord()
-      .catch(error => {
-        console.error('Unable to clean up Discord Rich Presence:', error);
-      })
+    enqueueDiscordWork(disableDiscord)
       .finally(() => {
         app.exit(0);
       });
@@ -1577,26 +1686,14 @@ if (hasSingleInstanceLock) {
 
   // Remote content reports only computed, allowlisted appearance hints.
   ipcMain.on('remote-appearance-preferences', (event, preferences) => {
-    if (!remoteView || event.sender !== remoteView.webContents ||
+    if (!isRemoteMainFrameSender(event) ||
       !preferences || typeof preferences !== 'object' || Array.isArray(preferences)) {
       return;
     }
-    if (event.senderFrame && event.senderFrame !== event.sender.mainFrame) return;
 
     const configuredUrl = serverConfig.getServerUrl();
     const configuredIdentity = getServerIdentity(configuredUrl);
-    if (!configuredIdentity ||
-      configuredIdentity !== serverAppearanceServerIdentity ||
-      configuredIdentity !== remoteServerIdentity) {
-      return;
-    }
-
-    try {
-      const senderUrl = event.senderFrame?.url || event.sender.getURL();
-      if (new URL(senderUrl).origin !== new URL(configuredUrl).origin) return;
-    } catch {
-      return;
-    }
+    if (!configuredIdentity || configuredIdentity !== serverAppearanceServerIdentity) return;
 
     const nextPreferences = {
       noDecorations: preferences.noDecorations === true,
@@ -1616,12 +1713,12 @@ if (hasSingleInstanceLock) {
   // External-link requests originate in the remote preload, but are still
   // authorized against the currently active remote WebContentsView.
   ipcMain.on('open-external-url', (event, url) => {
-    if (!remoteView || event.sender !== remoteView.webContents) return;
+    if (!isRemoteMainFrameSender(event)) return;
     openExternalUrl(url);
   });
 
   ipcMain.on('track-update', async (event, track) => {
-    if (!remoteView || event.sender !== remoteView.webContents) return;
+    if (!isRemoteMainFrameSender(event)) return;
     if (!track || typeof track !== 'object') return;
 
     latestTrack = {
@@ -1632,13 +1729,10 @@ if (hasSingleInstanceLock) {
       paused: track.paused !== false
     };
 
-    try {
+    void enqueueDiscordWork(async () => {
+      if (!serverConfig.getDiscordRichPresenceEnabled()) return;
+      await initializeDiscord();
       await updateDiscordActivity(latestTrack);
-    } catch (err) {
-      console.error(
-        'Discord activity error:',
-        err
-      );
-    }
+    });
   });
 }
