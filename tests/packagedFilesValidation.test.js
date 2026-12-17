@@ -374,7 +374,7 @@ test('update metadata checks selected filename, version, size and digest', () =>
 });
 
 test('AUR and deb tar streams validate package metadata and embedded application', async () => {
-  const aurName = 'usr/lib/droppedneedle-desktop/resources/app.asar';
+  const aurName = 'opt/droppedneedle-desktop/resources/app.asar';
   const pkginfo = Buffer.from(`pkgname = droppedneedle-desktop-bin\npkgver = ${version}-1\narch = x86_64\n`);
   const data = tar([{ name: '.PKGINFO', data: pkginfo }, { name: aurName, data: packagedAsar() }]);
   assert.deepEqual(await inspectDebTar(Readable.from([data]), 'fixture', ['tests'], {
@@ -478,8 +478,8 @@ test('all final formats inspect their own payload and identity using isolated to
         args.at(-1) === 'DroppedNeedle Desktop.exe' ? payloadExecutable : app;
       else if (name === 'zstd') output = tar([
         { name: '.PKGINFO', data: Buffer.from(`pkgname = droppedneedle-desktop-bin\npkgver = ${version}-1\narch = x86_64\n`) },
-        { name: 'usr/lib/droppedneedle-desktop/resources/app.asar', data: app },
-        { name: 'usr/lib/droppedneedle-desktop/resources/app.asar.unpacked/node_modules/example/tests/test.js', data: Buffer.from('x') },
+        { name: 'opt/droppedneedle-desktop/resources/app.asar', data: app },
+        { name: 'opt/droppedneedle-desktop/resources/app.asar.unpacked/node_modules/example/tests/test.js', data: Buffer.from('x') },
         ...(leakOutside ? [{ name: 'usr/share/project/tests/case.js', data: Buffer.from('x') }] : [])
       ]);
       else throw new Error(`unexpected tool ${name}`);
@@ -677,7 +677,7 @@ test('installed zstd inspects a synthetic local AUR package', async t => {
   }
   const data = tar([
     { name: '.PKGINFO', data: Buffer.from(`pkgname = droppedneedle-desktop-bin\npkgver = ${version}-1\narch = x86_64\n`) },
-    { name: 'usr/lib/droppedneedle-desktop/resources/app.asar', data: packagedAsar() }
+    { name: 'opt/droppedneedle-desktop/resources/app.asar', data: packagedAsar() }
   ]);
   const compressed = spawnSync('/usr/bin/zstd', ['-q', '-c'], { input: data, timeout: 30000 });
   assert.equal(compressed.status, 0, String(compressed.stderr));

@@ -1,10 +1,8 @@
-# Maintainer: Eric Hunt <erichunt@outlook.com>
-# Local-only package. Repackages the extracted payload of the 1.6.0 AppImage, pinned by sha256.
-# Copy the AppImage, LICENSE, and droppedneedle-desktop.desktop next to this file before running makepkg.
+# Maintainer: Eric Hunt <erichunt at outlook dot com>
 
 pkgname=droppedneedle-desktop-bin
-pkgver=1.6.0
-pkgrel=1
+pkgver=1.6.1
+pkgrel=2
 pkgdesc='DroppedNeedle Electron Launcher for Desktop (prebuilt AppImage payload)'
 arch=('x86_64')
 url='https://github.com/ericmhunt/DroppedNeedle-Desktop'
@@ -12,12 +10,32 @@ license=('MIT')
 depends=(
   'alsa-lib'
   'at-spi2-core'
+  'cairo'
+  'dbus'
+  'expat'
+  'glib2'
+  'glibc'
   'gtk3'
+  'hicolor-icon-theme'
+  'libcups'
+  'libgcc'
   'libnotify'
   'libsecret'
+  'libx11'
+  'libxcb'
+  'libxcomposite'
+  'libxdamage'
+  'libxext'
+  'libxfixes'
+  'libxkbcommon'
+  'libxrandr'
   'libxss'
   'libxtst'
+  'mesa'
+  'nspr'
   'nss'
+  'pango'
+  'systemd-libs'
   'util-linux-libs'
   'xdg-utils'
 )
@@ -25,12 +43,12 @@ options=('!strip' '!debug')
 provides=('droppedneedle-desktop')
 conflicts=('droppedneedle-desktop')
 source=(
-  "DroppedNeedle-Desktop-${pkgver}.AppImage"
+  "https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/download/v${pkgver}/DroppedNeedle-Desktop-${pkgver}.AppImage"
   'droppedneedle-desktop.desktop'
   'LICENSE'
 )
 sha256sums=(
-  '428e5bb738a0452cbbc9880eb0d0a3ef25d114b8118011113966557b23f4aaec'
+  'c0c3cc7a4cdedef1113e700e8384dea8a9fd8525c83dc069bd1763b1b1a529b6'
   'bd8244c31e5d849188c274f7723afc32db45f53582e90d254956ce28ca5e3bf9'
   '627b78c853d47825d679164d3e3978ad460e16e47be021651073aba4a7b61976'
 )
@@ -42,7 +60,7 @@ prepare() {
 }
 
 package() {
-  local appdir="$pkgdir/usr/lib/droppedneedle-desktop"
+  local appdir="$pkgdir/opt/droppedneedle-desktop"
 
   install -dm755 "$appdir" "$pkgdir/usr/bin"
   cp -a "$srcdir/squashfs-root/." "$appdir/"
@@ -56,7 +74,7 @@ package() {
     "$appdir/io.github.ericmhunt.droppedneedle-desktop.desktop"
   chmod -R go-w "$appdir"
 
-  ln -s /usr/lib/droppedneedle-desktop/droppedneedle-desktop "$pkgdir/usr/bin/droppedneedle-desktop"
+  ln -s /opt/droppedneedle-desktop/droppedneedle-desktop "$pkgdir/usr/bin/droppedneedle-desktop"
   install -Dm644 "$srcdir/droppedneedle-desktop.desktop" \
     "$pkgdir/usr/share/applications/droppedneedle-desktop.desktop"
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

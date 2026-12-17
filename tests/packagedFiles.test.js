@@ -30,6 +30,7 @@ test('catalog controls build state, targets, release scope, and candidate inspec
   assert.equal(resolveBuildPlan('appimage').config.linux.target, 'AppImage');
   assert.equal(resolveBuildPlan('deb').config.linux.target, 'deb');
   assert.equal(resolveBuildPlan('windows').config.win.target, 'nsis');
+  assert.equal(resolveBuildPlan('aur').format.build.engine, 'makepkg');
   assert.ok(!inspectionPlan('deb', packageConfig.version).files.includes('dist/latest-linux.yml'));
   for (const format of formats.filter(item => item.build.state === 'paused')) {
     assert.throws(() => resolveBuildPlan(format.id), /builds are paused/);
