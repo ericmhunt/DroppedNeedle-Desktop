@@ -18,8 +18,12 @@ Corrected 1.6.1 AppImage and Windows candidates were built from commit `95b34e9`
 | --- | :---: | :---: | :---: |
 | AppImage (`APP`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
 | Windows `.exe` (`EXE`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| DEB (local candidate) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
+| AUR (local candidate) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
 
 Automated tests are required. Manual verification is optional and does not replace the required test suite.
+
+The DEB and AUR rows describe local candidates, not published release assets. The maintainer reported successful verification in Ubuntu and Arch, respectively, without enumerating individual scenarios; complete package-content inspection is not independently confirmed. `DN_PACKAGE_CHECK=deb npm test` passed 64 tests with 2 skipped; `DN_PACKAGE_CHECK=aur npm test` passed 65 with 1 skipped.
 
 Current source checks passed: `npm test` (66 passed, 1 skipped), the focused title-bar regression test, syntax checks, and `git diff --check`. Required automated candidate inspection, `DN_PACKAGE_CHECK=release npm test`, passed 67 tests with 2 optional manual content checks skipped.
 
@@ -27,7 +31,7 @@ The maintainer confirms the approved AppImage fixes the intermittent transparent
 
 Gaps:
 
-- Optional manual artifact-content inspection and full VM verification are incomplete.
+- Optional AppImage and Windows artifact-content inspection and full VM verification are incomplete.
 - The Windows installer is unsigned.
 - Electron runtime and live Discord integration checks have not been performed.
 
@@ -45,6 +49,18 @@ The maintainer approved all five fingerprints below for release integrity. The A
 | `latest-linux.yml` | 394 | `0344d51a744318c8402f72930056ae2e96ae80c79758a55a963e7781eb04676d` | `iQQL3rQi3qN1j8ktcvZL/Z+/lC9IHftAxrUHt/Ik+1ECkM5dercrohBOFFOF51JwCqXApWN9TigQ82aOz2pdJg==` |
 | `latest.yml` | 359 | `313c94e220b1d82659123943e995a55e0c96554fc0d943e8635a9648e728589b` | `WhcebfVdgjd4GyXbWPZhaAKG+Ckv2OG2Hp32EnbSpErctaRUeXfD6kvRlqOcx917d5mWYUsVcwoF09qIimIOAg==` |
 <!-- fingerprints:end -->
+
+## Additional local candidates
+
+These candidates were built and tested after the 1.6.1 release. Neither is a published release asset, and the AUR package has not been submitted to the AUR. Their fingerprints are not part of the approved release baseline above.
+
+| Candidate | Size (bytes) | SHA-256 | SHA-512 (base64) |
+| --- | ---: | --- | --- |
+| `DroppedNeedle-Desktop-1.6.1.deb` | 121754316 | `1786d4b3e4448cae9793c91bb985179214e7f303f43f92770b828f5ae25f283f` | `dz5JmI8BfvLRB0U0WVVTmU5tZ5flhZv85J/KmIse2p0jIVA0lrzQZ3AHvjejp6baBZA8PaI155cEph9DEcXUaQ==` |
+| `droppedneedle-desktop-bin-1.6.1-2-x86_64.pkg.tar.zst` | 140246823 | `aa363a5d1f32684387f28f9200fc514b05e897500cfa78a123f5ad08e30b367e` | `/CvI3q99AsfB9xYYSwAsXCo3YElmqZxhM/xrMpqhdPGVFvJSsX4C+bBAk6JXJzDFUBH8bEzRy9aMpas2I1oGmg==` |
+
+- **DEB:** Built in `devbox` using `npm run build:deb` from commit `6008ab6`, which is not the published release source. Package metadata was inspected.
+- **AUR:** Built in `archbox` from the published 1.6.1 AppImage using the AUR recipe later committed in `6008ab6`. Package `namcap` exited successfully but reported an ELF path error for the bundled `/opt` layout and additional warnings.
 
 ---
 
