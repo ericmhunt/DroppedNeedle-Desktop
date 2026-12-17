@@ -1,7 +1,9 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { formatById, formats } = require('./catalog');
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
@@ -25,6 +27,9 @@ function resolveBuildPlan(id) {
   if (format.build.state !== 'enabled') {
     throw new Error(`${format.name} builds are paused in distribution/formats/${format.id}/format.json`);
   }
+  if (format.id === 'aur' && format.build.engine === 'makepkg') {
+    return { format };
+  }
   if (format.build.engine !== 'electron-builder') {
     throw new Error(`${format.name} uses ${format.build.engine}; it is not supported by the Electron Builder runner`);
   }
@@ -46,8 +51,49 @@ function resolveBuildPlan(id) {
   return { format, platform: format.build.platform, config };
 }
 
+function runAurBuild({ root = PROJECT_ROOT, scratchParent = path.join(os.homedir(), '.cache'), spawn = spawnSync } = {}) {
+  resolveBuildPlan('aur');
+  const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  const srcinfo = fs.readFileSync(path.join(root, 'packaging/aur/.SRCINFO'), 'utf8');
+  const versions = [...srcinfo.matchAll(/^\s*pkgver = (\S+)\s*$/gm)].map(match => match[1]);
+  const releases = [...srcinfo.matchAll(/^\s*pkgrel = (\S+)\s*$/gm)].map(match => match[1]);
+  if (!/^\d+\.\d+\.\d+$/.test(version) || versions.length !== 1 || versions[0] !== version ||
+      releases.length !== 1 || !/^[1-9]\d*(?:\.\d+)?$/.test(releases[0])) {
+    throw new Error('AUR .SRCINFO version or release does not match package.json');
+  }
+  const filename = `droppedneedle-desktop-bin-${version}-${releases[0]}-x86_64.pkg.tar.zst`;
+  const destination = path.join(root, 'dist/aur', filename);
+  if (fs.existsSync(destination)) throw new Error(`AUR artifact already exists: ${destination}`);
+  const scratch = fs.mkdtempSync(path.join(scratchParent, 'droppedneedle-aur-'));
+  for (const [source, name] of [
+    ['packaging/aur/PKGBUILD', 'PKGBUILD'],
+    ['packaging/aur/droppedneedle-desktop.desktop', 'droppedneedle-desktop.desktop'],
+    ['LICENSE', 'LICENSE']
+  ]) {
+    fs.copyFileSync(path.join(root, source), path.join(scratch, name), fs.constants.COPYFILE_EXCL);
+  }
+  const metadata = spawn('distrobox', [
+    'enter', '--no-tty', 'archbox', '--', 'makepkg', '--printsrcinfo'
+  ], { cwd: scratch, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  if (metadata.error || metadata.status !== 0 || metadata.stdout !== srcinfo) {
+    throw new Error(`AUR .SRCINFO does not match PKGBUILD in ${scratch}`);
+  }
+  const result = spawn('distrobox', [
+    'enter', '--no-tty', 'archbox', '--', 'makepkg', '--noconfirm', '--config', '/etc/makepkg.conf'
+  ], { cwd: scratch, stdio: 'inherit' });
+  if (result.error || result.status !== 0) {
+    throw new Error(`AUR makepkg failed in ${scratch}: ${result.error?.message || `exit ${result.status}`}`);
+  }
+  const candidate = path.join(scratch, filename);
+  if (!fs.lstatSync(candidate).isFile()) throw new Error(`invalid AUR artifact: ${candidate}`);
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.copyFileSync(candidate, destination, fs.constants.COPYFILE_EXCL);
+  console.log(`AUR artifact: ${destination}\nAUR build files retained: ${scratch}`);
+}
+
 async function runBuild(id) {
   const plan = resolveBuildPlan(id);
+  if (plan.format.id === 'aur') return runAurBuild();
   const { build, Platform } = require('electron-builder');
   const platform = plan.platform === 'linux' ? Platform.LINUX : Platform.WINDOWS;
   return build({
@@ -76,4 +122,4 @@ if (require.main === module) {
   main().then(code => { process.exitCode = code; });
 }
 
-module.exports = { main, mergeConfig, resolveBuildPlan, runBuild };
+module.exports = { main, mergeConfig, resolveBuildPlan, runAurBuild, runBuild };

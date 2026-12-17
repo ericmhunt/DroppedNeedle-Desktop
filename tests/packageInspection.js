@@ -670,7 +670,7 @@ async function inspectAur(file, scratch, excluded, version, run = command) {
   const pkgrel = name.slice(prefix.length, -suffix.length);
   if (!name.startsWith(prefix) || !name.endsWith(suffix) || !/^[A-Za-z0-9._+]+$/.test(pkgrel)) throw new Error('invalid AUR package filename');
   return run('zstd', ['-dc', '--', file], stream => inspectDebTar(stream, file, excluded, {
-    mode: 'aur', version, pkgver: `${version}-${pkgrel}`, asarPath: 'usr/lib/droppedneedle-desktop/resources/app.asar'
+    mode: 'aur', version, pkgver: `${version}-${pkgrel}`, asarPath: 'opt/droppedneedle-desktop/resources/app.asar'
   }), scratch);
 }
 

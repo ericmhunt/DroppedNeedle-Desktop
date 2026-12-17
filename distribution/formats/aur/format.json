@@ -3,7 +3,7 @@
   "name": "AUR package",
   "distribution": "local",
   "build": {
-    "state": "paused",
+    "state": "enabled",
     "engine": "makepkg"
   },
   "artifacts": {
