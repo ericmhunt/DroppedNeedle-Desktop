@@ -8,51 +8,48 @@ Staged release work; the scope and release validation are not final.
 - Added a native Forgot Password flow using a one-time recovery code, server password-length guidance, an explicit HTTP warning, and separate owner recovery instructions.
 - Hid the sidebar Search entry and the divider beneath it on the DroppedNeedle site, since the large search field at the top of the page provides the same search.
 - The launcher and Settings footers label the packaged format after the version with a hyphen, for example `v1.6.0-APP`: `APP` (AppImage), `PAK` (Flatpak), `DEB`, or `EXE` (Windows). A locally built Arch package also reports `AUR`.
-- Linux packages are AppImage and Flatpak; the `tar.gz` package is no longer built or published.
+- Linux packaging currently releases the AppImage; the `tar.gz` package is no longer built or published.
 - Linux packages now use standard icon sizes (16–256 px). The managed AppImage desktop entry uses a 256 px icon.
 
 ## Validation status
 
 Legend: ![Pass](https://img.shields.io/badge/Pass-brightgreen) ![Fail](https://img.shields.io/badge/Fail-red) ![Pending](https://img.shields.io/badge/Pending-yellow) ![N/A](https://img.shields.io/badge/N%2FA-lightgrey)
 
-- **Build:** the build process completed successfully.
+- **Build:** the active AppImage and Windows `.exe` build processes completed successfully.
 - **Tests:** the non-manual checks (fingerprints, manifests, and file exclusions). Each cell in the Tests column is Pass only when every check for that artifact passed (see the check matrix below).
 - **Verification:** the maintainer's manual check in a real desktop session.
 
-Final Linux artifacts are built together in one batch, followed by the separate Windows build and the local AUR package pinned to the final AppImage. Publication still waits for the full release gate, including required AUR checks (rules in the project requirements).
+Flatpak builds are paused and the existing 1.6.0 bundle is not part of this public release. AUR builds are paused and the package remains local-only. Flathub and AUR repository distribution research is on the roadmap. Publication still waits for the full release gate and required checks (rules in the project requirements).
 
 DEB testing is concluded for the staged candidate after the maintainer opened and viewed its local-package details page in Ubuntu App Center. This is a pass only for opening/viewing that page; the package was not installed or launched, and the desktop-entry check was not performed. DEB is suspended and is not part of the active release set.
 
 | Artifact | Build | Tests | Verification |
 | --- | :---: | :---: | :---: |
 | AppImage (`APP`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| Flatpak (`PAK`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
 | Windows `.exe` (`EXE`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| AUR (`AUR`, local only) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
 
 Test matrix:
 
-| Check | AppImage | Flatpak | `.exe` | AUR |
-| --- | :---: | :---: | :---: | :---: |
-| Fingerprint | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| Manifest | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![N/A](https://img.shields.io/badge/N%2FA-lightgrey) |
-| Check for File Exclusions | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
+| Check | AppImage | `.exe` |
+| --- | :---: | :---: |
+| Fingerprint | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Manifest | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Check for File Exclusions | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
 
 Test notes:
 
-- Build sources: the AppImage, Flatpak, and `.exe` are S1 `148270a7800df29e472855362b699d4519bcb506`; the AUR package is S2 `e4ac04faa3e774690c8093e1904df458b4953c4c` (parent S1). The staged `.deb` is a targeted AppStream candidate built from `18c0b09` plus uncommitted packaging changes; it is not final provenance evidence. Details are in `docs/project/test-log.md`.
-- Pre-suspension fingerprint and manifest checks: the prior verifier reported all eight staged rows matching `dist/`, both update manifests, and the AUR `PKGBUILD` pin. The Flatpak has no manifest entry, so its hashes come from the bundle on the host. These checks predate the current non-DEB release scope; detailed evidence is in the test log.
-- Historical file-exclusion check (2026-12-17, before DEB suspension): `DN_PACKAGE_CHECK=release node --test tests/packagedFiles.test.js` passed the non-manual final-artifact checks for all five then-declared formats. The current release scope excludes DEB. Manual contents inspection remains required for active formats. `magic-bytes` and `undici` ship test-like files in `app.asar`, and libsecret's `COPYING.TESTS` is in the Flatpak runtime license folder. These are dependency files, not project files.
-- VM checks: no maintainer manual check is recorded for the active AppImage, Flatpak, `.exe`, or AUR identities. Earlier VM results (2026-12-16) were recorded against superseded builds, including the `7eef76b…` `.exe`, and do not count. The DEB page-view result above is not a full package test.
+- Active build sources: the AppImage and `.exe` are S1 `148270a7800df29e472855362b699d4519bcb506`. Details are in `docs/project/test-log.md`.
+- Historical fingerprint and manifest checks cover the pre-suspension staged set only; they are not current validation results. See the test log.
+- Historical file-exclusion check (2026-12-17, before suspensions): `DN_PACKAGE_CHECK=release node --test tests/packagedFiles.test.js` passed for the then-declared formats. Current automated checks cover only AppImage and `.exe`; complete package-content inspection remains a manual release check.
+- VM checks: AppImage and `.exe` checks remain open. Earlier VM results (2026-12-16) were recorded against superseded builds, including the `7eef76b…` `.exe`, and do not count. The DEB page-view result above is not a full package test.
 
 Gaps:
 
-- VM checks on the active rebuilt artifacts: none recorded yet. AppImage, Flatpak, `.exe`, and AUR all need them. Desktop-grid icon rendering is not VM-verified on the rebuilt packages.
+- VM checks on the active release artifacts: AppImage and `.exe` remain open. Desktop-grid icon rendering is not VM-verified.
 - AppImage: the managed desktop entry writes an absolute `Icon=` path to a 256×256 copy of `assets/icon-square.png`, which the hicolor sizes do not cover. Its rendering is not VM-verified. Whether a direct run fails without `libfuse2t64` was not re-tested.
-- Flatpak: a clean-host install is not confirmed, because the 2026-12-15 Fedora VM already had `org.electronjs.Electron2.BaseApp`. Discord Rich Presence in the sandbox is unverified. AppArmor is not verified. The zypak warnings are deferred to the Flathub work.
+
 - `.exe`: unsigned (`NotSigned`). Manual verification on the rebuilt `.exe` still needs a fresh install, version/footer check, Start menu click, desktop-entry check, and the required running-app upgrade check (not tested). The Wine silent-install rerun also remains open; Wine results are not native results.
-- AUR: no sign-in or library check. The maintainer's menu-entry check is open. AppArmor, a native Arch KDE session, and the update path are not verified.
-- The maintainer's manual pass is still required for every artifact (see the matrix).
+- The maintainer's manual pass is still required for AppImage and `.exe` (see the active validation table).
 
 ## Staged artifact fingerprints
 
@@ -61,18 +58,15 @@ Gaps:
 | Artifact | Size (bytes) | SHA-256 | SHA-512 (base64) |
 | --- | ---: | --- | --- |
 | `DroppedNeedle-Desktop-1.6.0.AppImage` | 139028474 | `428e5bb738a0452cbbc9880eb0d0a3ef25d114b8118011113966557b23f4aaec` | `H1rXXGkYrebQoDcdsj5SehmHemLX9iWh5U6LHZldvg5Myp/rauAvoSf2HBldv9efsIFUZqI/c2rKOkIRE1dgZQ==` |
-| `DroppedNeedle-Desktop-1.6.0.deb` | 121754568 | `223876a46e3bc945e2baed5523013d8a5584a43bd1f0a4b792137d22c376a525` | `JeHYRxPp7FZ5WsJ+oHMwiHvIKAe7rN1Ez9hk75Op5NkbdUeQTTLZsnHhf0AAGY6YjpOBDCZCdMtyJfj2dhDA7g==` |
-| `DroppedNeedle-Desktop-1.6.0.flatpak` | 113323608 | `c7284d0efd28ba3c113677d2c7c0613e40085c8e180aa24a6e69a2789fdfba3a` | `GC9hSU2b48EjZI7XdBAeOPM4xdpxbxUj2t+aj1jPSD34JSJqqkFye/ix5EJo6orvhTGTYQ36VElsjjgwnQ8Dpg==` |
 | `DroppedNeedle-Desktop-1.6.0.exe` | 141860606 | `540169bc8b5eb1a57a22860d999223cf0eef58fd340576f098c1a495a97127cb` | `2kAMRH8trHy+3Ljl76tFgcjvzW5CvrG+iD5FQdgqh/wPSpL2mn8ifATHk2xdEnQdJQHQWgSxmHpwfxhIuN03kA==` |
 | `DroppedNeedle-Desktop-1.6.0.exe.blockmap` | 152569 | `1662d2d20e5db6536b92e4eb2116c2fb7b0a61616fc69f1a5a938af01c0170de` | `T5tG68LpkhM2hYxGZe/XezeFeDvUaZxmDW6A13emtGgp+6S821WZQd3WKUbL4jUF45ZLZ5ft/939AEwzSTwnmg==` |
-| `droppedneedle-desktop-bin-1.6.0-1-x86_64.pkg.tar.zst` (AUR, local only) | 140259298 | `38991502068d965bc902f0108ce7bd31c7411cee521e45c5fc449caf8f7cba46` | `8+hayrWyJU4xlZK1+oVbOtEuOdN5fMCavAFdAXaPLS0ivm3v1nA+CTfdcw2u0JAkZU7xNZ1B8rt4mXWvLru5/Q==` |
-| `latest-linux.yml` | 556 | `66901701a551de2a58e565adb0187ad25bab4a5c2f5b867dad5ca301eaa2ee37` | `ytnxs7h+XWxCacNg3vc4I+6teqU/OVnYRPlpGSPNYxJelLXJ0EGcq6a0QQrwPQaENeR8GN/5zGJ4RZGP4sHFJg==` |
+| `latest-linux.yml` | 395 | `865fa8e1f89a5b0f1a547f137721eb70ed70602f9b1ff18d167ae889400046c3` | `NFQd2R54Oi0KLjg2xNUwKNpQjrPOMfsO9AGRZPdXgO57msEE0zW8bl5lg9g1YmBOZBrWRbOgCYbVUY/yE37qyg==` |
 | `latest.yml` | 359 | `d9016ad90d65378cc0cc27f9529ede49f8a7cf823c49c617e5d1c9ef6c4358e3` | `A4S9RR/6Wiw/aRao8ZRftBwTCT/4+Vq4QqOT3e/ZLrZTQc/9cXpwD3Uw6W0fscPPELpX3kaw+3st1EM8xFjtrg==` |
 <!-- fingerprints:end -->
 
 Values are generated from `dist/` and checked against `latest-linux.yml` and `latest.yml`. Recalculate them if packaged source or signing state changes. Superseded hashes are in `docs/project/test-log.md`.
 
-This is the pre-suspension staging baseline, not the current release artifact list: it includes the suspended `.deb` candidate, and the recorded `latest-linux.yml` still contains its DEB entry. The current fingerprint generator and release-inspection scope exclude DEB. Keep this generated block and existing outputs unchanged until a future authorized non-DEB Linux build regenerates the manifest and fingerprints.
+This block fingerprints only the current public-release outputs: AppImage, Windows `.exe`, its blockmap, and the two update manifests. DEB, Flatpak, and AUR packages are not being shipped.
 
 ---
 

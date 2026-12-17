@@ -10,6 +10,7 @@ const MAX_ASAR_HEADER = 16 * 1024 * 1024;
 const MAX_ASAR_SIZE = 256 * 1024 * 1024;
 const MAX_TAR_BYTES = 4 * 1024 * 1024 * 1024;
 const MAX_TAR_ENTRIES = 250000;
+const { formats: PACKAGE_FORMATS, formatById, releaseFormats, outputFiles, expandVersion } = require('../distribution/catalog');
 const DEB_APP_DIR = 'opt/DroppedNeedle Desktop';
 const DEB_ASAR_PATH = `${DEB_APP_DIR}/resources/app.asar`;
 const DEB_DESKTOP_PATH = 'usr/share/applications/io.github.ericmhunt.droppedneedle-desktop.desktop';
@@ -24,8 +25,7 @@ const REQUIRED_APP_FILES = [
 ];
 const REQUIRED_DEP_FILES = ['node_modules/axios/package.json', 'node_modules/@xhayper/discord-rpc/package.json'];
 
-const SCOPES = ['development', 'release', 'appimage', 'deb', 'flatpak', 'windows', 'aur'];
-const RELEASE_FORMATS = ['appimage', 'flatpak', 'windows', 'aur'];
+const SCOPES = ['development', 'release', ...PACKAGE_FORMATS.map(format => format.inspection.scope)];
 
 function inspectionPlan(scope, version) {
   if (!SCOPES.includes(scope)) {
@@ -35,21 +35,14 @@ function inspectionPlan(scope, version) {
     throw new Error('package.json must contain a version');
   }
 
-  const prefix = `dist/DroppedNeedle-Desktop-${version}`;
-  const formats = {
-    appimage: [`${prefix}.AppImage`, 'dist/latest-linux.yml'],
-    deb: [`${prefix}.deb`, 'dist/latest-linux.yml'],
-    flatpak: [`${prefix}.flatpak`],
-    windows: [`${prefix}.exe`, `${prefix}.exe.blockmap`, 'dist/latest.yml'],
-    aur: []
-  };
-  const selected = scope === 'release' ? RELEASE_FORMATS : scope === 'development' ? [] : [scope];
+  const selectedFormats = scope === 'release' ? releaseFormats() :
+    scope === 'development' ? [] : [PACKAGE_FORMATS.find(format => format.inspection.scope === scope)];
   return {
-    files: [...new Set(selected.flatMap(format => formats[format]))],
-    formats: selected,
-    aur: selected.includes('aur'),
-    linuxAsar: scope === 'development' || selected.some(format => ['appimage', 'deb', 'flatpak'].includes(format)),
-    windowsAsar: scope === 'development' || selected.includes('windows'),
+    files: [...new Set(selectedFormats.flatMap(format => outputFiles(format, version)))],
+    formats: selectedFormats.map(format => format.inspection.scope),
+    discoveryFormats: selectedFormats.filter(format => format.artifacts.discovery).map(format => format.id),
+    linuxAsar: scope === 'development' || selectedFormats.some(format => format.inspection.intermediateAsar === 'linux'),
+    windowsAsar: scope === 'development' || selectedFormats.some(format => format.inspection.intermediateAsar === 'windows'),
     requiredAsars: scope !== 'development'
   };
 }
@@ -65,8 +58,10 @@ function isFile(file) {
 
 function missingOutputs(root, version, plan) {
   const errors = plan.files.filter(file => !isFile(path.join(root, file))).map(file => `missing required output: ${file}`);
-  if (plan.aur) {
-    const directory = path.join(root, 'dist', 'aur');
+  for (const id of plan.discoveryFormats) {
+    const format = formatById(id);
+    const discovery = format.artifacts.discovery;
+    const directory = path.join(root, discovery.directory);
     let names;
     try {
       names = fs.readdirSync(directory);
@@ -74,12 +69,12 @@ function missingOutputs(root, version, plan) {
       if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
       names = [];
     }
-    const prefix = `droppedneedle-desktop-bin-${version}-`;
-    const suffix = '-x86_64.pkg.tar.zst';
+    const prefix = expandVersion(discovery.prefix, version);
+    const suffix = expandVersion(discovery.suffix, version);
     const matches = names.filter(name => name.startsWith(prefix) && name.endsWith(suffix) &&
       name.length > prefix.length + suffix.length && isFile(path.join(directory, name)));
     if (matches.length !== 1) {
-      errors.push(`expected exactly one AUR package for ${version} in dist/aur; found ${matches.length}`);
+      errors.push(`expected exactly one ${format.name} candidate for ${version} in ${discovery.directory}; found ${matches.length}`);
     }
   }
   return errors;
@@ -958,38 +953,44 @@ async function inspectFlatpak(file, scratch, excluded, version, run = command) {
 
 
 async function inspectFinal(format, root, version, excluded, run = command) {
-  const prefix = path.join(root, 'dist', `DroppedNeedle-Desktop-${version}`);
-  const extensions = { appimage: '.AppImage', deb: '.deb', flatpak: '.flatpak', windows: '.exe' };
+  const definition = formatById(format);
+  if (!definition) return { errors: [`unsupported format: ${format}`] };
+  const artifacts = definition.artifacts;
   let file;
-  if (format === 'aur') {
-    const directory = path.join(root, 'dist', 'aur');
+  if (artifacts.discovery) {
+    const directory = path.join(root, artifacts.discovery.directory);
     let names = [];
-    try { names = fs.readdirSync(directory); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    const start = `droppedneedle-desktop-bin-${version}-`, end = '-x86_64.pkg.tar.zst';
-    const matches = names.filter(name => name.startsWith(start) && name.endsWith(end) && name.length > start.length + end.length && isFile(path.join(directory, name)));
-    if (matches.length !== 1) return { errors: [`expected exactly one AUR package for ${version}; found ${matches.length}`] };
+    try { names = fs.readdirSync(directory); } catch (error) { if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error; }
+    const prefix = expandVersion(artifacts.discovery.prefix, version);
+    const suffix = expandVersion(artifacts.discovery.suffix, version);
+    const matches = names.filter(name => name.startsWith(prefix) && name.endsWith(suffix) &&
+      name.length > prefix.length + suffix.length && isFile(path.join(directory, name)));
+    if (matches.length !== 1) return { errors: [`expected exactly one ${definition.name} candidate for ${version}; found ${matches.length}`] };
     file = path.join(directory, matches[0]);
+  } else if (artifacts.primary) {
+    file = path.join(root, expandVersion(artifacts.primary, version));
   } else {
-    if (!Object.hasOwn(extensions, format)) return { errors: [`unsupported format: ${format}`] };
-    file = prefix + extensions[format];
+    return { errors: [`${definition.name} has no inspectable artifact definition`] };
   }
   if (!isFile(file)) return { errors: [`missing required output: ${file}`] };
   try {
     const before = await fingerprint(file);
     const errors = [], manual = [];
-    const manifest = format === 'windows' ? 'latest.yml' : ['appimage', 'deb'].includes(format) ? 'latest-linux.yml' : null;
+    const manifest = artifacts.manifests[0];
     if (manifest) {
-      const manifestFile = path.join(root, 'dist', manifest);
-      if (fs.statSync(manifestFile).size > 1024 * 1024) throw new Error(`${manifest} exceeds metadata size limit`);
+      const manifestFile = path.join(root, expandVersion(manifest, version));
+      if (fs.statSync(manifestFile).size > 1024 * 1024) throw new Error(`${path.basename(manifestFile)} exceeds metadata size limit`);
       const metadata = fs.readFileSync(manifestFile, 'utf8');
       errors.push(...checkUpdateMetadata(metadata, path.basename(file), version, before));
     }
     errors.push(...await withScratch(root, async scratch => {
-      if (format === 'appimage') return inspectAppImage(file, scratch, excluded, version, run);
-      if (format === 'deb') return inspectArDeb(file, scratch, excluded, version, run, note => manual.push(note));
-      if (format === 'flatpak') return inspectFlatpak(file, scratch, excluded, version, run);
-      if (format === 'windows') return inspectWindows(file, scratch, excluded, version, run);
-      return inspectAur(file, scratch, excluded, version, run);
+      const parser = definition.inspection.parser;
+      if (parser === 'appimage') return inspectAppImage(file, scratch, excluded, version, run);
+      if (parser === 'deb') return inspectArDeb(file, scratch, excluded, version, run, note => manual.push(note));
+      if (parser === 'flatpak') return inspectFlatpak(file, scratch, excluded, version, run);
+      if (parser === 'windows') return inspectWindows(file, scratch, excluded, version, run);
+      if (parser === 'aur') return inspectAur(file, scratch, excluded, version, run);
+      throw new Error(`unsupported inspection parser: ${parser}`);
     }));
     const after = await fingerprint(file);
     if (before.sha256 !== after.sha256 || before.size !== after.size) errors.push(`${format} artifact changed during inspection`);

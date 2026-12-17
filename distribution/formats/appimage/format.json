@@ -1,0 +1,24 @@
+{
+  "id": "appimage",
+  "name": "AppImage",
+  "distribution": "public",
+  "build": {
+    "state": "enabled",
+    "engine": "electron-builder",
+    "platform": "linux",
+    "target": "AppImage",
+    "config": "electron-builder.json"
+  },
+  "artifacts": {
+    "primary": "dist/DroppedNeedle-Desktop-{version}.AppImage",
+    "related": [],
+    "manifests": ["dist/latest-linux.yml"]
+  },
+  "inspection": {
+    "scope": "appimage",
+    "parser": "appimage",
+    "intermediateAsar": "linux"
+  },
+  "vm": "ubuntu",
+  "guide": "docs/project/distribution/formats/appimage.md"
+}

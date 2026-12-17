@@ -1,0 +1,24 @@
+{
+  "id": "flatpak",
+  "name": "Flatpak",
+  "distribution": "public",
+  "build": {
+    "state": "paused",
+    "engine": "electron-builder",
+    "platform": "linux",
+    "target": "flatpak",
+    "config": "electron-builder.json"
+  },
+  "artifacts": {
+    "primary": "dist/DroppedNeedle-Desktop-{version}.flatpak",
+    "related": [],
+    "manifests": []
+  },
+  "inspection": {
+    "scope": "flatpak",
+    "parser": "flatpak",
+    "intermediateAsar": "linux"
+  },
+  "vm": "fedora",
+  "guide": "docs/project/distribution/formats/flatpak.md"
+}

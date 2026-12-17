@@ -1,0 +1,26 @@
+{
+  "id": "aur",
+  "name": "AUR package",
+  "distribution": "local",
+  "build": {
+    "state": "paused",
+    "engine": "makepkg"
+  },
+  "artifacts": {
+    "primary": null,
+    "related": [],
+    "manifests": [],
+    "discovery": {
+      "directory": "dist/aur",
+      "prefix": "droppedneedle-desktop-bin-{version}-",
+      "suffix": "-x86_64.pkg.tar.zst"
+    }
+  },
+  "inspection": {
+    "scope": "aur",
+    "parser": "aur",
+    "intermediateAsar": null
+  },
+  "vm": "arch",
+  "guide": "docs/project/distribution/formats/aur.md"
+}

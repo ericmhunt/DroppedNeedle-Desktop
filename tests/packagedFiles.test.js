@@ -3,9 +3,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { checkAsar, inspectFinal, inspectionPlan, missingOutputs } = require('./packageInspection');
+const { formats, formatById, releaseFormats } = require('../distribution/catalog');
+const { resolveBuildPlan } = require('../distribution/build');
 
 const ROOT = path.join(__dirname, '..');
-const EXCLUDED = ['RELEASE_NOTES.md', 'AGENTS.md', 'docs', 'packaging', 'tests'];
+const EXCLUDED = ['RELEASE_NOTES.md', 'AGENTS.md', 'docs', 'distribution', 'packaging', 'tests'];
+const builderConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'distribution', 'electron-builder.base.json'), 'utf8'));
 const packageConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const scope = process.env.DN_PACKAGE_CHECK ?? 'development';
 const plan = inspectionPlan(scope, packageConfig.version);
@@ -16,17 +19,24 @@ const UNPACKED_ASARS = [
 
 
 test('build.files excludes docs, packaging, tests, and agent-only files from packages', () => {
-  const files = packageConfig.build.files;
+  const files = builderConfig.files;
   for (const name of EXCLUDED) {
     assert.ok(files.includes(`!${name}`) || files.includes(`!${name}/**`), `missing exclusion for ${name}`);
   }
 });
 
-test('suspended DEB is excluded from default builds but remains inspectable as a candidate', () => {
-  assert.deepEqual(packageConfig.build.linux.target, ['AppImage', 'flatpak']);
-  assert.equal(Object.hasOwn(packageConfig.scripts, 'build:deb'), false);
-  assert.ok(packageConfig.build.deb);
-  assert.deepEqual(inspectionPlan('deb', packageConfig.version).formats, ['deb']);
+test('catalog controls build state, targets, release scope, and candidate inspection', () => {
+  assert.deepEqual(releaseFormats().map(format => format.id), ['appimage', 'windows']);
+  assert.equal(resolveBuildPlan('appimage').config.linux.target, 'AppImage');
+  assert.equal(resolveBuildPlan('windows').config.win.target, 'nsis');
+  assert.ok(!inspectionPlan('deb', packageConfig.version).files.includes('dist/latest-linux.yml'));
+  for (const format of formats.filter(item => item.build.state === 'paused')) {
+    assert.throws(() => resolveBuildPlan(format.id), /builds are paused/);
+    assert.deepEqual(inspectionPlan(format.inspection.scope, packageConfig.version).formats, [format.inspection.scope]);
+  }
+  assert.deepEqual(inspectionPlan('release', packageConfig.version).formats,
+    releaseFormats().map(format => format.inspection.scope));
+  for (const id of ['deb', 'flatpak']) assert.equal(Object.hasOwn(packageConfig.scripts, `build:${id}`), false);
 });
 
 test(`required package outputs exist (${scope})`, t => {

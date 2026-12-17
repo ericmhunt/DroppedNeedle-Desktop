@@ -1,0 +1,24 @@
+{
+  "id": "windows",
+  "name": "Windows NSIS",
+  "distribution": "public",
+  "build": {
+    "state": "enabled",
+    "engine": "electron-builder",
+    "platform": "windows",
+    "target": "nsis",
+    "config": "electron-builder.json"
+  },
+  "artifacts": {
+    "primary": "dist/DroppedNeedle-Desktop-{version}.exe",
+    "related": ["dist/DroppedNeedle-Desktop-{version}.exe.blockmap"],
+    "manifests": ["dist/latest.yml"]
+  },
+  "inspection": {
+    "scope": "windows",
+    "parser": "windows",
+    "intermediateAsar": "windows"
+  },
+  "vm": "windows",
+  "guide": "docs/project/distribution/formats/windows.md"
+}

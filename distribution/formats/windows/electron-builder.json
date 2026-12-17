@@ -1,0 +1,8 @@
+{
+  "win": {
+    "icon": "assets/icon-square.png"
+  },
+  "nsis": {
+    "include": "packaging/windows/installer.nsh"
+  }
+}

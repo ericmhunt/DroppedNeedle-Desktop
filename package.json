@@ -9,70 +9,15 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.js",
-    "build": "electron-builder",
-    "build:appimage": "electron-builder --linux AppImage",
-    "build:flatpak": "electron-builder --linux flatpak",
-    "build:win": "electron-builder --win nsis"
+    "build": "node distribution/build.js",
+    "build:appimage": "node distribution/build.js appimage",
+    "build:win": "node distribution/build.js windows"
   },
   "devDependencies": {
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
   },
-  "build": {
-    "appId": "io.github.ericmhunt.droppedneedle-desktop",
-    "productName": "DroppedNeedle Desktop",
-    "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
-    "afterPack": "./packaging/linux/after-pack.js",
-    "files": ["**/*", "!RELEASE_NOTES.md", "!AGENTS.md", "!docs/**", "!packaging/**", "!tests/**"],
-    "toolsets": {
-      "appimage": "1.0.3"
-    },
-    "linux": {
-      "target": ["AppImage", "flatpak"],
-      "category": "Audio;AudioVideo",
-      "maintainer": "Eric Hunt <erichunt@outlook.com>",
-      "icon": "packaging/linux/icons",
-      "syncDesktopName": true
-    },
-    "win": {
-      "target": "nsis",
-      "icon": "assets/icon-square.png"
-    },
-    "nsis": {
-      "include": "packaging/windows/installer.nsh"
-    },
-    "deb": {
-      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0", "libasound2"],
-      "synopsis": "Connect to an existing DroppedNeedle music server",
-      "description": "An unofficial desktop app for connecting to an existing DroppedNeedle music server.",
-      "fpm": [
-        "packaging/linux/metainfo/io.github.ericmhunt.droppedneedle-desktop.metainfo.xml=/usr/share/metainfo/io.github.ericmhunt.droppedneedle-desktop.metainfo.xml"
-      ]
-    },
-    "flatpak": {
-      "runtimeVersion": "26.08",
-      "baseVersion": "26.08",
-      "finishArgs": [
-        "--socket=wayland",
-        "--socket=x11",
-        "--share=ipc",
-        "--device=dri",
-        "--socket=pulseaudio",
-        "--share=network",
-        "--talk-name=org.freedesktop.Notifications",
-        "--filesystem=xdg-run/discord-ipc-0",
-        "--filesystem=xdg-run/discord-ipc-1",
-        "--filesystem=xdg-run/discord-ipc-2",
-        "--filesystem=xdg-run/discord-ipc-3",
-        "--filesystem=xdg-run/discord-ipc-4",
-        "--filesystem=xdg-run/discord-ipc-5",
-        "--filesystem=xdg-run/discord-ipc-6",
-        "--filesystem=xdg-run/discord-ipc-7",
-        "--filesystem=xdg-run/discord-ipc-8",
-        "--filesystem=xdg-run/discord-ipc-9"
-      ]
-    }
-  },
+
   "dependencies": {
     "@xhayper/discord-rpc": "^1.5.1",
     "axios": "^1.22.0"

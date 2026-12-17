@@ -12,14 +12,23 @@ const { gzipSync } = require('node:zlib');
 const { createHash } = require('node:crypto');
 const { DEB_APP_DIR, DEB_ASAR_PATH, DEB_DESKTOP_PATH, REQUIRED_APP_FILES, checkAsar, checkAsarBuffer, checkPackageMetadata, checkUpdateMetadata, inspectDebTar,
   inspectFinal, inspectionPlan, missingOutputs, sevenZipEntries, squashfsOffsets } = require('./packageInspection');
+const { formats, formatById, releaseFormats, outputFiles, expandVersion } = require('../distribution/catalog');
 
 const version = '1.2.3';
 const prefix = `dist/DroppedNeedle-Desktop-${version}`;
-const aur = `dist/aur/droppedneedle-desktop-bin-${version}-1-x86_64.pkg.tar.zst`;
-const publicFiles = [
-  `${prefix}.AppImage`, `${prefix}.flatpak`, `${prefix}.exe`,
-  `${prefix}.exe.blockmap`, 'dist/latest-linux.yml', 'dist/latest.yml'
-];
+
+function candidateFiles(format, ver = version) {
+  const files = outputFiles(format, ver);
+  if (format.artifacts.discovery) {
+    const discovery = format.artifacts.discovery;
+    const candidate = `${expandVersion(discovery.prefix, ver)}1${expandVersion(discovery.suffix, ver)}`;
+    files.push(`${discovery.directory}/${candidate}`);
+  }
+  return files;
+}
+
+const aur = candidateFiles(formatById('aur'))[0];
+const publicFiles = releaseFormats().flatMap(format => outputFiles(format, version));
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dn-package-check-'));
@@ -162,17 +171,18 @@ function deb(dataTar, controlData = 'Package: example\nVersion: 1.0\nArchitectur
   ]);
 }
 
-test('release scope requires every public output and exactly one local AUR package', t => {
+test('release scope requires only outputs from public enabled modules', t => {
   const root = fixture(t);
   const plan = inspectionPlan('release', version);
   assert.deepEqual([...plan.files].sort(), [...publicFiles].sort());
-  assert.equal(plan.aur, true);
-  assert.deepEqual(plan.formats, ['appimage', 'flatpak', 'windows', 'aur']);
+  assert.deepEqual(plan.formats, releaseFormats().map(format => format.inspection.scope));
   assert.equal(plan.linuxAsar, true);
   assert.equal(plan.windowsAsar, true);
   assert.equal(plan.requiredAsars, true);
-  for (const file of [...publicFiles, aur]) put(root, file);
-  put(root, `${prefix}.deb`, 'retained suspended candidate');
+  for (const file of publicFiles) put(root, file);
+  for (const format of formats.filter(item => !releaseFormats().includes(item))) {
+    for (const file of candidateFiles(format)) put(root, file, 'retained non-release candidate');
+  }
   assert.deepEqual(missingOutputs(root, version, plan), []);
 
   for (const file of publicFiles) {
@@ -180,31 +190,21 @@ test('release scope requires every public output and exactly one local AUR packa
     assert.deepEqual(missingOutputs(root, version, plan), [`missing required output: ${file}`]);
     put(root, file);
   }
-  fs.unlinkSync(path.join(root, aur));
-  assert.match(missingOutputs(root, version, plan).join('\n'), /expected exactly one AUR package.*found 0/);
-  put(root, aur);
-  put(root, `dist/aur/droppedneedle-desktop-bin-${version}-2-x86_64.pkg.tar.zst`);
-  assert.match(missingOutputs(root, version, plan).join('\n'), /expected exactly one AUR package.*found 2/);
 });
 
-test('candidate scopes require only their own output and applicable metadata', t => {
-  const candidates = {
-    appimage: { files: [`${prefix}.AppImage`, 'dist/latest-linux.yml'], linux: true, windows: false },
-    deb: { files: [`${prefix}.deb`, 'dist/latest-linux.yml'], linux: true, windows: false },
-    flatpak: { files: [`${prefix}.flatpak`], linux: true, windows: false },
-    windows: { files: [`${prefix}.exe`, `${prefix}.exe.blockmap`, 'dist/latest.yml'], linux: false, windows: true },
-    aur: { files: [aur], linux: false, windows: false }
-  };
-  for (const [scope, expected] of Object.entries(candidates)) {
+test('candidate scopes derive outputs and intermediate checks from each module', t => {
+  for (const format of formats) {
     const root = fixture(t);
+    const scope = format.inspection.scope;
+    const expected = candidateFiles(format);
     const plan = inspectionPlan(scope, version);
     assert.deepEqual(plan.formats, [scope]);
-    assert.equal(plan.linuxAsar, expected.linux, scope);
-    assert.equal(plan.windowsAsar, expected.windows, scope);
+    assert.equal(plan.linuxAsar, format.inspection.intermediateAsar === 'linux', scope);
+    assert.equal(plan.windowsAsar, format.inspection.intermediateAsar === 'windows', scope);
     assert.equal(plan.requiredAsars, true, scope);
-    for (const file of expected.files) put(root, file);
+    for (const file of expected) put(root, file);
     assert.deepEqual(missingOutputs(root, version, plan), [], scope);
-    for (const file of expected.files) {
+    for (const file of expected) {
       fs.unlinkSync(path.join(root, file));
       assert.notEqual(missingOutputs(root, version, plan).length, 0, `${scope}: ${file}`);
       put(root, file);
@@ -283,12 +283,8 @@ test('candidate test reports missing outputs and manual inspection without trust
   for (const name of ['packageInspection.js', 'packagedFiles.test.js']) {
     put(root, `tests/${name}`, fs.readFileSync(path.join(__dirname, name)));
   }
-  put(root, 'package.json', JSON.stringify({
-    version, scripts: {}, build: {
-      files: ['!RELEASE_NOTES.md', '!AGENTS.md', '!docs/**', '!packaging/**', '!tests/**'],
-      linux: { target: ['AppImage', 'flatpak'] }, deb: {}
-    }
-  }));
+  put(root, 'package.json', JSON.stringify({ version, scripts: {} }));
+  fs.cpSync(path.join(__dirname, '..', 'distribution'), path.join(root, 'distribution'), { recursive: true });
   put(root, 'dist/linux-unpacked/resources/app.asar', 'not an ASAR');
   function run(scope) {
     const env = { ...process.env, DN_PACKAGE_CHECK: scope };
@@ -302,14 +298,9 @@ test('candidate test reports missing outputs and manual inspection without trust
   assert.match(result.stdout, /missing required output: dist\/DroppedNeedle-Desktop-1\.2\.3\.AppImage/);
   assert.match(result.stdout, /missing required output: dist\/latest-linux\.yml/);
   put(root, 'dist/win-unpacked/resources/app.asar', 'not an ASAR');
-  const candidates = {
-    appimage: [`${prefix}.AppImage`, 'dist/latest-linux.yml'],
-    flatpak: [`${prefix}.flatpak`],
-    windows: [`${prefix}.exe`, `${prefix}.exe.blockmap`, 'dist/latest.yml'],
-    aur: [aur]
-  };
-  for (const [scope, files] of Object.entries(candidates)) {
-    for (const file of files) put(root, file);
+  for (const format of formats) {
+    const scope = format.inspection.scope;
+    for (const file of candidateFiles(format)) put(root, file);
     result = run(scope);
     assert.equal(result.status, 1, `${scope}: ${result.stderr}`);
     assert.match(result.stdout, new RegExp(`cannot inspect final ${scope} artifact`));
@@ -317,9 +308,6 @@ test('candidate test reports missing outputs and manual inspection without trust
     assert.match(result.stdout, /manual inspection remains required/);
     assert.doesNotMatch(result.stdout, /development intermediate app\.asar/);
   }
-  result = run('deb');
-  assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stdout, /missing required output:.*DroppedNeedle-Desktop-1\.2\.3\.deb/);
   result = run('release');
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /cannot inspect final appimage artifact/);
@@ -458,7 +446,7 @@ test('all final formats inspect their own payload and identity using isolated to
     const data = fs.readFileSync(path.join(root, file));
     return `  - url: ${path.basename(file)}\n    sha512: ${createHash('sha512').update(data).digest('base64')}\n    size: ${data.length}\n`;
   }
-  put(root, 'dist/latest-linux.yml', `version: ${version}\nfiles:\n${entry(`${prefix}.AppImage`)}${entry(`${prefix}.deb`)}`);
+  put(root, 'dist/latest-linux.yml', `version: ${version}\nfiles:\n${entry(`${prefix}.AppImage`)}`);
   put(root, 'dist/latest.yml', `version: ${version}\nfiles:\n${entry(`${prefix}.exe`)}`);
   const control = tar([{ name: 'control', data: Buffer.from(`Package: droppedneedle-desktop\nVersion: ${version}\nArchitecture: amd64\n`) }]);
   const appImageExecutables = ['AppRun', 'droppedneedle-desktop', 'droppedneedle-desktop-electron']
@@ -679,8 +667,7 @@ test('installed ar and 7z inspect a synthetic deb without dpkg-deb', async t => 
   const control = `Package: droppedneedle-desktop\nVersion: ${version}\nArchitecture: amd64\n`;
   async function check(data, withManual = false) {
     put(root, file, data);
-    const sha512 = createHash('sha512').update(data).digest('base64');
-    put(root, 'dist/latest-linux.yml', `version: ${version}\nfiles:\n  - url: ${path.basename(file)}\n    sha512: ${sha512}\n    size: ${data.length}\n`);
+    put(root, 'dist/latest-linux.yml', 'version: stale\nfiles:\n  - url: unrelated.AppImage\n');
     const result = await inspectFinal('deb', root, version, ['tests']);
     return withManual ? result : result.errors;
   }
