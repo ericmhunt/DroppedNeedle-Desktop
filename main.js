@@ -964,6 +964,7 @@ function loadRemoteView(url) {
   remoteView = view;
   remoteServerIdentity = getServerIdentity(url);
   showContentView(view);
+  sendServerState();
   view.webContents.loadURL(url).catch(error => {
     console.error('Unable to load DroppedNeedle server:', error);
     if (remoteView === view) showServerErrorView({ statusCode: null });
