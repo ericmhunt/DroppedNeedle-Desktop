@@ -9,3 +9,11 @@
     StrCpy $IsPowerShellAvailable 1
   ${EndIf}
 !macroend
+
+; Uninstall: close the running app first, or files it holds open stay behind.
+; The override above disables the template's running-app check, so this hook closes the app directly.
+!macro customUnInit
+  nsExec::Exec `taskkill /F /T /IM "${APP_EXECUTABLE_FILENAME}"`
+  Pop $0
+  Sleep 1000
+!macroend

@@ -4,7 +4,62 @@ const serverUrlInput = document.getElementById('server-url');
 const validationMessage = document.getElementById('validation-message');
 const statusMessage = document.getElementById('message');
 const statusMessageText = document.getElementById('message-text');
+const urlStep = document.getElementById('url-step');
+const loginStep = document.getElementById('login-step');
+const loginPanel = document.getElementById('login-panel');
+const recoveryPanel = document.getElementById('recovery-panel');
+const serverLabel = document.getElementById('server-label');
+const loginGuidance = document.getElementById('login-guidance');
+const loginForm = document.getElementById('login-form');
+const usernameInput = document.getElementById('login-username');
+const passwordInput = document.getElementById('login-password');
+const loginSubmit = document.getElementById('login-submit');
+const forgotPasswordButton = document.getElementById('forgot-password');
+const httpWarning = document.getElementById('http-warning');
+const httpAcknowledgement = document.getElementById('http-acknowledgement');
+const recoveryForm = document.getElementById('recovery-form');
+const recoveryUsernameInput = document.getElementById('recovery-username');
+const recoveryCodeInput = document.getElementById('recovery-code');
+const recoveryPasswordInput = document.getElementById('recovery-password');
+const recoveryPasswordConfirmInput = document.getElementById('recovery-password-confirm');
+const showRecoveryPassword = document.getElementById('show-recovery-password');
+const passwordRequirement = document.getElementById('password-requirement');
+const recoveryUnavailableMessage = document.getElementById('recovery-unavailable');
+const recoveryHttpWarning = document.getElementById('recovery-http-warning');
+const recoveryHttpAcknowledgement = document.getElementById('recovery-http-acknowledgement');
+const recoverySubmit = document.getElementById('recovery-submit');
+const backToLoginButton = document.getElementById('back-to-login');
+const changeServerButton = document.getElementById('change-server');
 const appVersion = document.getElementById('app-version');
+const loginPasswordToggle = document.getElementById('login-password-toggle');
+const copyOwnerRecoveryCommandButton = document.getElementById('copy-owner-recovery-command');
+const copyOwnerRecoveryLabel = document.getElementById('copy-owner-recovery-label');
+
+let verifiedUrl = null;
+let isInsecureHttp = false;
+let minPasswordLength = 1;
+let passwordRecoveryAvailable = false;
+
+function applyServerAppearancePreferences(preferences) {
+  const root = document.documentElement;
+  root.classList.toggle(
+    'server-appearance-no-decorations',
+    preferences?.noDecorations === true
+  );
+  root.classList.toggle(
+    'server-appearance-larger-text',
+    preferences?.largerText === true
+  );
+  root.classList.toggle(
+    'server-appearance-square-corners',
+    preferences?.squareCorners === true
+  );
+}
+
+window.serverAPI.onServerAppearancePreferences(applyServerAppearancePreferences);
+window.serverAPI.getServerAppearancePreferences()
+  .then(applyServerAppearancePreferences)
+  .catch(error => console.error('Unable to load server appearance preferences:', error));
 
 // Read the packaged version through the trusted local preload bridge so the
 // launch footer stays synchronized with package.json and release builds.
@@ -18,8 +73,13 @@ appVersion.addEventListener('click', event => {
 window.addEventListener('DOMContentLoaded', async () => {
   try {
     const version = await window.serverAPI.getAppVersion();
-    appVersion.textContent = `v${version}`;
-    appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop v${version} release notes`);
+    const packageKind = await window.serverAPI.getAppPackageKind().catch(error => {
+      console.error('Unable to load application package type:', error);
+      return null;
+    });
+    const label = packageKind ? `v${version}-${packageKind}` : `v${version}`;
+    appVersion.textContent = label;
+    appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop ${label} release notes`);
   } catch (error) {
     console.error('Unable to load application version:', error);
   }
@@ -48,12 +108,13 @@ function clearValidationMessage() {
 function showStatusMessage(text, type = 'error') {
   statusMessageText.textContent = text;
   statusMessage.classList.toggle('is-checking', type === 'checking');
+  statusMessage.classList.toggle('is-success', type === 'success');
   statusMessage.classList.add('is-visible');
 }
 
 function clearStatusMessage() {
   statusMessageText.textContent = '';
-  statusMessage.classList.remove('is-visible', 'is-checking');
+  statusMessage.classList.remove('is-visible', 'is-checking', 'is-success');
 }
 
 // New input clears stale feedback before the next submission attempt.
@@ -62,8 +123,56 @@ serverUrlInput.addEventListener('input', () => {
   clearStatusMessage();
 });
 
-// Verify and persist the first server URL before loading the main application.
-form.addEventListener('submit', async (event) => {
+function clearRecoverySecrets() {
+  recoveryCodeInput.value = '';
+  recoveryPasswordInput.value = '';
+  recoveryPasswordConfirmInput.value = '';
+  showRecoveryPassword.checked = false;
+  recoveryPasswordInput.type = 'password';
+  recoveryPasswordConfirmInput.type = 'password';
+  recoveryHttpAcknowledgement.checked = false;
+}
+
+function showUrlStep() {
+  loginStep.hidden = true;
+  urlStep.hidden = false;
+  loginPanel.hidden = false;
+  recoveryPanel.hidden = true;
+  usernameInput.value = '';
+  passwordInput.value = '';
+  passwordInput.type = 'password';
+  loginPasswordToggle.setAttribute('aria-pressed', 'false');
+  loginPasswordToggle.setAttribute('aria-label', 'Show password');
+  recoveryUsernameInput.value = '';
+  clearRecoverySecrets();
+  httpAcknowledgement.checked = false;
+  clearStatusMessage();
+  serverUrlInput.focus();
+}
+
+function updateLoginButton() {
+  loginSubmit.disabled = isInsecureHttp && !httpAcknowledgement.checked;
+}
+
+function updateRecoveryButton() {
+  recoverySubmit.disabled = isInsecureHttp && !recoveryHttpAcknowledgement.checked;
+}
+
+async function copyOwnerRecoveryCommand() {
+  try {
+    await window.serverAPI.copyOwnerRecoveryCommand();
+    copyOwnerRecoveryLabel.textContent = 'Copied';
+  } catch {
+    copyOwnerRecoveryLabel.textContent = 'Copy failed';
+  }
+
+  window.setTimeout(() => {
+    copyOwnerRecoveryLabel.textContent = 'Copy';
+  }, 1800);
+}
+
+// Verify the server first, then check whether it supports local password login.
+form.addEventListener('submit', async event => {
   event.preventDefault();
 
   const url = serverUrlInput.value.trim();
@@ -85,10 +194,11 @@ form.addEventListener('submit', async (event) => {
 
   clearValidationMessage();
   showStatusMessage('Checking DroppedNeedle site...', 'checking');
+  const verifyButton = form.querySelector('button[type="submit"]');
+  verifyButton.disabled = true;
 
   try {
     const verification = await window.serverAPI.verifyServerUrl(url);
-
     if (!verification.valid) {
       showStatusMessage(verification.message);
       markInvalidInput();
@@ -96,21 +206,251 @@ form.addEventListener('submit', async (event) => {
       return;
     }
 
-    await window.serverAPI.setServerUrl(verification.url);
-    showStatusMessage('URL verified. Loading DroppedNeedle...', 'checking');
-    window.serverAPI.reloadApp();
-  } catch (error) {
-    console.error('Unable to save server URL:', error);
-    showStatusMessage('Unable to save the URL. Please try again.');
+    verifiedUrl = verification.url;
+    const parsedUrl = new URL(verifiedUrl);
+    isInsecureHttp = parsedUrl.protocol === 'http:';
+    serverLabel.textContent = `${parsedUrl.origin}${parsedUrl.pathname === '/' ? '' : parsedUrl.pathname.replace(/\/$/, '')}`;
+    httpWarning.hidden = !isInsecureHttp;
+    updateLoginButton();
+
+    let providers;
+    try {
+      providers = await window.serverAPI.getAuthProviders(verifiedUrl);
+    } catch {
+      providers = { available: false, local: false };
+    }
+
+    loginForm.hidden = !providers.available || !providers.local;
+    passwordRecoveryAvailable = Boolean(
+      providers.available && providers.local && providers.passwordRecovery !== false
+    );
+    recoveryForm.hidden = !passwordRecoveryAvailable;
+    recoveryUnavailableMessage.hidden = passwordRecoveryAvailable;
+    forgotPasswordButton.hidden = !providers.available || !providers.local;
+    minPasswordLength = Number.isSafeInteger(providers.minPasswordLength) &&
+      providers.minPasswordLength >= 1 &&
+      providers.minPasswordLength <= 4096
+      ? providers.minPasswordLength
+      : 1;
+    const minimumLengthText = `Min. ${minPasswordLength} characters`;
+    recoveryPasswordInput.minLength = minPasswordLength;
+    recoveryPasswordConfirmInput.minLength = minPasswordLength;
+    recoveryPasswordInput.placeholder = minimumLengthText;
+    recoveryPasswordConfirmInput.placeholder = minimumLengthText;
+    passwordRequirement.textContent = `Passwords must contain at least ${minPasswordLength} characters. The server may apply additional requirements.`;
+    recoveryHttpWarning.hidden = !isInsecureHttp;
+    updateRecoveryButton();
+
+    if (providers.available && providers.local) {
+      loginGuidance.textContent = '';
+      loginGuidance.hidden = true;
+    } else if (providers.available) {
+      loginGuidance.textContent = 'This server does not offer local username and password sign-in. Desktop login requires a local DroppedNeedle account.';
+      loginGuidance.hidden = false;
+    } else {
+      loginGuidance.textContent = 'Unable to confirm that this server supports local username and password sign-in. Verify the URL or contact the server administrator.';
+      loginGuidance.hidden = false;
+    }
+
+    urlStep.hidden = true;
+    loginStep.hidden = false;
+    clearStatusMessage();
+    if (!loginForm.hidden) usernameInput.focus();
+  } catch {
+    showStatusMessage('Unable to check the server. Please try again.');
     markInvalidInput();
+    serverUrlInput.focus();
+  } finally {
+    verifyButton.disabled = false;
   }
 });
 
-// Restore a previously saved URL when setup is reopened.
+loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+
+  if (!verifiedUrl || !usernameInput.value.trim() || !passwordInput.value) {
+    showStatusMessage('Enter your username and password.');
+    return;
+  }
+  if (isInsecureHttp && !httpAcknowledgement.checked) {
+    showStatusMessage('Acknowledge the HTTP connection risk before signing in.');
+    return;
+  }
+
+  const username = usernameInput.value.trim();
+  const password = passwordInput.value;
+  passwordInput.value = '';
+  loginSubmit.disabled = true;
+  forgotPasswordButton.disabled = true;
+  loginSubmit.textContent = 'Signing in…';
+  changeServerButton.disabled = true;
+  showStatusMessage('Signing in to the verified server...', 'checking');
+
+  try {
+    const result = await window.serverAPI.loginToServer({
+      url: verifiedUrl,
+      username,
+      password,
+      allowInsecureHttp: httpAcknowledgement.checked
+    });
+
+    if (!result.success) {
+      showStatusMessage(result.message || 'Unable to sign in to that server.');
+      passwordInput.focus();
+      return;
+    }
+
+    showStatusMessage('Signed in. Loading DroppedNeedle...', 'checking');
+    window.serverAPI.reloadApp();
+  } catch {
+    showStatusMessage('Unable to sign in to that server.');
+    passwordInput.focus();
+  } finally {
+    loginSubmit.textContent = 'Sign in';
+    forgotPasswordButton.disabled = false;
+    changeServerButton.disabled = false;
+    updateLoginButton();
+  }
+});
+
+loginPasswordToggle.addEventListener('click', () => {
+  const isShown = passwordInput.type === 'text';
+  passwordInput.type = isShown ? 'password' : 'text';
+  loginPasswordToggle.setAttribute('aria-pressed', String(!isShown));
+  loginPasswordToggle.setAttribute('aria-label', isShown ? 'Show password' : 'Hide password');
+});
+
+forgotPasswordButton.addEventListener('click', () => {
+  if (!verifiedUrl) return;
+
+  recoveryUsernameInput.value = usernameInput.value.trim();
+  clearRecoverySecrets();
+  recoveryForm.hidden = !passwordRecoveryAvailable;
+  recoveryUnavailableMessage.hidden = passwordRecoveryAvailable;
+  recoveryHttpWarning.hidden = !isInsecureHttp;
+  updateRecoveryButton();
+  loginPanel.hidden = true;
+  recoveryPanel.hidden = false;
+  clearStatusMessage();
+  if (recoveryUsernameInput.value) recoveryCodeInput.focus();
+  else recoveryUsernameInput.focus();
+});
+
+backToLoginButton.addEventListener('click', () => {
+  clearRecoverySecrets();
+  recoveryPanel.hidden = true;
+  loginPanel.hidden = false;
+  clearStatusMessage();
+  if (!loginForm.hidden) usernameInput.focus();
+});
+
+showRecoveryPassword.addEventListener('change', () => {
+  const type = showRecoveryPassword.checked ? 'text' : 'password';
+  recoveryPasswordInput.type = type;
+  recoveryPasswordConfirmInput.type = type;
+});
+
+recoveryForm.addEventListener('submit', async event => {
+  event.preventDefault();
+
+  const username = recoveryUsernameInput.value.trim();
+  const recoveryCode = recoveryCodeInput.value.trim();
+  const newPassword = recoveryPasswordInput.value;
+  const passwordConfirmation = recoveryPasswordConfirmInput.value;
+  const allowInsecureHttp = recoveryHttpAcknowledgement.checked;
+
+  if (!verifiedUrl || !username || !recoveryCode || !newPassword || !passwordConfirmation) {
+    showStatusMessage('Enter your username, recovery code, and both password fields.');
+    return;
+  }
+  if (newPassword !== passwordConfirmation) {
+    showStatusMessage('The new passwords do not match.');
+    recoveryPasswordConfirmInput.focus();
+    return;
+  }
+  if (newPassword.length < minPasswordLength) {
+    showStatusMessage(`Choose a password with at least ${minPasswordLength} characters.`);
+    recoveryPasswordInput.focus();
+    return;
+  }
+  if (isInsecureHttp && !allowInsecureHttp) {
+    showStatusMessage('Acknowledge the HTTP connection risk before resetting the password.');
+    return;
+  }
+
+  clearRecoverySecrets();
+  recoverySubmit.disabled = true;
+  recoverySubmit.textContent = 'Resetting password…';
+  backToLoginButton.disabled = true;
+  changeServerButton.disabled = true;
+  showStatusMessage('Resetting the password on the verified server...', 'checking');
+
+  try {
+    const result = await window.serverAPI.resetServerPassword({
+      url: verifiedUrl,
+      username,
+      recoveryCode,
+      newPassword,
+      allowInsecureHttp
+    });
+
+    if (!result.success) {
+      showStatusMessage(result.message || 'Unable to reset the password on that server.');
+      if (result.unsupported) {
+        passwordRecoveryAvailable = false;
+        recoveryForm.hidden = true;
+        recoveryUnavailableMessage.hidden = false;
+        backToLoginButton.focus();
+      } else {
+        recoveryCodeInput.focus();
+      }
+      return;
+    }
+
+    usernameInput.value = username;
+    passwordInput.value = '';
+    recoveryPanel.hidden = true;
+    loginPanel.hidden = false;
+    clearStatusMessage();
+    showStatusMessage('Password reset. Sign in with your new password.', 'success');
+    passwordInput.focus();
+  } catch {
+    showStatusMessage('Unable to reset the password on that server.');
+    recoveryCodeInput.focus();
+  } finally {
+    recoverySubmit.textContent = 'Reset password';
+    backToLoginButton.disabled = false;
+    changeServerButton.disabled = false;
+    updateRecoveryButton();
+  }
+});
+
+httpAcknowledgement.addEventListener('change', updateLoginButton);
+recoveryHttpAcknowledgement.addEventListener('change', updateRecoveryButton);
+copyOwnerRecoveryCommandButton.addEventListener('click', copyOwnerRecoveryCommand);
+changeServerButton.addEventListener('click', () => {
+  if (verifiedUrl) serverUrlInput.value = verifiedUrl;
+  verifiedUrl = null;
+  isInsecureHttp = false;
+  loginForm.hidden = true;
+  recoveryForm.hidden = false;
+  recoveryUnavailableMessage.hidden = true;
+  forgotPasswordButton.hidden = true;
+  passwordRecoveryAvailable = false;
+  minPasswordLength = 1;
+  httpWarning.hidden = true;
+  recoveryHttpWarning.hidden = true;
+  showUrlStep();
+});
+
+// Restore a saved URL and return directly to local sign-in after server logout.
 window.addEventListener('DOMContentLoaded', async () => {
   const url = await window.serverAPI.getServerUrl();
 
   if (url) {
     serverUrlInput.value = url;
+    if (new URLSearchParams(window.location.search).get('returnToSignIn') === '1') {
+      form.requestSubmit();
+    }
   }
 });

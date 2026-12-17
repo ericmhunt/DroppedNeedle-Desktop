@@ -17,9 +17,10 @@ exports.default = async function afterPack(context) {
   fs.renameSync(executablePath, electronBinaryPath);
 
   const launcher = [
+    // readlink -f resolves the /usr/bin symlink that the deb package creates.
     '#!/bin/sh',
     'set -eu',
-    'APP_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)',
+    'APP_DIR=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)',
     'for arg in "$@"; do',
     '  case "$arg" in',
     '    --ozone-platform|--ozone-platform=*)',

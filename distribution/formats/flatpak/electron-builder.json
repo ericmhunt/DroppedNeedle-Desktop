@@ -1,0 +1,31 @@
+{
+  "linux": {
+    "category": "Audio;AudioVideo",
+    "maintainer": "Eric Hunt <erichunt@outlook.com>",
+    "icon": "packaging/linux/icons",
+    "syncDesktopName": true
+  },
+  "flatpak": {
+    "runtimeVersion": "26.08",
+    "baseVersion": "26.08",
+    "finishArgs": [
+      "--socket=wayland",
+      "--socket=x11",
+      "--share=ipc",
+      "--device=dri",
+      "--socket=pulseaudio",
+      "--share=network",
+      "--talk-name=org.freedesktop.Notifications",
+      "--filesystem=xdg-run/discord-ipc-0",
+      "--filesystem=xdg-run/discord-ipc-1",
+      "--filesystem=xdg-run/discord-ipc-2",
+      "--filesystem=xdg-run/discord-ipc-3",
+      "--filesystem=xdg-run/discord-ipc-4",
+      "--filesystem=xdg-run/discord-ipc-5",
+      "--filesystem=xdg-run/discord-ipc-6",
+      "--filesystem=xdg-run/discord-ipc-7",
+      "--filesystem=xdg-run/discord-ipc-8",
+      "--filesystem=xdg-run/discord-ipc-9"
+    ]
+  }
+}

@@ -1,3 +1,75 @@
+# DroppedNeedle Desktop 1.6.0 (in progress)
+
+Staged release work; the scope and release validation are not final.
+
+## Highlights
+
+- First-run setup can sign in with a server's local username/password method after verifying the server. Desktop does not fall back to the server's own sign-in page.
+- Added a native Forgot Password flow using a one-time recovery code, server password-length guidance, an explicit HTTP warning, and separate owner recovery instructions.
+- Hid the sidebar Search entry and the divider beneath it on the DroppedNeedle site, since the large search field at the top of the page provides the same search.
+- The launcher and Settings footers label the packaged format after the version with a hyphen, for example `v1.6.0-APP`: `APP` (AppImage), `PAK` (Flatpak), `DEB`, or `EXE` (Windows). A locally built Arch package also reports `AUR`.
+- Linux packaging currently releases the AppImage; the `tar.gz` package is no longer built or published.
+- Linux packages now use standard icon sizes (16–256 px). The managed AppImage desktop entry uses a 256 px icon.
+
+## Validation status
+
+Legend: ![Pass](https://img.shields.io/badge/Pass-brightgreen) ![Fail](https://img.shields.io/badge/Fail-red) ![Pending](https://img.shields.io/badge/Pending-yellow) ![N/A](https://img.shields.io/badge/N%2FA-lightgrey)
+
+- **Build:** the active AppImage and Windows `.exe` build processes completed successfully.
+- **Tests:** the non-manual checks (fingerprints, manifests, and file exclusions). Each cell in the Tests column is Pass only when every check for that artifact passed (see the check matrix below).
+- **Verification:** the maintainer's manual check in a real desktop session.
+
+Flatpak builds are paused and the existing 1.6.0 bundle is not part of this public release. AUR builds are paused and the package remains local-only. Flathub and AUR repository distribution research is on the roadmap. Publication still waits for the full release gate and required checks (rules in the project requirements).
+
+DEB testing is concluded for the staged candidate after the maintainer opened and viewed its local-package details page in Ubuntu App Center. This is a pass only for opening/viewing that page; the package was not installed or launched, and the desktop-entry check was not performed. DEB is suspended and is not part of the active release set.
+
+| Artifact | Build | Tests | Verification |
+| --- | :---: | :---: | :---: |
+| AppImage (`APP`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Windows `.exe` (`EXE`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+
+Test matrix:
+
+| Check | AppImage | `.exe` |
+| --- | :---: | :---: |
+| Fingerprint | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Manifest | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Check for File Exclusions | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
+
+Test notes:
+
+- Active build sources: the AppImage and `.exe` are S1 `148270a7800df29e472855362b699d4519bcb506`. Details are in `docs/project/test-log.md`.
+- Historical fingerprint and manifest checks cover the pre-suspension staged set only; they are not current validation results. See the test log.
+- Historical file-exclusion check (2026-12-17, before suspensions): `DN_PACKAGE_CHECK=release node --test tests/packagedFiles.test.js` passed for the then-declared formats. Current automated checks cover only AppImage and `.exe`; complete package-content inspection remains a manual release check.
+- VM checks: AppImage and `.exe` checks remain open. Earlier VM results (2026-12-16) were recorded against superseded builds, including the `7eef76b…` `.exe`, and do not count. The DEB page-view result above is not a full package test.
+
+Gaps:
+
+- VM checks on the active release artifacts: AppImage and `.exe` remain open. Desktop-grid icon rendering is not VM-verified.
+- AppImage: the managed desktop entry writes an absolute `Icon=` path to a 256×256 copy of `assets/icon-square.png`, which the hicolor sizes do not cover. Its rendering is not VM-verified. Whether a direct run fails without `libfuse2t64` was not re-tested.
+
+- `.exe`: unsigned (`NotSigned`). Manual verification on the rebuilt `.exe` still needs a fresh install, version/footer check, Start menu click, desktop-entry check, and the required running-app upgrade check (not tested). The Wine silent-install rerun also remains open; Wine results are not native results.
+- The maintainer's manual pass is still required for AppImage and `.exe` (see the active validation table).
+
+## Staged artifact fingerprints
+
+<!-- fingerprints:start -->
+<!-- Generated by docs/tools/fingerprints.py --write. Do not edit by hand. -->
+| Artifact | Size (bytes) | SHA-256 | SHA-512 (base64) |
+| --- | ---: | --- | --- |
+| `DroppedNeedle-Desktop-1.6.0.AppImage` | 139028474 | `428e5bb738a0452cbbc9880eb0d0a3ef25d114b8118011113966557b23f4aaec` | `H1rXXGkYrebQoDcdsj5SehmHemLX9iWh5U6LHZldvg5Myp/rauAvoSf2HBldv9efsIFUZqI/c2rKOkIRE1dgZQ==` |
+| `DroppedNeedle-Desktop-1.6.0.exe` | 141860606 | `540169bc8b5eb1a57a22860d999223cf0eef58fd340576f098c1a495a97127cb` | `2kAMRH8trHy+3Ljl76tFgcjvzW5CvrG+iD5FQdgqh/wPSpL2mn8ifATHk2xdEnQdJQHQWgSxmHpwfxhIuN03kA==` |
+| `DroppedNeedle-Desktop-1.6.0.exe.blockmap` | 152569 | `1662d2d20e5db6536b92e4eb2116c2fb7b0a61616fc69f1a5a938af01c0170de` | `T5tG68LpkhM2hYxGZe/XezeFeDvUaZxmDW6A13emtGgp+6S821WZQd3WKUbL4jUF45ZLZ5ft/939AEwzSTwnmg==` |
+| `latest-linux.yml` | 395 | `865fa8e1f89a5b0f1a547f137721eb70ed70602f9b1ff18d167ae889400046c3` | `NFQd2R54Oi0KLjg2xNUwKNpQjrPOMfsO9AGRZPdXgO57msEE0zW8bl5lg9g1YmBOZBrWRbOgCYbVUY/yE37qyg==` |
+| `latest.yml` | 359 | `d9016ad90d65378cc0cc27f9529ede49f8a7cf823c49c617e5d1c9ef6c4358e3` | `A4S9RR/6Wiw/aRao8ZRftBwTCT/4+Vq4QqOT3e/ZLrZTQc/9cXpwD3Uw6W0fscPPELpX3kaw+3st1EM8xFjtrg==` |
+<!-- fingerprints:end -->
+
+Values are generated from `dist/` and checked against `latest-linux.yml` and `latest.yml`. Recalculate them if packaged source or signing state changes. Superseded hashes are in `docs/project/test-log.md`.
+
+This block fingerprints only the current public-release outputs: AppImage, Windows `.exe`, its blockmap, and the two update manifests. DEB, Flatpak, and AUR packages are not being shipped.
+
+---
+
 # DroppedNeedle Desktop 1.5.1
 
 Documentation, packaging, and Linux rendering compatibility update for the DroppedNeedle Desktop wrapper.

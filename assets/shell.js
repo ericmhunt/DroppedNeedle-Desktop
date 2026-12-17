@@ -19,8 +19,9 @@ const closeButton = document.getElementById('close-button');
 // Render the static application title when a server is configured.
 function renderServerState(state) {
   const configured = Boolean(state?.configured);
+  const launcher = Boolean(state?.launcher);
 
-  if (!configured) {
+  if (!configured || launcher) {
     document.body.classList.add('is-launch-state');
     serverArea.classList.remove('is-configured');
     serverArea.classList.add('is-placeholder');

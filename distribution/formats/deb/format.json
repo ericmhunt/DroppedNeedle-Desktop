@@ -1,0 +1,24 @@
+{
+  "id": "deb",
+  "name": "DEB",
+  "distribution": "public",
+  "build": {
+    "state": "paused",
+    "engine": "electron-builder",
+    "platform": "linux",
+    "target": "deb",
+    "config": "electron-builder.json"
+  },
+  "artifacts": {
+    "primary": "dist/DroppedNeedle-Desktop-{version}.deb",
+    "related": [],
+    "manifests": []
+  },
+  "inspection": {
+    "scope": "deb",
+    "parser": "deb",
+    "intermediateAsar": "linux"
+  },
+  "vm": "ubuntu",
+  "guide": "docs/project/distribution/formats/deb.md"
+}

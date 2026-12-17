@@ -1,0 +1,27 @@
+{
+  "linux": {
+    "category": "Audio;AudioVideo",
+    "maintainer": "Eric Hunt <erichunt@outlook.com>",
+    "icon": "packaging/linux/icons",
+    "syncDesktopName": true
+  },
+  "deb": {
+    "depends": [
+      "libgtk-3-0",
+      "libnotify4",
+      "libnss3",
+      "libxss1",
+      "libxtst6",
+      "xdg-utils",
+      "libatspi2.0-0",
+      "libuuid1",
+      "libsecret-1-0",
+      "libasound2"
+    ],
+    "synopsis": "Connect to an existing DroppedNeedle music server",
+    "description": "An unofficial desktop app for connecting to an existing DroppedNeedle music server.",
+    "fpm": [
+      "packaging/linux/metainfo/io.github.ericmhunt.droppedneedle-desktop.metainfo.xml=/usr/share/metainfo/io.github.ericmhunt.droppedneedle-desktop.metainfo.xml"
+    ]
+  }
+}

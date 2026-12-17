@@ -1,42 +1,23 @@
 {
   "name": "droppedneedle-desktop",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "DroppedNeedle Electron Launcher for Desktop",
   "main": "main.js",
-  "author": "Eric Hunt",
+  "author": "Eric Hunt <erichunt@outlook.com>",
   "desktopName": "io.github.ericmhunt.droppedneedle-desktop",
-  "license": "ISC",
+  "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder"
+    "test": "node --test tests/*.test.js",
+    "build": "node distribution/build.js",
+    "build:appimage": "node distribution/build.js appimage",
+    "build:win": "node distribution/build.js windows"
   },
   "devDependencies": {
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
   },
-  "build": {
-    "appId": "io.github.ericmhunt.droppedneedle-desktop",
-    "productName": "DroppedNeedle Desktop",
-    "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
-    "afterPack": "./build/after-pack.js",
-    "files": ["**/*", "!RELEASE_NOTES.md", "!build/after-pack.js"],
-    "toolsets": {
-      "appimage": "1.0.3"
-    },
-    "linux": {
-      "target": ["AppImage", "tar.gz"],
-      "category": "Audio",
-      "icon": "assets/icon-square.png",
-      "syncDesktopName": true
-    },
-    "win": {
-      "target": "nsis",
-      "icon": "assets/icon-square.png"
-    },
-    "nsis": {
-      "include": "build/installer.nsh"
-    }
-  },
+
   "dependencies": {
     "@xhayper/discord-rpc": "^1.5.1",
     "axios": "^1.22.0"

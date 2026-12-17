@@ -1,0 +1,11 @@
+{
+  "toolsets": {
+    "appimage": "1.0.3"
+  },
+  "linux": {
+    "category": "Audio;AudioVideo",
+    "maintainer": "Eric Hunt <erichunt@outlook.com>",
+    "icon": "packaging/linux/icons",
+    "syncDesktopName": true
+  }
+}

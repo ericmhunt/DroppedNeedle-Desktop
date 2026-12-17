@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.ericmhunt.droppedneedle-desktop",
+  "productName": "DroppedNeedle Desktop",
+  "artifactName": "DroppedNeedle-Desktop-${version}.${ext}",
+  "afterPack": "./packaging/linux/after-pack.js",
+  "files": [
+    "**/*",
+    "!RELEASE_NOTES.md",
+    "!AGENTS.md",
+    "!docs/**",
+    "!distribution/**",
+    "!packaging/**",
+    "!tests/**"
+  ]
+}

@@ -10,7 +10,7 @@
   <title>DroppedNeedle Desktop - Setup</title>
   <!-- The setup page loads only local UI assets plus the hosted font family. -->
   <link rel="stylesheet" href="launch.css">
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;800&family=Oswald:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600;700;800&family=Oswald:wght@700&display=swap" rel="stylesheet">
 </head>
 <body>
   <!-- Double-buffered videos and overlays form the animated launch backdrop. -->
@@ -19,17 +19,22 @@
   <div class="video-shade" aria-hidden="true"></div>
 
   <div class="grain-overlay" aria-hidden="true"></div>
+  <div id="corner-flair" class="corner-flair" aria-hidden="true">
+    <canvas id="corner-flair-base" class="corner-flair__canvas"></canvas>
+    <canvas id="corner-flair-overlay" class="corner-flair__canvas"></canvas>
+  </div>
 
   <main class="center-container">
     <!-- Branding is kept separate from the setup form for responsive layout. -->
     <section class="logo-title" aria-labelledby="page-title">
       <img class="dn-logo" src="icon-launch.png" alt="DN">
       <h1 id="page-title" class="main-title">DROPPEDNEEDLE</h1>
-      <div class="desktop-label">DESKTOP</div>
+      <div class="brand-rule" aria-hidden="true"></div>
+      <div id="brand-kicker" class="desktop-label">DESKTOP</div>
     </section>
 
-    <!-- This form collects and verifies the first DroppedNeedle server URL. -->
-    <section class="form-container" aria-label="Server setup">
+    <!-- Setup verifies the server first, then offers only its supported sign-in methods. -->
+    <section class="form-container" aria-label="Server setup and sign-in">
       <div id="message" class="status-message" role="alert" aria-live="assertive">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="10"></circle>
@@ -38,30 +43,250 @@
         </svg>
         <span id="message-text"></span>
       </div>
-      <form id="url-form" novalidate>
-        <div class="field-group">
-          <label for="server-url">SERVER URL</label>
-          <input
-            type="url"
-            id="server-url"
-            name="server-url"
-            placeholder="https://your-server.com"
-            autocomplete="url"
-            aria-describedby="validation-message"
-            required
+      <div id="url-step">
+        <form id="url-form" novalidate>
+          <div class="field-group">
+            <label for="server-url">SERVER URL</label>
+            <input
+              type="url"
+              id="server-url"
+              name="server-url"
+              placeholder="https://your-server.com"
+              autocomplete="url"
+              aria-describedby="validation-message"
+              required
+            >
+            <div id="validation-message" class="validation-message" role="alert"></div>
+          </div>
+          <button type="submit">VERIFY SERVER</button>
+        </form>
+      </div>
+      <section id="login-step" class="login-step" aria-label="Server sign-in" hidden>
+        <div class="server-target">
+          <div class="server-target-info">
+            <span>SERVER ADDRESS</span>
+            <strong id="server-label"></strong>
+          </div>
+          <button
+            id="change-server"
+            class="change-server"
+            type="button"
+            aria-label="Change server address"
+            title="Change server address"
           >
-          <div id="validation-message" class="validation-message" role="alert"></div>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M13 21h8"></path>
+              <path d="m15 5 4 4"></path>
+              <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path>
+            </svg>
+          </button>
         </div>
-        <button type="submit">SAVE AND CONTINUE</button>
-      </form>
+        <div id="login-panel">
+          <p id="login-guidance" class="login-guidance" hidden></p>
+          <form id="login-form" novalidate hidden>
+            <div class="field-group">
+              <label for="login-username">USERNAME</label>
+              <input
+                type="text"
+                id="login-username"
+                name="username"
+                autocomplete="username"
+                placeholder="Username"
+                required
+              >
+            </div>
+            <div class="field-group">
+              <label for="login-password">PASSWORD</label>
+              <div class="password-field">
+                <input
+                  type="password"
+                  id="login-password"
+                  name="password"
+                  autocomplete="current-password"
+                  placeholder="Password"
+                  required
+                >
+                <button
+                  id="login-password-toggle"
+                  class="password-toggle"
+                  type="button"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="icon-eye-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m3 3 18 18"></path>
+                    <path d="M10.6 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a16 16 0 0 1-3.1 3.9M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4.1-.8"></path>
+                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <button id="forgot-password" class="text-action" type="button" hidden>Forgot password?</button>
+            <div id="http-warning" class="http-warning" hidden>
+              <p>This server uses an unencrypted HTTP connection. Your sign-in details could be seen by someone monitoring the network.</p>
+              <label class="http-acknowledgement">
+                <input id="http-acknowledgement" type="checkbox">
+                <span>I understand and want to continue over HTTP.</span>
+              </label>
+            </div>
+            <button id="login-submit" type="submit">Sign in</button>
+          </form>
+        </div>
+        <section id="recovery-panel" class="recovery-panel" aria-labelledby="recovery-title" hidden>
+          <div class="recovery-title-row">
+            <span class="recovery-title-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path>
+                <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle>
+              </svg>
+            </span>
+            <div class="recovery-intro">
+              <h2 id="recovery-title" class="step-title">Recover your local account</h2>
+              <p class="login-guidance">Enter the one-time code from your DroppedNeedle administrator.</p>
+            </div>
+          </div>
+          <p id="recovery-unavailable" class="field-hint" role="status" hidden>Password recovery is not available on this server. Contact your administrator or use the owner recovery instructions below.</p>
+          <form id="recovery-form" novalidate>
+            <div class="field-group">
+              <label for="recovery-username">USERNAME</label>
+              <input
+                type="text"
+                id="recovery-username"
+                name="username"
+                autocomplete="username"
+                placeholder="Your DroppedNeedle username"
+                maxlength="1024"
+                required
+              >
+            </div>
+            <div class="field-group">
+              <label for="recovery-code">RECOVERY CODE</label>
+              <input
+                type="text"
+                id="recovery-code"
+                name="recovery-code"
+                class="recovery-code-input"
+                autocomplete="one-time-code"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+                aria-describedby="recovery-code-hint"
+                maxlength="4096"
+                required
+              >
+              <p id="recovery-code-hint" class="field-hint">Codes expire after 15 minutes.</p>
+            </div>
+            <div class="recovery-password-grid">
+              <div class="field-group">
+                <label for="recovery-password">NEW PASSWORD</label>
+                <input
+                  type="password"
+                  id="recovery-password"
+                  name="new-password"
+                  autocomplete="new-password"
+                  placeholder="Min. 8 characters"
+                  minlength="1"
+                  aria-describedby="password-requirement"
+                  maxlength="4096"
+                  required
+                >
+              </div>
+              <div class="field-group">
+                <label for="recovery-password-confirm">CONFIRM PASSWORD</label>
+                <input
+                  type="password"
+                  id="recovery-password-confirm"
+                  name="confirm-password"
+                  autocomplete="new-password"
+                  placeholder="Min. 8 characters"
+                  minlength="1"
+                  aria-describedby="password-requirement"
+                  maxlength="4096"
+                  required
+                >
+              </div>
+            </div>
+            <label class="show-password-control">
+              <input id="show-recovery-password" type="checkbox">
+              <svg class="show-password-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span>Show passwords</span>
+            </label>
+            <p id="password-requirement" class="field-hint sr-only"></p>
+            <div id="recovery-http-warning" class="http-warning" hidden>
+              <p>This server uses an unencrypted HTTP connection. Your recovery code and new password could be seen by someone monitoring the network.</p>
+              <label class="http-acknowledgement">
+                <input id="recovery-http-acknowledgement" type="checkbox">
+                <span>I understand and want to continue over HTTP.</span>
+              </label>
+            </div>
+            <button id="recovery-submit" type="submit">Reset password</button>
+          </form>
+          <details class="owner-recovery">
+            <summary>
+              <svg class="owner-summary-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 3 19 6v5c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V6l7-3Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+              <span>RECOVER AS SERVER OWNER</span>
+              <svg class="owner-summary-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </summary>
+            <div class="owner-recovery-content">
+              <p>If no other administrator can help, use the machine running DroppedNeedle to create a recovery code. Only someone with host access can run this command.</p>
+              <p>Stop the server first (<code>docker compose stop droppedneedle</code>): the command refuses to run while it is up. Then run this from the folder with your compose file.</p>
+              <div class="owner-command-row">
+                <code>docker compose run --rm droppedneedle droppedneedle-tool recovery-code YOUR_USERNAME</code>
+                <button id="copy-owner-recovery-command" class="owner-copy-button" type="button" aria-label="Copy the recovery command to the clipboard">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <rect x="8" y="8" width="13" height="13" rx="2"></rect>
+                    <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path>
+                  </svg>
+                  <span id="copy-owner-recovery-label" aria-live="polite">Copy</span>
+                </button>
+              </div>
+              <p class="owner-command-hint">Replace YOUR_USERNAME with the DroppedNeedle username before running the command.</p>
+              <p>It prints a code that works once, for 15 minutes. Start the server again (<code>docker compose up -d droppedneedle</code>), then enter your username, the code, and a new password above. An account that only signs in through single sign-on, Plex, or Jellyfin gets its first password this way and keeps its other sign-in.</p>
+              <p>The username is the DroppedNeedle one, which can differ from the name you have with a single sign-on provider. To see the admin usernames, run <code>docker compose run --rm droppedneedle droppedneedle-tool recovery-code --list-admins droppedneedle</code>. The <code>droppedneedle</code> immediately after <code>--rm</code> is the Compose service name; use yours if it differs.</p>
+            </div>
+          </details>
+          <button id="back-to-login" class="back-to-login" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m14 5-7 7 7 7"></path>
+              <path d="M7 12h13"></path>
+            </svg>
+            <span>BACK TO SIGN IN</span>
+          </button>
+        </section>
+      </section>
     </section>
 
     <!-- The version links to this build's release notes in the annotated footer area. -->
     <a id="app-version" class="app-version" href="#" aria-label="View release notes"></a>
   </main>
 
-  <!-- Load the visual background before the form behavior. -->
+  <!-- Layer the corner decoration over the videos and keep form logic independent. -->
   <script src="video-background.js"></script>
+  <script src="launch-flair.js"></script>
   <script src="launch.js"></script>
 </body>
 </html>
