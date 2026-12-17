@@ -1,3 +1,32 @@
+# DroppedNeedle Desktop 1.6.1
+
+Bug-fix release focused on server verification, IPC authorization, and lifecycle cleanup.
+
+## Highlights
+
+- Verify configured servers before startup and recovery loads remote content; invalidate stale verification attempts and reject unsafe redirects.
+- Serialize Discord Rich Presence operations and stop health monitoring and recovery when the window closes.
+- Validate IPC senders, main frames, and trusted local documents or configured remote origins while preserving the active media-to-Discord update path.
+- Keep same-origin navigation in the app, hand trusted external links to the system browser, and block unsolicited cross-origin navigation and popups.
+
+## Validation status
+
+The version metadata is updated on `release/1.6.1`. No 1.6.1 artifacts have been built or inspected. The active public release set is the AppImage and Windows `.exe`.
+
+| Artifact | Build | Tests | Verification |
+| --- | :---: | :---: | :---: |
+| AppImage (`APP`) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Windows `.exe` (`EXE`) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+
+Source-level checks passed on the release branch: dependency-tree validation, production dependency audit (zero vulnerabilities), `npm test` (65 passed, 1 skipped), syntax checks, version consistency, and whitespace checks. GitHub reported no checks for PR #27.
+
+Gaps:
+
+- No 1.6.1 packages have been built, inspected, or manually verified. Artifact manifests, fingerprints, package contents, and maintainer VM checks remain pending.
+- Electron runtime and live Discord integration checks have not been performed.
+
+---
+
 # DroppedNeedle Desktop 1.6.0
 
 Verified release artifacts and validation status for version 1.6.0.
