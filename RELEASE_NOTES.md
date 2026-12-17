@@ -15,56 +15,56 @@ Staged release work; the scope and release validation are not final.
 
 Legend: ![Pass](https://img.shields.io/badge/Pass-brightgreen) ![Fail](https://img.shields.io/badge/Fail-red) ![Pending](https://img.shields.io/badge/Pending-yellow) ![N/A](https://img.shields.io/badge/N%2FA-lightgrey)
 
-- **Build:** the active AppImage and Windows `.exe` build processes completed successfully.
+- **Build:** the post-merge attempt's failure cause remains unknown. A fresh serialized rebuild from clean `main` completed in an isolated workspace; the maintainer-approved candidates have been promoted to `dist/`. Candidate provenance and promotion evidence are recorded in the test log.
 - **Tests:** the non-manual checks (fingerprints, manifests, and file exclusions). Each cell in the Tests column is Pass only when every check for that artifact passed (see the check matrix below).
 - **Verification:** the maintainer's manual check in a real desktop session.
 
-Flatpak builds are paused and the existing 1.6.0 bundle is not part of this public release. AUR builds are paused and the package remains local-only. Flathub and AUR repository distribution research is on the roadmap. Publication still waits for the full release gate and required checks (rules in the project requirements).
+Flatpak builds are paused and the existing 1.6.0 bundle is not part of this public release. AUR builds are paused and the package remains local-only. Flathub and AUR repository distribution research is on the roadmap. The active public release comprises the AppImage and Windows `.exe`; tag and publication follow the reviewed release workflow.
 
 DEB testing is concluded for the staged candidate after the maintainer opened and viewed its local-package details page in Ubuntu App Center. This is a pass only for opening/viewing that page; the package was not installed or launched, and the desktop-entry check was not performed. DEB is suspended and is not part of the active release set.
 
 | Artifact | Build | Tests | Verification |
 | --- | :---: | :---: | :---: |
-| AppImage (`APP`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| Windows `.exe` (`EXE`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| AppImage (`APP`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
+| Windows `.exe` (`EXE`) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
 
 Test matrix:
 
 | Check | AppImage | `.exe` |
 | --- | :---: | :---: |
-| Fingerprint | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
-| Manifest | ![Pending](https://img.shields.io/badge/Pending-yellow) | ![Pending](https://img.shields.io/badge/Pending-yellow) |
+| Fingerprint | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
+| Manifest | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
 | Check for File Exclusions | ![Pass](https://img.shields.io/badge/Pass-brightgreen) | ![Pass](https://img.shields.io/badge/Pass-brightgreen) |
 
 Test notes:
 
-- Active build sources: the AppImage and `.exe` are S1 `148270a7800df29e472855362b699d4519bcb506`. Details are in `docs/project/test-log.md`.
-- Historical fingerprint and manifest checks cover the pre-suspension staged set only; they are not current validation results. See the test log.
-- Historical file-exclusion check (2026-12-17, before suspensions): `DN_PACKAGE_CHECK=release node --test tests/packagedFiles.test.js` passed for the then-declared formats. Current automated checks cover only AppImage and `.exe`; complete package-content inspection remains a manual release check.
-- VM checks: AppImage and `.exe` checks remain open. Earlier VM results (2026-12-16) were recorded against superseded builds, including the `7eef76b…` `.exe`, and do not count. The DEB page-view result above is not a full package test.
+- The maintainer approved the current-main candidate fingerprints; the five active public outputs have been promoted to `dist/` and the generated baseline below matches them.
+- Fingerprint, manifest, and file-exclusion checks passed against the promoted outputs. The maintainer reports the full manual release verification pass for both artifacts, completing the manual content and product checks; dated evidence is in `docs/project/test-log.md`.
+- Results from superseded VM artifacts, including the `7eef76b…` `.exe`, do not count for the current builds. The DEB page-view result above is not a full package test.
 
 Gaps:
 
-- VM checks on the active release artifacts: AppImage and `.exe` remain open. Desktop-grid icon rendering is not VM-verified.
-- AppImage: the managed desktop entry writes an absolute `Icon=` path to a 256×256 copy of `assets/icon-square.png`, which the hicolor sizes do not cover. Its rendering is not VM-verified. Whether a direct run fails without `libfuse2t64` was not re-tested.
 
-- `.exe`: unsigned (`NotSigned`). Manual verification on the rebuilt `.exe` still needs a fresh install, version/footer check, Start menu click, desktop-entry check, and the required running-app upgrade check (not tested). The Wine silent-install rerun also remains open; Wine results are not native results.
-- The maintainer's manual pass is still required for AppImage and `.exe` (see the active validation table).
+- The original post-merge packaging interruption's cause remains unknown. Approved current-main candidates now replace the active public outputs; promotion and preservation evidence is recorded in the test log.
+- AppImage: the managed desktop entry writes an absolute `Icon=` path to a 256×256 copy of `assets/icon-square.png`, which the hicolor sizes do not cover. Whether a direct run fails without `libfuse2t64` was not re-tested.
 
-## Staged artifact fingerprints
+- `.exe`: unsigned (`NotSigned`). The Wine silent-install rerun remains open; Wine results are not native results.
+
+
+## Approved artifact fingerprints
 
 <!-- fingerprints:start -->
 <!-- Generated by docs/tools/fingerprints.py --write. Do not edit by hand. -->
 | Artifact | Size (bytes) | SHA-256 | SHA-512 (base64) |
 | --- | ---: | --- | --- |
-| `DroppedNeedle-Desktop-1.6.0.AppImage` | 139028474 | `428e5bb738a0452cbbc9880eb0d0a3ef25d114b8118011113966557b23f4aaec` | `H1rXXGkYrebQoDcdsj5SehmHemLX9iWh5U6LHZldvg5Myp/rauAvoSf2HBldv9efsIFUZqI/c2rKOkIRE1dgZQ==` |
-| `DroppedNeedle-Desktop-1.6.0.exe` | 141860606 | `540169bc8b5eb1a57a22860d999223cf0eef58fd340576f098c1a495a97127cb` | `2kAMRH8trHy+3Ljl76tFgcjvzW5CvrG+iD5FQdgqh/wPSpL2mn8ifATHk2xdEnQdJQHQWgSxmHpwfxhIuN03kA==` |
-| `DroppedNeedle-Desktop-1.6.0.exe.blockmap` | 152569 | `1662d2d20e5db6536b92e4eb2116c2fb7b0a61616fc69f1a5a938af01c0170de` | `T5tG68LpkhM2hYxGZe/XezeFeDvUaZxmDW6A13emtGgp+6S821WZQd3WKUbL4jUF45ZLZ5ft/939AEwzSTwnmg==` |
-| `latest-linux.yml` | 395 | `865fa8e1f89a5b0f1a547f137721eb70ed70602f9b1ff18d167ae889400046c3` | `NFQd2R54Oi0KLjg2xNUwKNpQjrPOMfsO9AGRZPdXgO57msEE0zW8bl5lg9g1YmBOZBrWRbOgCYbVUY/yE37qyg==` |
-| `latest.yml` | 359 | `d9016ad90d65378cc0cc27f9529ede49f8a7cf823c49c617e5d1c9ef6c4358e3` | `A4S9RR/6Wiw/aRao8ZRftBwTCT/4+Vq4QqOT3e/ZLrZTQc/9cXpwD3Uw6W0fscPPELpX3kaw+3st1EM8xFjtrg==` |
+| `DroppedNeedle-Desktop-1.6.0.AppImage` | 139028503 | `270104a1e43637274a28819f3ec1c3e919712062154b4838dc848df31b83dc4e` | `fFqv9arePTDTMQqktmGMiAC+/B2dW4k+qtueOx3HQp17iuD94xBFFaDM4PZCyNavbjNjylpa7Aj2D4MJTMkLog==` |
+| `DroppedNeedle-Desktop-1.6.0.exe` | 141860612 | `670ff2c2c69f70759ea876020fadae0382d7e8029faabfa6448afe2b14f46584` | `zIIWCr1u9CEglE7KMYe5uP132ziL7LejeW/lRJUrKKxhEa06YBUu2m/1VKUFaUAwpm22ypWGdgNMjuLjj0vRkA==` |
+| `DroppedNeedle-Desktop-1.6.0.exe.blockmap` | 152551 | `c712a611b6b51aba3bad36aa69492ff09c8b76376f4ce13eb2b35722d620405f` | `0A1Fc1FCvIRz+SNIRp3/NLMbXbsq7sAk5EGgHYmecVJMxfm+HRqe6Dquusyc7cuE3pRDyTuwv4UXQRYa3QJplg==` |
+| `latest-linux.yml` | 394 | `dc1399208f29ed9762c4bbe0f9bd8267f61452a02e893a7f6024328524b734d6` | `owBRoEzaERYupSOBL7qrFK+1OcPHgDRNLMHX4PoJfg0jpBHPMiTiXxW566bcsKC7JvucDjeUjHbTeT4PupJNvQ==` |
+| `latest.yml` | 359 | `3d92c51ece558fe3ed8f6c58fa372f6c7157a0d29c22b6585a016ab412601b80` | `rxVixKH7pQTUZEKEVnPz2IUm4OlFGuWNx7EcWLUc4/jE+sXKiIQnCygTvmbxOGx87G45b5LkSAmRlrWnq5dWJQ==` |
 <!-- fingerprints:end -->
 
-Values are generated from `dist/` and checked against `latest-linux.yml` and `latest.yml`. Recalculate them if packaged source or signing state changes. Superseded hashes are in `docs/project/test-log.md`.
+These are the approved values for the active public outputs in `dist/`, generated and checked against their update manifests. Recalculate and obtain maintainer approval again if any artifact changes or is signed. Candidate provenance, promotion evidence, and superseded hashes are in `docs/project/test-log.md`.
 
 This block fingerprints only the current public-release outputs: AppImage, Windows `.exe`, its blockmap, and the two update manifests. DEB, Flatpak, and AUR packages are not being shipped.
 
