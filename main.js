@@ -1610,7 +1610,7 @@ function createWindow() {
 }
 
 // Register a per-user launcher for AppImage runs so desktop shells can resolve
-// the runtime app ID to the friendly name and icon. Deb, Flatpak, and AUR
+// the runtime app ID to the friendly name and icon. Deb and AUR
 // installs provide their own desktop entries.
 if (hasSingleInstanceLock && process.platform === 'linux') {
   app.setDesktopName(desktopEntryName);

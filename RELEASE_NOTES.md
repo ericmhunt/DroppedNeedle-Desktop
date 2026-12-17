@@ -69,7 +69,7 @@ Legend: ![Pass](https://img.shields.io/badge/Pass-brightgreen) ![Fail](https://i
 - **Tests:** the non-manual checks (fingerprints, manifests, and file exclusions). Each cell in the Tests column is Pass only when every check for that artifact passed (see the check matrix below).
 - **Verification:** the maintainer's manual check in a real desktop session.
 
-Flatpak builds are paused and the existing 1.6.0 bundle is not part of this public release. AUR builds are paused and the package remains local-only. Flathub and AUR repository distribution research is on the roadmap. The active public release comprises the AppImage and Windows `.exe`; tag and publication follow the reviewed release workflow.
+The 1.6.0 Flatpak bundle and AUR package were not part of this public release. The active public release comprised the AppImage and Windows `.exe`; tag and publication follow the reviewed release workflow.
 
 DEB testing is concluded for the staged candidate after the maintainer opened and viewed its local-package details page in Ubuntu App Center. This is a pass only for opening/viewing that page; the package was not installed or launched, and the desktop-entry check was not performed. DEB is suspended and is not part of the active release set.
 
@@ -116,7 +116,7 @@ Gaps:
 
 These are the approved values for the active public outputs in `dist/`, generated and checked against their update manifests. Recalculate and obtain maintainer approval again if any artifact changes or is signed. Candidate provenance, promotion evidence, and superseded hashes are in `docs/project/test-log.md`.
 
-This block fingerprints only the current public-release outputs: AppImage, Windows `.exe`, its blockmap, and the two update manifests. DEB, Flatpak, and AUR packages are not being shipped.
+This block fingerprints the outputs included in the 1.6.0 public release: AppImage, Windows `.exe`, its blockmap, and the two update manifests.
 
 ---
 

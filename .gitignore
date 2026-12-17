@@ -11,8 +11,5 @@ Thumbs.db
 .vscode/
 .idea/
 
-.flatpak-builder/
-flatpak-build/
-
 AGENTS.md
 docs/

@@ -25,7 +25,6 @@ function detectPackageKind({
   if (!isPackaged) return null;
   if (platform === 'win32') return 'EXE';
   if (env.APPIMAGE) return 'APP';
-  if (env.FLATPAK_ID || fileExists('/.flatpak-info')) return 'PAK';
   if (fileExists(DEB_PACKAGE_LIST)) return 'DEB';
   if (hasPacmanPackage(listDirectory)) return 'AUR';
   return null;

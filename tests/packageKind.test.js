@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { detectPackageKind } = require('../packageKind');
 
-// Injected fakes keep the tests independent of the host (for example, /.flatpak-info exists in Flatpak sandboxes).
+// Injected fakes keep the tests independent of the host.
 const NO_FILES = () => false;
 const NO_PACMAN = () => [];
 
@@ -29,11 +29,6 @@ test('packaged Windows runs are EXE without any file or environment marker', () 
 
 test('AppImage runs are APP', () => {
   assert.equal(detect({ env: { APPIMAGE: '/x.AppImage' } }), 'APP');
-});
-
-test('Flatpak runs are PAK from either marker', () => {
-  assert.equal(detect({ env: { FLATPAK_ID: 'io.github.ericmhunt.droppedneedle_desktop' } }), 'PAK');
-  assert.equal(detect({ fileExists: path => path === '/.flatpak-info' }), 'PAK');
 });
 
 test('deb installs are DEB when the dpkg file list exists', () => {
