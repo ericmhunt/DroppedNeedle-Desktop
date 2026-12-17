@@ -82,6 +82,8 @@ function findLinkFromEvent(event) {
 // Capture at window level so those handlers cannot trap an external link inside
 // the embedded view.
 function handleExternalLink(event) {
+  if (!event.isTrusted) return;
+
   const link = findLinkFromEvent(event);
   if (!link?.href) return;
 

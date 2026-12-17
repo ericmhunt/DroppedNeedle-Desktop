@@ -1,6 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { inspectServerResponse, describeRequestError } = require('../serverVerification');
+const {
+  inspectServerResponse,
+  describeRequestError,
+  getSameOriginRedirectUrl
+} = require('../serverVerification');
 
 const URL_UNDER_TEST = 'https://music.example.com/';
 const HTML_OK = '<html><head><title>DroppedNeedle</title></head><body><div id="app-root"></div></body></html>';
@@ -105,4 +109,43 @@ test('other network failures are reported as unreachable', () => {
     valid: false,
     message: 'Unable to reach that address.'
   });
+});
+
+test('verification redirects may stay on the original HTTP or HTTPS origin', () => {
+  assert.equal(
+    getSameOriginRedirectUrl(
+      'https://music.example.com/library',
+      '/library/',
+      'https://music.example.com'
+    ),
+    'https://music.example.com/library/'
+  );
+  assert.equal(
+    getSameOriginRedirectUrl(
+      'http://music.example.com/',
+      'https://music.example.com/',
+      'http://music.example.com'
+    ),
+    null
+  );
+});
+
+test('verification rejects cross-origin, credentialed, unsupported, and malformed redirects', () => {
+  const currentUrl = 'https://music.example.com/';
+  const expectedOrigin = 'https://music.example.com';
+
+  for (const location of [
+    'https://other.example.com/',
+    'https://user:password@music.example.com/',
+    'javascript:alert(1)',
+    'http://[',
+    '',
+    undefined
+  ]) {
+    assert.equal(
+      getSameOriginRedirectUrl(currentUrl, location, expectedOrigin),
+      null,
+      String(location)
+    );
+  }
 });
