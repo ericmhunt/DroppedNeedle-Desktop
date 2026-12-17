@@ -283,7 +283,7 @@ test('candidate test reports missing outputs and manual inspection without trust
   for (const name of ['packageInspection.js', 'packagedFiles.test.js']) {
     put(root, `tests/${name}`, fs.readFileSync(path.join(__dirname, name)));
   }
-  put(root, 'package.json', JSON.stringify({ version, scripts: {} }));
+  put(root, 'package.json', JSON.stringify({ version, scripts: require('../package.json').scripts }));
   fs.cpSync(path.join(__dirname, '..', 'distribution'), path.join(root, 'distribution'), { recursive: true });
   put(root, 'dist/linux-unpacked/resources/app.asar', 'not an ASAR');
   function run(scope) {
@@ -297,6 +297,9 @@ test('candidate test reports missing outputs and manual inspection without trust
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /missing required output: dist\/DroppedNeedle-Desktop-1\.2\.3\.AppImage/);
   assert.match(result.stdout, /missing required output: dist\/latest-linux\.yml/);
+  result = run('release');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /missing required output: dist\/DroppedNeedle-Desktop-1\.2\.3\.deb/);
   put(root, 'dist/win-unpacked/resources/app.asar', 'not an ASAR');
   for (const format of formats) {
     const scope = format.inspection.scope;
@@ -311,6 +314,7 @@ test('candidate test reports missing outputs and manual inspection without trust
   result = run('release');
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /cannot inspect final appimage artifact/);
+  assert.match(result.stdout, /cannot inspect final deb artifact/);
   assert.doesNotMatch(result.stdout, /missing required output:.*DroppedNeedle-Desktop-1\.2\.3\.deb/);
   assert.doesNotMatch(result.stdout, /development intermediate app\.asar/);
   put(root, 'dist/linux-unpacked/resources/app.asar', asar(goodFiles));

@@ -26,8 +26,9 @@ test('build.files excludes docs, packaging, tests, and agent-only files from pac
 });
 
 test('catalog controls build state, targets, release scope, and candidate inspection', () => {
-  assert.deepEqual(releaseFormats().map(format => format.id), ['appimage', 'windows']);
+  assert.deepEqual(releaseFormats().map(format => format.id), ['appimage', 'deb', 'windows']);
   assert.equal(resolveBuildPlan('appimage').config.linux.target, 'AppImage');
+  assert.equal(resolveBuildPlan('deb').config.linux.target, 'deb');
   assert.equal(resolveBuildPlan('windows').config.win.target, 'nsis');
   assert.ok(!inspectionPlan('deb', packageConfig.version).files.includes('dist/latest-linux.yml'));
   for (const format of formats.filter(item => item.build.state === 'paused')) {
@@ -36,7 +37,7 @@ test('catalog controls build state, targets, release scope, and candidate inspec
   }
   assert.deepEqual(inspectionPlan('release', packageConfig.version).formats,
     releaseFormats().map(format => format.inspection.scope));
-  assert.equal(Object.hasOwn(packageConfig.scripts, 'build:deb'), false);
+  assert.equal(packageConfig.scripts['build:deb'], 'node distribution/build.js deb');
 });
 
 test(`required package outputs exist (${scope})`, t => {
