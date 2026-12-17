@@ -17,7 +17,7 @@ const version = '1.2.3';
 const prefix = `dist/DroppedNeedle-Desktop-${version}`;
 const aur = `dist/aur/droppedneedle-desktop-bin-${version}-1-x86_64.pkg.tar.zst`;
 const publicFiles = [
-  `${prefix}.AppImage`, `${prefix}.deb`, `${prefix}.flatpak`, `${prefix}.exe`,
+  `${prefix}.AppImage`, `${prefix}.flatpak`, `${prefix}.exe`,
   `${prefix}.exe.blockmap`, 'dist/latest-linux.yml', 'dist/latest.yml'
 ];
 
@@ -167,11 +167,12 @@ test('release scope requires every public output and exactly one local AUR packa
   const plan = inspectionPlan('release', version);
   assert.deepEqual([...plan.files].sort(), [...publicFiles].sort());
   assert.equal(plan.aur, true);
-  assert.deepEqual(plan.formats, ['appimage', 'deb', 'flatpak', 'windows', 'aur']);
+  assert.deepEqual(plan.formats, ['appimage', 'flatpak', 'windows', 'aur']);
   assert.equal(plan.linuxAsar, true);
   assert.equal(plan.windowsAsar, true);
   assert.equal(plan.requiredAsars, true);
   for (const file of [...publicFiles, aur]) put(root, file);
+  put(root, `${prefix}.deb`, 'retained suspended candidate');
   assert.deepEqual(missingOutputs(root, version, plan), []);
 
   for (const file of publicFiles) {
@@ -282,7 +283,12 @@ test('candidate test reports missing outputs and manual inspection without trust
   for (const name of ['packageInspection.js', 'packagedFiles.test.js']) {
     put(root, `tests/${name}`, fs.readFileSync(path.join(__dirname, name)));
   }
-  put(root, 'package.json', JSON.stringify({ version, build: { files: ['!RELEASE_NOTES.md', '!AGENTS.md', '!docs/**', '!packaging/**', '!tests/**'] } }));
+  put(root, 'package.json', JSON.stringify({
+    version, scripts: {}, build: {
+      files: ['!RELEASE_NOTES.md', '!AGENTS.md', '!docs/**', '!packaging/**', '!tests/**'],
+      linux: { target: ['AppImage', 'flatpak'] }, deb: {}
+    }
+  }));
   put(root, 'dist/linux-unpacked/resources/app.asar', 'not an ASAR');
   function run(scope) {
     const env = { ...process.env, DN_PACKAGE_CHECK: scope };
@@ -316,7 +322,8 @@ test('candidate test reports missing outputs and manual inspection without trust
   assert.match(result.stdout, /missing required output:.*DroppedNeedle-Desktop-1\.2\.3\.deb/);
   result = run('release');
   assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stdout, /missing required output:.*DroppedNeedle-Desktop-1\.2\.3\.deb/);
+  assert.match(result.stdout, /cannot inspect final appimage artifact/);
+  assert.doesNotMatch(result.stdout, /missing required output:.*DroppedNeedle-Desktop-1\.2\.3\.deb/);
   assert.doesNotMatch(result.stdout, /development intermediate app\.asar/);
   put(root, 'dist/linux-unpacked/resources/app.asar', asar(goodFiles));
   put(root, 'dist/win-unpacked/resources/app.asar', asar(goodFiles));

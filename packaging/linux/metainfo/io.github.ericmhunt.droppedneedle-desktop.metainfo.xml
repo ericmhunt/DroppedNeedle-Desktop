@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ericmhunt.droppedneedle-desktop</id>
+  <name>DroppedNeedle Desktop</name>
+  <summary>Connect to an existing DroppedNeedle music server</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.ericmhunt">
+    <name>Eric Hunt</name>
+  </developer>
+  <url type="homepage">https://github.com/ericmhunt/DroppedNeedle-Desktop</url>
+  <launchable type="desktop-id">io.github.ericmhunt.droppedneedle-desktop.desktop</launchable>
+  <icon type="stock">droppedneedle-desktop</icon>
+  <categories>
+    <category>AudioVideo</category>
+  </categories>
+  <description>
+    <p>DroppedNeedle Desktop is an unofficial desktop app for connecting to an existing DroppedNeedle music server. It does not include or install the server.</p>
+    <p>Configure, verify, and sign in to a server. Optional Discord Rich Presence can show track and playback details.</p>
+  </description>
+</component>

@@ -33,15 +33,7 @@ On Wayland sessions with XWayland available, the app prefers XWayland as a worka
 
 The first launch creates a per-user app-menu shortcut that points to the AppImage. Keep the AppImage in place so the shortcut continues to work.
 
-### Linux Debian package (.deb)
-
-Install the package with `apt`, which also installs its dependencies:
-
-```sh
-sudo apt install ./DroppedNeedle-Desktop-1.6.0.deb
-```
-
-The package adds an app-menu entry. Remove it with `sudo apt remove droppedneedle-desktop`.
+Debian package distribution is currently paused; see the [release notes](RELEASE_NOTES.md) for status.
 
 ### Linux Flatpak
 

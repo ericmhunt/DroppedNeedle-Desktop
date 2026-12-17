@@ -22,6 +22,13 @@ test('build.files excludes docs, packaging, tests, and agent-only files from pac
   }
 });
 
+test('suspended DEB is excluded from default builds but remains inspectable as a candidate', () => {
+  assert.deepEqual(packageConfig.build.linux.target, ['AppImage', 'flatpak']);
+  assert.equal(Object.hasOwn(packageConfig.scripts, 'build:deb'), false);
+  assert.ok(packageConfig.build.deb);
+  assert.deepEqual(inspectionPlan('deb', packageConfig.version).formats, ['deb']);
+});
+
 test(`required package outputs exist (${scope})`, t => {
   if (scope === 'development') {
     t.skip('development mode does not validate release output completeness');

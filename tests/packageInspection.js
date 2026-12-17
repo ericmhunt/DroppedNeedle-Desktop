@@ -25,6 +25,7 @@ const REQUIRED_APP_FILES = [
 const REQUIRED_DEP_FILES = ['node_modules/axios/package.json', 'node_modules/@xhayper/discord-rpc/package.json'];
 
 const SCOPES = ['development', 'release', 'appimage', 'deb', 'flatpak', 'windows', 'aur'];
+const RELEASE_FORMATS = ['appimage', 'flatpak', 'windows', 'aur'];
 
 function inspectionPlan(scope, version) {
   if (!SCOPES.includes(scope)) {
@@ -42,7 +43,7 @@ function inspectionPlan(scope, version) {
     windows: [`${prefix}.exe`, `${prefix}.exe.blockmap`, 'dist/latest.yml'],
     aur: []
   };
-  const selected = scope === 'release' ? Object.keys(formats) : scope === 'development' ? [] : [scope];
+  const selected = scope === 'release' ? RELEASE_FORMATS : scope === 'development' ? [] : [scope];
   return {
     files: [...new Set(selected.flatMap(format => formats[format]))],
     formats: selected,
