@@ -902,56 +902,6 @@ async function inspectWindows(file, scratch, excluded, version, run = command) {
     ...checkAsarBuffer(data, `${file}:${asars[0].Path}`, excluded, version)];
 }
 
-function checkFlatpakMetadata(metadata) {
-  const fields = Object.create(null);
-  let section = '';
-  for (const line of metadata.split(/\r?\n/)) {
-    const group = /^\[([^\]]+)\]\s*$/.exec(line);
-    if (group) { section = group[1]; continue; }
-    const field = /^([^=\s]+)=(.*)$/.exec(line);
-    if (section !== 'Application' || !field || !['name', 'runtime'].includes(field[1])) continue;
-    if (Object.hasOwn(fields, field[1])) throw new Error('duplicate Flatpak application metadata');
-    fields[field[1]] = field[2];
-  }
-  if (fields.name !== 'io.github.ericmhunt.droppedneedle_desktop' || !/^[^/]+\/x86_64\/[^/]+$/.test(fields.runtime || '')) {
-    throw new Error('Flatpak application metadata mismatch');
-  }
-}
-
-async function inspectFlatpak(file, scratch, excluded, version, run = command) {
-  const repo = path.join(scratch, 'ostree');
-  fs.mkdirSync(repo);
-  await readTool('ostree', [`--repo=${repo}`, 'init', '--mode=archive'], scratch, undefined, run);
-  await readTool('flatpak', ['build-import-bundle', repo, file], scratch, undefined, run);
-  const refs = (await readTool('ostree', [`--repo=${repo}`, 'refs'], scratch, undefined, run)).toString('utf8').trim().split(/\r?\n/).filter(Boolean);
-  const app = 'app/io.github.ericmhunt.droppedneedle_desktop/';
-  const matches = refs.filter(ref => ref.startsWith(`${app}x86_64/`) && ref.slice(`${app}x86_64/`.length) && !ref.slice(`${app}x86_64/`.length).includes('/'));
-  if (matches.length !== 1) throw new Error('Flatpak app ref missing or ambiguous');
-  const ref = matches[0];
-  const metadata = (await readTool('ostree', [`--repo=${repo}`, 'cat', ref, '/metadata'], scratch, undefined, run)).toString('utf8');
-  checkFlatpakMetadata(metadata);
-  const listing = (await readTool('ostree', [`--repo=${repo}`, 'ls', '-R', ref, '/'], scratch, 32 * 1024 * 1024, run)).toString('utf8');
-  const entries = [];
-  for (const line of listing.split(/\r?\n/).filter(Boolean)) {
-    const match = /^([bcdlps-])\S*\s+\d+\s+\d+\s+\d+\s+(\/.*)$/.exec(line);
-    if (!match) throw new Error('unsupported OSTree listing');
-    let name = match[2].slice(1);
-    if (match[1] === 'l') {
-      const arrow = name.indexOf(' -> ');
-      if (arrow < 0) throw new Error('unsupported OSTree link listing');
-      name = name.slice(0, arrow);
-    }
-    entries.push({ name, link: match[1] === 'l', type: match[1] });
-  }
-  const asars = entries.filter(entry => /^files\/(?:.*\/)?resources\/app\.asar$/.test(entry.name));
-  if (asars.length !== 1 || asars[0].type !== '-') throw new Error('Flatpak app.asar missing or ambiguous in OSTree listing');
-  const target = `/${asars[0].name}`;
-  const data = await readTool('ostree', [`--repo=${repo}`, 'cat', ref, target], scratch, MAX_ASAR_SIZE, run);
-  return [...checkOuterEntries(entries, asars[0].name, excluded, file),
-    ...checkAsarBuffer(data, `${file}:${target}`, excluded, version)];
-}
-
-
 async function inspectFinal(format, root, version, excluded, run = command) {
   const definition = formatById(format);
   if (!definition) return { errors: [`unsupported format: ${format}`] };
@@ -987,7 +937,6 @@ async function inspectFinal(format, root, version, excluded, run = command) {
       const parser = definition.inspection.parser;
       if (parser === 'appimage') return inspectAppImage(file, scratch, excluded, version, run);
       if (parser === 'deb') return inspectArDeb(file, scratch, excluded, version, run, note => manual.push(note));
-      if (parser === 'flatpak') return inspectFlatpak(file, scratch, excluded, version, run);
       if (parser === 'windows') return inspectWindows(file, scratch, excluded, version, run);
       if (parser === 'aur') return inspectAur(file, scratch, excluded, version, run);
       throw new Error(`unsupported inspection parser: ${parser}`);

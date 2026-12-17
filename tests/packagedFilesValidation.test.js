@@ -441,7 +441,7 @@ test('all final formats inspect their own payload and identity using isolated to
   superblock.writeBigUInt64LE(96n, 40);
   put(root, `${prefix}.AppImage`, Buffer.concat([appImageElf(), superblock]));
   put(root, `${prefix}.exe`, windowsPe());
-  for (const file of [`${prefix}.deb`, `${prefix}.flatpak`, aur]) put(root, file, `fixture:${file}`);
+  for (const file of [`${prefix}.deb`, aur]) put(root, file, `fixture:${file}`);
   function entry(file) {
     const data = fs.readFileSync(path.join(root, file));
     return `  - url: ${path.basename(file)}\n    sha512: ${createHash('sha512').update(data).digest('base64')}\n    size: ${data.length}\n`;
@@ -478,15 +478,11 @@ test('all final formats inspect their own payload and identity using isolated to
         { name: 'usr/lib/droppedneedle-desktop/resources/app.asar.unpacked/node_modules/example/tests/test.js', data: Buffer.from('x') },
         ...(leakOutside ? [{ name: 'usr/share/project/tests/case.js', data: Buffer.from('x') }] : [])
       ]);
-      else if (name === 'ostree' && args.includes('refs')) output = Buffer.from('app/io.github.ericmhunt.droppedneedle_desktop/x86_64/stable\n');
-      else if (name === 'ostree' && args.includes('ls')) output = Buffer.from(`-00644 0 0 10 /files/lib/resources/app.asar\n-00644 0 0 1 /files/lib/resources/app.asar.unpacked/node_modules/example/tests/test.js\n${leakOutside ? '-00644 0 0 1 /files/share/project/tests/case.js\n' : ''}`);
-      else if (name === 'ostree' && args.includes('cat')) output = args.at(-1) === '/metadata' ?
-        Buffer.from('[Application]\nname=io.github.ericmhunt.droppedneedle_desktop\nruntime=org.freedesktop.Platform/x86_64/26.08\n') : app;
-      else if (name !== 'ostree' && name !== 'flatpak') throw new Error(`unexpected tool ${name}`);
+      else throw new Error(`unexpected tool ${name}`);
       return consume(Readable.from([output]));
     };
   }
-  for (const format of ['appimage', 'deb', 'flatpak', 'windows', 'aur']) {
+  for (const format of ['appimage', 'deb', 'windows', 'aur']) {
     const result = await inspectFinal(format, root, version, ['tests'], runner());
     assert.deepEqual(result.errors, [], `${format}: ${result.errors.join('\n')}`);
     assert.match(result.sha256, /^[0-9a-f]{64}$/);
@@ -616,44 +612,6 @@ test('raw 7z archives are rejected as Windows installers without executing them'
   put(root, 'dist/latest.yml', `version: ${version}\nfiles:\n  - url: ${path.basename(file)}\n    sha512: ${sha512}\n    size: ${data.length}\n`);
   const result = await inspectFinal('windows', root, version, ['tests']);
   assert.match(result.errors.join('\n'), /invalid Windows PE header/);
-});
-
-test('installed Flatpak supports offline bundle import', t => {
-  if (!fs.existsSync('/usr/bin/flatpak')) {
-    t.skip('flatpak unavailable in the test environment');
-    return;
-  }
-  const root = fixture(t);
-  const result = spawnSync('/usr/bin/flatpak', ['build-import-bundle', '--help'], {
-    cwd: root, env: { PATH: '/usr/bin:/bin', HOME: root, TMPDIR: root, LC_ALL: 'C', XDG_CACHE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root },
-    encoding: 'utf8', timeout: 30000
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /LOCATION|REPO/i);
-});
-
-test('installed OSTree lists a synthetic repository without installation', t => {
-  if (!fs.existsSync('/usr/bin/ostree')) {
-    t.skip('ostree unavailable in the test environment');
-    return;
-  }
-  const root = fixture(t);
-  put(root, 'tree/files/resources/app.asar', packagedAsar());
-  fs.symlinkSync('resources', path.join(root, 'tree/files/alias'));
-  const repo = path.join(root, 'repo');
-  fs.mkdirSync(repo);
-  const env = { PATH: '/usr/bin:/bin', HOME: root, TMPDIR: root, LC_ALL: 'C', XDG_CACHE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root };
-  function ostree(args) {
-    const result = spawnSync('/usr/bin/ostree', [`--repo=${repo}`, ...args], { cwd: root, env, encoding: 'utf8', timeout: 30000 });
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout;
-  }
-  ostree(['init', '--mode=archive']);
-  const ref = 'app/io.github.ericmhunt.droppedneedle_desktop/x86_64/stable';
-  ostree(['commit', `--branch=${ref}`, '--subject=fixture', `--tree=dir=${path.join(root, 'tree')}`]);
-  const listing = ostree(['ls', '-R', ref, '/']);
-  assert.match(listing, /\/files\/resources\/app\.asar/);
-  assert.match(listing, /\/files\/alias -> resources/);
 });
 
 test('installed ar and 7z inspect a synthetic deb without dpkg-deb', async t => {

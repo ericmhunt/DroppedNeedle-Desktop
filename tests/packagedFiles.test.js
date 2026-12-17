@@ -36,7 +36,7 @@ test('catalog controls build state, targets, release scope, and candidate inspec
   }
   assert.deepEqual(inspectionPlan('release', packageConfig.version).formats,
     releaseFormats().map(format => format.inspection.scope));
-  for (const id of ['deb', 'flatpak']) assert.equal(Object.hasOwn(packageConfig.scripts, `build:${id}`), false);
+  assert.equal(Object.hasOwn(packageConfig.scripts, 'build:deb'), false);
 });
 
 test(`required package outputs exist (${scope})`, t => {
