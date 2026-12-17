@@ -46,6 +46,19 @@ The maintainer approved all five fingerprints below for release integrity. The A
 | `latest.yml` | 359 | `313c94e220b1d82659123943e995a55e0c96554fc0d943e8635a9648e728589b` | `WhcebfVdgjd4GyXbWPZhaAKG+Ckv2OG2Hp32EnbSpErctaRUeXfD6kvRlqOcx917d5mWYUsVcwoF09qIimIOAg==` |
 <!-- fingerprints:end -->
 
+## Additional local candidates
+
+These candidates were built and tested after the 1.6.1 release. Neither is a published release asset, and the AUR package has not been submitted to the AUR. Their fingerprints are not part of the approved release baseline above.
+
+| Candidate | Size (bytes) | SHA-256 | SHA-512 (base64) |
+| --- | ---: | --- | --- |
+| `DroppedNeedle-Desktop-1.6.1.deb` | 121754316 | `1786d4b3e4448cae9793c91bb985179214e7f303f43f92770b828f5ae25f283f` | `dz5JmI8BfvLRB0U0WVVTmU5tZ5flhZv85J/KmIse2p0jIVA0lrzQZ3AHvjejp6baBZA8PaI155cEph9DEcXUaQ==` |
+| `droppedneedle-desktop-bin-1.6.1-2-x86_64.pkg.tar.zst` | 140246823 | `aa363a5d1f32684387f28f9200fc514b05e897500cfa78a123f5ad08e30b367e` | `/CvI3q99AsfB9xYYSwAsXCo3YElmqZxhM/xrMpqhdPGVFvJSsX4C+bBAk6JXJzDFUBH8bEzRy9aMpas2I1oGmg==` |
+
+- **DEB:** Built in `devbox` using `npm run build:deb` from commit `6008ab6`, which is not the published release source. `DN_PACKAGE_CHECK=deb npm test` passed 64 tests with 2 skipped; package metadata was inspected.
+- **AUR:** Built in `archbox` from the published 1.6.1 AppImage using the AUR recipe later committed in `6008ab6`. `DN_PACKAGE_CHECK=aur npm test` passed 65 tests with 1 skipped. Package `namcap` exited successfully but reported an ELF path error for the bundled `/opt` layout and additional warnings.
+- The maintainer reported successful DEB verification in Ubuntu and AUR verification in Arch, without enumerating individual scenarios. Complete package-content inspection and the specific scenarios covered by those reports are not independently confirmed.
+
 ---
 
 # DroppedNeedle Desktop 1.6.0
