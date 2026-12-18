@@ -1,3 +1,33 @@
+# DroppedNeedle Desktop 1.7.0 (in progress)
+
+## Highlights
+
+- Sign in with an administrator-configured OIDC provider alongside local password sign-in.
+- Redesign Desktop Settings with server, integrations, and about sections, including Discord connection status and server appearance preferences.
+- Enlarge album artwork from the player, and align launcher and server-outage styling with DroppedNeedle.
+- Clarify offline sign-in errors and make the server reset action consistent with Settings.
+- Provide AppImage, DEB, Windows, and Arch Linux packages on GitHub Releases; the Arch package can be installed without an AUR account.
+
+## Validation status
+
+Release builds and required checks are pending. Manual verification and complete package-content inspection remain pending.
+
+| Artifact | Build | Tests (required) | Verification |
+| --- | :---: | :---: | :---: |
+| AppImage (`APP`) | Pending | Pending | Pending |
+| DEB (`DEB`) | Pending | Pending | Pending |
+| Windows (`EXE`) | Pending | Pending | Pending |
+| Arch package (`AUR`) | Pending | Pending | Pending |
+
+## Artifact fingerprints
+
+Pending builds and maintainer approval.
+
+<!-- fingerprints:start -->
+<!-- fingerprints:end -->
+
+---
+
 # DroppedNeedle Desktop 1.6.1
 
 Bug-fix release focused on server verification, IPC authorization, and lifecycle cleanup.

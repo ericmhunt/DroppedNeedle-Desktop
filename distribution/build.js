@@ -72,6 +72,11 @@ function runAurBuild({ root = PROJECT_ROOT, scratchParent = path.join(os.homedir
   ]) {
     fs.copyFileSync(path.join(root, source), path.join(scratch, name), fs.constants.COPYFILE_EXCL);
   }
+  const appimageName = `DroppedNeedle-Desktop-${version}.AppImage`;
+  const appimage = path.join(root, 'dist', appimageName);
+  if (fs.existsSync(appimage)) {
+    fs.copyFileSync(appimage, path.join(scratch, appimageName), fs.constants.COPYFILE_EXCL);
+  }
   const metadata = spawn('distrobox', [
     'enter', '--no-tty', 'archbox', '--', 'makepkg', '--printsrcinfo'
   ], { cwd: scratch, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });

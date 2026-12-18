@@ -20,6 +20,8 @@ function fixture(t) {
 test('AUR runner stages inputs and keeps the candidate without replacing an artifact', t => {
   const root = fixture(t);
   const filename = 'droppedneedle-desktop-bin-1.6.1-1-x86_64.pkg.tar.zst';
+  fs.mkdirSync(path.join(root, 'dist'));
+  fs.writeFileSync(path.join(root, 'dist', 'DroppedNeedle-Desktop-1.6.1.AppImage'), 'local AppImage');
   let scratch;
   const spawn = (command, args, options) => {
     assert.equal(command, 'distrobox');
@@ -27,6 +29,7 @@ test('AUR runner stages inputs and keeps the candidate without replacing an arti
     assert.equal(fs.readFileSync(path.join(scratch, 'PKGBUILD'), 'utf8'), 'recipe');
     assert.equal(fs.readFileSync(path.join(scratch, 'droppedneedle-desktop.desktop'), 'utf8'), 'desktop');
     assert.equal(fs.readFileSync(path.join(scratch, 'LICENSE'), 'utf8'), 'license');
+    assert.equal(fs.readFileSync(path.join(scratch, 'DroppedNeedle-Desktop-1.6.1.AppImage'), 'utf8'), 'local AppImage');
     if (args.includes('--printsrcinfo')) {
       return { status: 0, stdout: 'pkgver = 1.6.1\npkgrel = 1\n' };
     }

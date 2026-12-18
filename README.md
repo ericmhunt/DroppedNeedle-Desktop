@@ -4,7 +4,7 @@ An unofficial desktop app for connecting to an existing DroppedNeedle music serv
 
 ![DroppedNeedle Desktop launch screen](assets/screenshot.png)
 
-**Version 1.6.0 downloads:** [GitHub Releases](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases)
+**Downloads:** [GitHub Releases](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases)
 
 ## Features
 
@@ -25,19 +25,25 @@ Download the package for your operating system from [GitHub Releases](https://gi
 Make the file executable, then launch it:
 
 ```sh
-chmod +x DroppedNeedle-Desktop-1.6.0.AppImage
-./DroppedNeedle-Desktop-1.6.0.AppImage
+chmod +x DroppedNeedle-Desktop-1.7.0.AppImage
+./DroppedNeedle-Desktop-1.7.0.AppImage
 ```
 
 On Wayland sessions with XWayland available, the app prefers XWayland as a workaround for current native Wayland rendering issues. To test native Wayland, pass `--ozone-platform=wayland` when launching the app.
 
 The first launch creates a per-user app-menu shortcut that points to the AppImage. Keep the AppImage in place so the shortcut continues to work.
 
-The current Linux release offers the AppImage only. Future releases will also include a DEB package; see the [release notes](RELEASE_NOTES.md) for status.
+### Debian and Ubuntu
+
+Install the downloaded package with `sudo apt install ./DroppedNeedle-Desktop-1.7.0.deb`.
+
+### Arch Linux
+
+Download the Arch package from GitHub Releases and install it with `sudo pacman -U droppedneedle-desktop-bin-1.7.0-1-x86_64.pkg.tar.zst`. An AUR account is not required.
 
 ### Windows
 
-Run `DroppedNeedle-Desktop-1.6.0.exe` and follow the installer prompts. The installer is unsigned, so Windows may show an Unknown Publisher warning.
+Run `DroppedNeedle-Desktop-1.7.0.exe` and follow the installer prompts. The installer is unsigned, so Windows may show an Unknown Publisher warning.
 
 ## First launch and settings
 
@@ -51,7 +57,7 @@ Desktop Settings groups controls into **Server**, **Integrations**, and **About*
 
 - **The server cannot be verified:** Check the URL and confirm the server is reachable from your computer.
 - **Discord shows no activity:** Make sure Discord is running, Rich Presence is enabled, and a track is playing.
-- **Windows shows an Unknown Publisher warning:** The 1.6.0 installer is unsigned. Download it only from the project's GitHub Releases page.
+- **Windows shows an Unknown Publisher warning:** The installer is unsigned. Download it only from the project's GitHub Releases page.
 
 ## About the project
 

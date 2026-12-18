@@ -180,6 +180,9 @@ test('release scope requires only outputs from public enabled modules', t => {
   assert.equal(plan.windowsAsar, true);
   assert.equal(plan.requiredAsars, true);
   for (const file of publicFiles) put(root, file);
+  for (const format of releaseFormats().filter(item => item.artifacts.discovery)) {
+    for (const file of candidateFiles(format)) put(root, file);
+  }
   for (const format of formats.filter(item => !releaseFormats().includes(item))) {
     for (const file of candidateFiles(format)) put(root, file, 'retained non-release candidate');
   }
@@ -190,6 +193,8 @@ test('release scope requires only outputs from public enabled modules', t => {
     assert.deepEqual(missingOutputs(root, version, plan), [`missing required output: ${file}`]);
     put(root, file);
   }
+  fs.unlinkSync(path.join(root, aur));
+  assert.match(missingOutputs(root, version, plan).join('\n'), /expected exactly one AUR package candidate/);
 });
 
 test('candidate scopes derive outputs and intermediate checks from each module', t => {
