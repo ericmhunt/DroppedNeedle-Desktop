@@ -52,6 +52,7 @@ let remoteServerIdentity = null;
 let settingsView = null;
 let activeContentView = null;
 let rpc = null;
+let discordConnectionState = 'disconnected';
 let latestTrack = null;
 let serverErrorView = null;
 let serverHealthTimer = null;
@@ -129,6 +130,21 @@ function openExternalUrl(rawUrl) {
   }
 }
 
+function getDiscordConnectionStatus() {
+  return serverConfig.getDiscordRichPresenceEnabled() ? discordConnectionState : 'disabled';
+}
+
+function notifyDiscordConnectionStatus() {
+  if (!settingsView || settingsView.webContents.isDestroyed()) return;
+  settingsView.webContents.send('discord-rpc-status', getDiscordConnectionStatus());
+}
+
+function setDiscordConnectionState(state) {
+  if (state === discordConnectionState) return;
+  discordConnectionState = state;
+  notifyDiscordConnectionStatus();
+}
+
 // Connect lazily so Rich Presence can be disabled without maintaining an IPC
 // connection to Discord.
 async function initializeDiscord() {
@@ -139,13 +155,27 @@ async function initializeDiscord() {
   const client = new Client({
     clientId
   });
+  setDiscordConnectionState('connecting');
+  client.on('disconnected', () => {
+    if (rpc !== client) return;
+    rpc = null;
+    setDiscordConnectionState('disconnected');
+  });
 
   try {
     await client.login();
+    if (!serverConfig.getDiscordRichPresenceEnabled()) {
+      await client.destroy();
+      setDiscordConnectionState('disconnected');
+      return false;
+    }
+    if (!client.isConnected) throw new Error('Discord IPC disconnected during login.');
     rpc = client;
+    setDiscordConnectionState('connected');
     console.log('=== DISCORD LOGIN SUCCESS ===');
     return true;
   } catch (err) {
+    setDiscordConnectionState('disconnected');
     console.error('=== DISCORD LOGIN FAILED ===');
     console.error(err);
 
@@ -171,16 +201,21 @@ async function clearDiscordActivity() {
 }
 
 async function disableDiscord() {
-  if (!rpc) return;
+  const client = rpc;
+  if (!client) {
+    setDiscordConnectionState('disconnected');
+    return;
+  }
 
   await clearDiscordActivity();
+  if (rpc === client) rpc = null;
 
   try {
-    await rpc.destroy();
+    await client.destroy();
   } catch (err) {
     console.error('Unable to disconnect Discord Rich Presence:', err);
   } finally {
-    rpc = null;
+    setDiscordConnectionState('disconnected');
   }
 }
 
@@ -663,13 +698,11 @@ function getServerAppearancePreferences() {
   return { ...serverAppearancePreferences };
 }
 
-function notifyLauncherAppearancePreferences() {
-  if (!launchView || launchView.webContents.isDestroyed()) return;
-
-  launchView.webContents.send(
-    'server-appearance-preferences',
-    getServerAppearancePreferences()
-  );
+function notifyServerAppearancePreferences() {
+  for (const view of [launchView, settingsView]) {
+    if (!view || view.webContents.isDestroyed()) continue;
+    view.webContents.send('server-appearance-preferences', getServerAppearancePreferences());
+  }
 }
 
 function selectAppearanceServer(rawUrl) {
@@ -678,7 +711,7 @@ function selectAppearanceServer(rawUrl) {
 
   serverAppearanceServerIdentity = serverIdentity;
   serverAppearancePreferences = { ...defaultServerAppearancePreferences };
-  notifyLauncherAppearancePreferences();
+  notifyServerAppearancePreferences();
 }
 
 // The native window title feeds taskbar previews; the custom title bar stays static.
@@ -1330,6 +1363,51 @@ function registerIpcHandlers() {
     };
   });
 
+  let currentReleaseNotes = null;
+  let releaseNotesRequest = null;
+  ipcMain.handle('get-current-release-notes', async event => {
+    if (!isSettingsSender(event)) {
+      throw new Error('Unauthorized release notes content request.');
+    }
+
+    if (currentReleaseNotes) return currentReleaseNotes;
+    if (!releaseNotesRequest) {
+      const version = app.getVersion();
+      const tag = `v${version}`;
+      releaseNotesRequest = axios.get(
+        `https://api.github.com/repos/ericmhunt/DroppedNeedle-Desktop/releases/tags/${encodeURIComponent(tag)}`,
+        {
+          headers: { 'User-Agent': 'DroppedNeedle-Desktop', Accept: 'application/vnd.github+json' },
+          responseType: 'json',
+          timeout: 10000,
+          maxRedirects: 0,
+          maxContentLength: 1024 * 1024
+        }
+      ).then(({ data }) => {
+        if (data?.tag_name !== tag || data.draft ||
+            (data.body != null && typeof data.body !== 'string')) {
+          throw new Error('Invalid release notes response.');
+        }
+
+        const notes = {
+          version,
+          body: data.body || '',
+          publishedAt: typeof data.published_at === 'string' && Number.isFinite(Date.parse(data.published_at))
+            ? new Date(data.published_at).toISOString()
+            : null
+        };
+        if (notes.body.trim()) currentReleaseNotes = notes;
+        return notes;
+      }).catch(error => {
+        if (error.response?.status === 404) return null;
+        throw new Error('Unable to retrieve release notes from GitHub.');
+      }).finally(() => {
+        releaseNotesRequest = null;
+      });
+    }
+    return releaseNotesRequest;
+  });
+
   ipcMain.handle('open-release-notes', event => {
     if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized release notes request.');
@@ -1348,9 +1426,18 @@ function registerIpcHandlers() {
     return serverConfig.getServerUrl();
   });
 
+  ipcMain.handle('open-project-repository', async event => {
+    if (!isSettingsSender(event)) {
+      throw new Error('Unauthorized project repository request.');
+    }
+
+    await electronShell.openExternal('https://github.com/ericmhunt/DroppedNeedle-Desktop');
+    return true;
+  });
+
   ipcMain.handle('get-server-appearance-preferences', event => {
-    if (!isLaunchSender(event)) {
-      throw new Error('Unauthorized launcher appearance request.');
+    if (!isLaunchSender(event) && !isSettingsSender(event)) {
+      throw new Error('Unauthorized local appearance request.');
     }
 
     return getServerAppearancePreferences();
@@ -1454,6 +1541,13 @@ function registerIpcHandlers() {
     return true;
   });
 
+  ipcMain.handle('get-discord-rpc-status', event => {
+    if (!isSettingsSender(event)) {
+      throw new Error('Unauthorized Discord IPC status request.');
+    }
+    return getDiscordConnectionStatus();
+  });
+
   ipcMain.handle('get-discord-rich-presence', event => {
     if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized Discord Rich Presence request.');
@@ -1469,6 +1563,7 @@ function registerIpcHandlers() {
 
     const isEnabled = Boolean(enabled);
     serverConfig.setDiscordRichPresenceEnabled(isEnabled);
+    notifyDiscordConnectionStatus();
 
     await enqueueDiscordWork(async () => {
       if (!serverConfig.getDiscordRichPresenceEnabled()) {
@@ -1708,7 +1803,7 @@ if (hasSingleInstanceLock) {
     }
 
     serverAppearancePreferences = nextPreferences;
-    notifyLauncherAppearancePreferences();
+    notifyServerAppearancePreferences();
   });
 
   // External-link requests originate in the remote preload, but are still

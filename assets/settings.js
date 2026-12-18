@@ -1,3 +1,6 @@
+import { Marked } from '../node_modules/marked/lib/marked.esm.js';
+import DOMPurify from '../node_modules/dompurify/dist/purify.es.mjs';
+
 // Cache settings controls so state changes can update the dialog directly.
 const form = document.getElementById('settings-form');
 const serverUrlInput = document.getElementById('server-url');
@@ -10,14 +13,191 @@ const discordPresenceToggle = document.getElementById('discord-presence-toggle')
 const removeButton = document.getElementById('remove-button');
 const appVersion = document.getElementById('app-version');
 const versionStatus = document.getElementById('version-status');
+const aboutVersion = document.getElementById('about-version');
+const checkUpdatesButton = document.getElementById('check-updates-button');
+const projectRepositoryButton = document.getElementById('project-repository-button');
+const repositoryMessage = document.getElementById('repository-message');
+const aboutUpdateStatus = document.getElementById('about-update-status');
+const aboutUpdateMessage = document.getElementById('about-update-message');
+const aboutUpdateSymbol = document.getElementById('about-update-symbol');
+const discordStatusMessage = document.getElementById('discord-status-message');
+const discordConnectionState = document.getElementById('discord-connection-state');
+const discordConnectionDetail = document.getElementById('discord-connection-detail');
+const releaseNotesCard = document.getElementById('release-notes-card');
+const releaseNotesMeta = document.getElementById('release-notes-meta');
+const releaseNotesMessage = document.getElementById('release-notes-message');
+const releaseNotesContent = document.getElementById('release-notes-content');
+const releaseNotesRetryButton = document.getElementById('release-notes-retry-button');
+const settingsTabs = [...document.querySelectorAll('[role="tab"]')];
+const settingsPanels = [...document.querySelectorAll('[role="tabpanel"]')];
+const settingsDialog = document.querySelector('[role="dialog"]');
+let hasRequestedReleaseNotes = false;
+let isLoadingReleaseNotes = false;
+
+function applyServerAppearancePreferences(preferences) {
+  const root = document.documentElement;
+  root.classList.toggle('server-appearance-no-decorations', preferences?.noDecorations === true);
+  root.classList.toggle('server-appearance-larger-text', preferences?.largerText === true);
+  root.classList.toggle('server-appearance-square-corners', preferences?.squareCorners === true);
+}
+
+let hasLiveAppearance = false;
+window.serverAPI.onServerAppearancePreferences(preferences => {
+  hasLiveAppearance = true;
+  applyServerAppearancePreferences(preferences);
+});
+window.serverAPI.getServerAppearancePreferences()
+  .then(preferences => {
+    if (!hasLiveAppearance) applyServerAppearancePreferences(preferences);
+  })
+  .catch(error => console.error('Unable to load settings appearance preferences:', error));
+
+function renderDiscordConnectionStatus(state) {
+  const statuses = {
+    connected: ['Connected', 'Connected to Discord over the local IPC channel. Listening activity is shared while playing.'],
+    connecting: ['Connecting...', 'Opening the local Discord IPC channel.'],
+    disconnected: ['Not connected', 'Open Discord in this desktop session. Turn Rich Presence off and on to retry if needed.'],
+    disabled: ['Disabled', 'Rich Presence is off. No Discord IPC connection is maintained.'],
+    unavailable: ['Unavailable', 'Unable to read the Discord IPC status. Close and reopen Settings to try again.']
+  };
+  const status = Object.hasOwn(statuses, state) ? state : 'unavailable';
+  discordConnectionState.className = `connection-badge ${status}`;
+  discordConnectionState.textContent = statuses[status][0];
+  discordConnectionDetail.textContent = statuses[status][1];
+}
+
+let hasLiveDiscordStatus = false;
+window.serverAPI.onDiscordRpcStatus(state => {
+  hasLiveDiscordStatus = true;
+  renderDiscordConnectionStatus(state);
+});
+window.serverAPI.getDiscordRpcStatus()
+  .then(state => {
+    if (!hasLiveDiscordStatus) renderDiscordConnectionStatus(state);
+  })
+  .catch(error => {
+    if (!hasLiveDiscordStatus) renderDiscordConnectionStatus('unavailable');
+    console.error('Unable to load Discord IPC status:', error);
+  });
+
+const releaseMarkdown = new Marked({
+  gfm: true,
+  renderer: {
+    html() {
+      return '';
+    },
+    heading({ tokens, depth }) {
+      // Keep fetched headings below the local About and release-card headings.
+      const level = Math.min(depth + 3, 6);
+      return `<h${level}>${this.parser.parseInline(tokens)}</h${level}>`;
+    },
+    image({ text }) {
+      // Preserve badge labels without loading remote images from the local UI.
+      return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+  }
+});
+
+function selectSection(tab) {
+  cancelDeleteHold();
+  for (const item of settingsTabs) {
+    const selected = item === tab;
+    item.setAttribute('aria-selected', String(selected));
+    item.tabIndex = selected ? 0 : -1;
+  }
+  for (const panel of settingsPanels) {
+    panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+  }
+  document.querySelector('.settings-content').scrollTop = 0;
+  if (tab.id === 'about-tab' && !hasRequestedReleaseNotes) loadCurrentReleaseNotes();
+}
+
+for (const tab of settingsTabs) {
+  tab.addEventListener('click', () => selectSection(tab));
+  tab.addEventListener('keydown', event => {
+    let index = settingsTabs.indexOf(tab);
+    if (event.key === 'ArrowDown') index = (index + 1) % settingsTabs.length;
+    else if (event.key === 'ArrowUp') index = (index - 1 + settingsTabs.length) % settingsTabs.length;
+    else if (event.key === 'Home') index = 0;
+    else if (event.key === 'End') index = settingsTabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    selectSection(settingsTabs[index]);
+    settingsTabs[index].focus();
+  });
+}
 
 // Read the packaged version through the trusted local preload bridge so the
 // settings footer stays synchronized with package.json and release builds.
-appVersion.addEventListener('click', event => {
+function openReleaseNotes(event) {
   event.preventDefault();
   window.serverAPI.openReleaseNotes().catch(error => {
     console.error('Unable to open release notes:', error);
   });
+}
+
+appVersion.addEventListener('click', openReleaseNotes);
+document.getElementById('release-notes-github-button').addEventListener('click', openReleaseNotes);
+releaseNotesRetryButton.addEventListener('click', loadCurrentReleaseNotes);
+
+async function loadCurrentReleaseNotes() {
+  if (isLoadingReleaseNotes) return;
+  hasRequestedReleaseNotes = true;
+  isLoadingReleaseNotes = true;
+  releaseNotesCard.setAttribute('aria-busy', 'true');
+  releaseNotesMessage.textContent = 'Loading release notes...';
+  releaseNotesMessage.classList.remove('error');
+  releaseNotesMessage.hidden = false;
+  releaseNotesRetryButton.hidden = true;
+  releaseNotesContent.hidden = true;
+  releaseNotesMeta.hidden = true;
+  try {
+    const notes = await window.serverAPI.getCurrentReleaseNotes();
+    if (!notes?.body.trim()) {
+      releaseNotesMessage.textContent = 'No release notes are available for this version yet.';
+      releaseNotesRetryButton.hidden = false;
+      return;
+    }
+
+    // Fetched Markdown is display-only: no links, media, forms, or arbitrary attributes.
+    const content = DOMPurify.sanitize(releaseMarkdown.parse(notes.body), {
+      ALLOWED_TAGS: ['h4', 'h5', 'h6', 'p', 'br', 'strong', 'em', 'del', 's', 'ul', 'ol', 'li',
+        'blockquote', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+      ALLOWED_ATTR: ['start'],
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+      RETURN_DOM_FRAGMENT: true
+    });
+    releaseNotesContent.replaceChildren(content);
+    releaseNotesMeta.textContent = `v${notes.version}`;
+    if (notes.publishedAt) {
+      const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' })
+        .format(new Date(notes.publishedAt));
+      releaseNotesMeta.textContent += ` - Published ${date}`;
+    }
+    releaseNotesMeta.hidden = false;
+    releaseNotesMessage.hidden = true;
+    releaseNotesContent.hidden = false;
+  } catch (error) {
+    releaseNotesMessage.textContent = 'Unable to load release notes from GitHub. Check your connection and try again.';
+    releaseNotesMessage.classList.add('error');
+    releaseNotesRetryButton.hidden = false;
+    console.error('Unable to load release notes:', error);
+  } finally {
+    releaseNotesCard.setAttribute('aria-busy', 'false');
+    isLoadingReleaseNotes = false;
+  }
+}
+
+projectRepositoryButton.addEventListener('click', async () => {
+  repositoryMessage.hidden = true;
+  try {
+    await window.serverAPI.openProjectRepository();
+  } catch (error) {
+    showStatusMessage('Unable to open the project on GitHub. Please try again.', 'error', repositoryMessage);
+    console.error('Unable to open project repository:', error);
+  }
 });
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -29,29 +209,57 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
     const label = packageKind ? `v${version}-${packageKind}` : `v${version}`;
     appVersion.textContent = label;
+    aboutVersion.textContent = label;
     appVersion.setAttribute('aria-label', `View DroppedNeedle Desktop ${label} release notes`);
   } catch (error) {
+    aboutVersion.textContent = 'Version unavailable';
     console.error('Unable to load application version:', error);
   }
 
-  versionStatus.textContent = 'Checking for updates...';
+  checkLatestVersion();
+});
+
+function setVersionStatus(state, message, aboutMessage = message) {
+  versionStatus.className = `version-status ${state}`;
+  versionStatus.textContent = message;
+  aboutUpdateStatus.className = `about-update-status ${state}`;
+  aboutUpdateMessage.textContent = aboutMessage;
+  aboutUpdateSymbol.setAttribute('d', state === 'error'
+    ? 'M12 7v6m0 4h.01'
+    : 'm8 12 4-4 4 4m-4 4V8');
+}
+
+let isCheckingVersion = false;
+
+async function checkLatestVersion() {
+  if (isCheckingVersion) return;
+  isCheckingVersion = true;
+  checkUpdatesButton.disabled = true;
+  setVersionStatus('checking', 'Checking for updates...');
   try {
     const result = await window.serverAPI.checkLatestVersion();
-    versionStatus.classList.add(result.updateAvailable ? 'update-available' : 'up-to-date');
-    versionStatus.textContent = result.updateAvailable
-      ? `Version ${result.latestVersion} is available`
-      : 'Latest Version';
+    if (result.updateAvailable) {
+      setVersionStatus('update-available', `Version ${result.latestVersion} is available`);
+    } else {
+      setVersionStatus('up-to-date', 'Latest Version', "You're on the latest version.");
+    }
   } catch (error) {
-    versionStatus.textContent = 'Unable to check for updates';
+    setVersionStatus('error', 'Unable to check for updates');
     console.error('Unable to check latest version:', error);
+  } finally {
+    isCheckingVersion = false;
+    checkUpdatesButton.disabled = false;
   }
-});
+}
+
+checkUpdatesButton.addEventListener('click', checkLatestVersion);
 
 // Deletion is intentionally a hold action to prevent accidental removal.
 const DELETE_HOLD_DURATION = 2000;
 let originalServerUrl = '';
 let deleteHoldTimer = null;
 let isDeleting = false;
+let isVerifying = false;
 
 // Feedback helpers control the inline validation and verification status areas.
 function showValidationMessage(message) {
@@ -68,10 +276,10 @@ function clearValidationMessage() {
   serverUrlInput.removeAttribute('aria-invalid');
 }
 
-function showStatusMessage(message, type = 'error') {
-  statusMessage.textContent = message;
-  statusMessage.className = `status-message is-visible ${type}`;
-  statusMessage.hidden = false;
+function showStatusMessage(message, type = 'error', target = statusMessage) {
+  target.textContent = message;
+  target.className = `status-message is-visible ${type}`;
+  target.hidden = false;
 }
 
 function clearStatusMessage() {
@@ -96,7 +304,7 @@ function hasServerUrlChanged() {
 }
 
 function updateSaveButton() {
-  saveButton.disabled = !hasServerUrlChanged();
+  saveButton.disabled = isVerifying || !hasServerUrlChanged();
 }
 
 // The hold-to-delete state machine starts, cancels, or completes below.
@@ -131,7 +339,7 @@ async function deleteSavedServer() {
 }
 
 function beginDeleteHold() {
-  if (deleteHoldTimer || isDeleting) return;
+  if (deleteHoldTimer || isDeleting || isVerifying) return;
 
   removeButton.classList.add('is-holding');
   deleteHoldTimer = setTimeout(deleteSavedServer, DELETE_HOLD_DURATION);
@@ -146,6 +354,7 @@ serverUrlInput.addEventListener('input', () => {
 
 // Both the close button and cancel action use the same main-process command.
 function closeSettings() {
+  cancelDeleteHold();
   window.serverAPI.closeSettings();
 }
 
@@ -157,13 +366,15 @@ cancelButton.addEventListener('click', closeSettings);
 discordPresenceToggle.addEventListener('change', async () => {
   const enabled = discordPresenceToggle.checked;
   discordPresenceToggle.disabled = true;
+  discordStatusMessage.hidden = true;
 
   try {
     await window.serverAPI.setDiscordRichPresenceEnabled(enabled);
+    showStatusMessage('Preference saved.', 'success', discordStatusMessage);
   } catch (error) {
     console.error('Unable to update Discord Rich Presence:', error);
     discordPresenceToggle.checked = !enabled;
-    showStatusMessage('Unable to update Discord Rich Presence. Please try again.');
+    showStatusMessage('Unable to update Discord Rich Presence. Please try again.', 'error', discordStatusMessage);
   } finally {
     discordPresenceToggle.disabled = false;
   }
@@ -186,6 +397,8 @@ removeButton.addEventListener('pointerup', event => {
 
 removeButton.addEventListener('pointercancel', cancelDeleteHold);
 removeButton.addEventListener('lostpointercapture', cancelDeleteHold);
+removeButton.addEventListener('blur', cancelDeleteHold);
+window.addEventListener('blur', cancelDeleteHold);
 
 removeButton.addEventListener('keydown', event => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -204,6 +417,7 @@ removeButton.addEventListener('keyup', event => {
 // Verify a genuinely changed URL before replacing the configured server.
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (isVerifying || isDeleting) return;
   clearValidationMessage();
   clearStatusMessage();
 
@@ -226,35 +440,66 @@ form.addEventListener('submit', async event => {
     return;
   }
 
+  cancelDeleteHold();
+  isVerifying = true;
+  serverUrlInput.disabled = true;
+  removeButton.disabled = true;
+  form.setAttribute('aria-busy', 'true');
+  updateSaveButton();
   showStatusMessage('Checking DroppedNeedle site...', 'checking');
+  let serverChanged = false;
 
   try {
     const verification = await window.serverAPI.verifyServerUrl(url);
 
     if (!verification.valid) {
       showStatusMessage(verification.message);
-      serverUrlInput.focus();
       return;
     }
 
     await window.serverAPI.setServerUrl(verification.url);
+    serverChanged = true;
     window.serverAPI.reloadApp();
   } catch (error) {
     console.error('Unable to change server URL:', error);
     showStatusMessage('Unable to save the URL. Please try again.');
+  } finally {
+    isVerifying = false;
+    serverUrlInput.disabled = false;
+    removeButton.disabled = isDeleting;
+    form.removeAttribute('aria-busy');
+    updateSaveButton();
+    if (!serverChanged && !document.getElementById('server-panel').hidden) {
+      serverUrlInput.focus();
+    }
   }
 });
 
 // Escape cancels an active delete hold and closes the dialog.
 window.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
+  if (event.key === 'Escape') {
+    closeSettings();
+    return;
+  }
+  if (event.key !== 'Tab') return;
 
-  cancelDeleteHold();
-  closeSettings();
+  const controls = [...document.querySelectorAll('button, input, a[href], [tabindex="0"]')]
+    .filter(element => !element.disabled && element.tabIndex >= 0 && element.getClientRects().length);
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  const atDialog = document.activeElement === settingsDialog;
+  if (event.shiftKey && (document.activeElement === first || atDialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || atDialog)) {
+    event.preventDefault();
+    first.focus();
+  }
 });
 
 // Load the current URL and Discord preference when the dialog is created.
 window.addEventListener('DOMContentLoaded', async () => {
+  settingsDialog.focus();
   try {
     const currentUrl = await window.serverAPI.getServerUrl();
     originalServerUrl = currentUrl || '';
@@ -266,7 +511,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   try {
     discordPresenceToggle.checked = await window.serverAPI.getDiscordRichPresenceEnabled();
+    discordPresenceToggle.disabled = false;
   } catch (error) {
+    showStatusMessage('Unable to load Discord Rich Presence. Close and reopen settings to try again.', 'error', discordStatusMessage);
     console.error('Unable to load Discord Rich Presence preference:', error);
   }
 });

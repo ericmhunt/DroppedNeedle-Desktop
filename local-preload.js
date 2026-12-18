@@ -7,7 +7,9 @@ contextBridge.exposeInMainWorld('serverAPI', {
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
   getAppPackageKind: () => ipcRenderer.invoke('get-app-package-kind'),
   checkLatestVersion: () => ipcRenderer.invoke('check-latest-version'),
+  getCurrentReleaseNotes: () => ipcRenderer.invoke('get-current-release-notes'),
   openReleaseNotes: () => ipcRenderer.invoke('open-release-notes'),
+  openProjectRepository: () => ipcRenderer.invoke('open-project-repository'),
   getServerUrl: () => ipcRenderer.invoke('get-server-url'),
   getServerAppearancePreferences: () => ipcRenderer.invoke('get-server-appearance-preferences'),
   verifyServerUrl: url => ipcRenderer.invoke('verify-server-url', url),
@@ -20,6 +22,12 @@ contextBridge.exposeInMainWorld('serverAPI', {
   // Server URL operations are handled by the main process.
   getDiscordRichPresenceEnabled: () => ipcRenderer.invoke('get-discord-rich-presence'),
   setDiscordRichPresenceEnabled: enabled => ipcRenderer.invoke('set-discord-rich-presence', enabled),
+  getDiscordRpcStatus: () => ipcRenderer.invoke('get-discord-rpc-status'),
+  onDiscordRpcStatus: callback => {
+    const listener = (_, status) => callback(status);
+    ipcRenderer.on('discord-rpc-status', listener);
+    return () => ipcRenderer.removeListener('discord-rpc-status', listener);
+  },
   onServerAppearancePreferences: callback => {
     const listener = (_, preferences) => callback(preferences);
     ipcRenderer.on('server-appearance-preferences', listener);

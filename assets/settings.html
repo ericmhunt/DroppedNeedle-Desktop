@@ -5,111 +5,224 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'"
   >
   <title>Settings - DroppedNeedle Desktop</title>
-  <!-- Settings is a self-contained local overlay over the remote site view. -->
+  <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
   <main class="settings-overlay">
-    <!-- The card contains all settings actions and can be dismissed without a URL change. -->
     <section
       class="settings-card"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
+      tabindex="-1"
     >
-      <button
-        id="close-settings-button"
-        class="close-settings-button"
-        type="button"
-        aria-label="Close settings"
-        title="Close settings"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="m6 6 12 12M18 6 6 18"></path>
-        </svg>
-      </button>
+      <header class="settings-header">
+        <div>
+          <p class="eyebrow">DROPPEDNEEDLE DESKTOP</p>
+          <h1 id="settings-title" class="dn-lph__title" data-part="page-title">Settings</h1>
+          <p class="intro">Preferences for this desktop application.</p>
+        </div>
+        <button
+          id="close-settings-button"
+          class="close-settings-button"
+          type="button"
+          aria-label="Close settings"
+          title="Close settings (Esc)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m6 6 12 12M18 6 6 18"></path>
+          </svg>
+        </button>
+      </header>
 
-      <!-- URL verification status is announced inline without browser dialogs. -->
-      <p class="eyebrow">DROPPEDNEEDLE DESKTOP</p>
-      <h1 id="settings-title">SETTINGS</h1>
-      <p class="intro">
-        Change the DroppedNeedle server used by this desktop application.
-      </p>
-
-      <div id="status-message" class="status-message" role="alert" aria-live="assertive" hidden></div>
-
-      <!-- URL changes are verified before the saved server is replaced. -->
-      <form id="settings-form" novalidate>
-        <div class="field-group">
-          <label for="server-url">SERVER URL</label>
-          <div class="url-input-row">
-            <input
-              type="url"
-              id="server-url"
-              name="server-url"
-              placeholder="https://your-server.com"
-              autocomplete="url"
-              required
-            >
-            <button
-              id="remove-button"
-              class="remove-button"
-              type="button"
-              aria-label="Hold to delete saved server"
-              title="Hold to Delete"
-            >
+      <div class="settings-body">
+        <nav class="settings-nav" aria-label="Desktop settings sections">
+          <div role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+            <p class="nav-group">DESKTOP</p>
+            <button id="server-tab" class="nav-button" type="button" role="tab" aria-selected="true" aria-controls="server-panel">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M10 11v6"></path>
-                <path d="M14 11v6"></path>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path>
-                <path d="M3 6h18"></path>
-                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <rect x="4" y="3" width="16" height="7" rx="2"></rect>
+                <rect x="4" y="14" width="16" height="7" rx="2"></rect>
+                <path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"></path>
               </svg>
+              Server
+            </button>
+            <button id="integrations-tab" class="nav-button" type="button" role="tab" aria-selected="false" aria-controls="integrations-panel" tabindex="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="m8 12 4 4m-6-2 8-8 4 4-8 8H6v-4ZM14 6l3-3m1 7 3-3M3 21l3-3"></path>
+              </svg>
+              Integrations
+            </button>
+            <p class="nav-group">APPLICATION</p>
+            <button id="about-tab" class="nav-button" type="button" role="tab" aria-selected="false" aria-controls="about-panel" tabindex="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 11v6m0-10h.01"></path>
+              </svg>
+              About
             </button>
           </div>
-          <div id="validation-message" class="validation-message" role="alert"></div>
+        </nav>
+
+        <div class="settings-content">
+          <section id="server-panel" class="settings-panel" role="tabpanel" aria-labelledby="server-tab" tabindex="0">
+            <header class="section-banner">
+              <h2 class="dn-set-head__title">Server</h2>
+              <p class="dn-set-head__lede">Choose the DroppedNeedle server this app uses.</p>
+            </header>
+            <section class="settings-section" aria-labelledby="connection-title">
+              <div class="section-heading">
+                <h3 id="connection-title">Server connection</h3>
+                <p>Changes apply only after the new address is verified.</p>
+              </div>
+              <form id="settings-form" novalidate>
+                <div class="field-group">
+                  <label for="server-url">SERVER URL</label>
+                  <input
+                    type="url"
+                    id="server-url"
+                    name="server-url"
+                    placeholder="https://your-server.com"
+                    autocomplete="url"
+                    aria-describedby="server-url-hint validation-message"
+                    required
+                  >
+                  <p id="server-url-hint" class="field-hint">Use an HTTP or HTTPS address, including a private or local server.</p>
+                  <div id="validation-message" class="validation-message" role="alert"></div>
+                </div>
+                <div id="status-message" class="status-message" role="alert" aria-live="assertive" hidden></div>
+                <div class="actions">
+                  <button id="cancel-button" class="secondary-button" type="button">Cancel</button>
+                  <button id="save-button" class="primary-button" type="submit" disabled>Verify and change</button>
+                </div>
+              </form>
+            </section>
+            <section class="settings-section removal-section" aria-labelledby="remove-title">
+              <div class="section-heading">
+                <h3 id="remove-title">Remove saved server</h3>
+                <p id="remove-description">Return this app to setup. This does not delete your server or music. Hold for two seconds; release early to cancel.</p>
+              </div>
+              <button id="remove-button" class="remove-button" type="button" aria-describedby="remove-description">
+                Hold to remove
+              </button>
+            </section>
+          </section>
+
+          <section id="integrations-panel" class="settings-panel" role="tabpanel" aria-labelledby="integrations-tab" tabindex="0" hidden>
+            <header class="section-banner">
+              <h2 class="dn-set-head__title">Integrations</h2>
+              <p class="dn-set-head__lede">Connect your desktop listening experience to other apps.</p>
+            </header>
+            <section class="settings-section" aria-labelledby="discord-presence-title">
+              <div class="preference-row">
+                <div class="section-heading">
+                  <h3 id="discord-presence-title">Discord Rich Presence</h3>
+                  <p id="discord-presence-description">Show your current listening activity in Discord. Discord must be running in the same desktop session.</p>
+                </div>
+                <label class="toggle-control">
+                  <input
+                    id="discord-presence-toggle"
+                    type="checkbox"
+                    role="switch"
+                    aria-labelledby="discord-presence-title"
+                    aria-describedby="discord-presence-description"
+                    disabled
+                  >
+                  <span class="toggle-track" aria-hidden="true">
+                    <span class="toggle-thumb"></span>
+                  </span>
+                </label>
+              </div>
+              <p class="save-hint">Changes save automatically.</p>
+              <div id="discord-connection" class="discord-connection" role="status" aria-live="polite">
+                <p class="discord-connection-heading">
+                  Discord IPC
+                  <span id="discord-connection-state" class="connection-badge">Checking...</span>
+                </p>
+                <p id="discord-connection-detail">Checking the local Discord connection.</p>
+              </div>
+              <div id="discord-status-message" class="status-message" role="status" aria-live="polite" hidden></div>
+            </section>
+          </section>
+
+          <section id="about-panel" class="settings-panel" role="tabpanel" aria-labelledby="about-tab" tabindex="0" hidden>
+            <header class="section-banner">
+              <h2 class="dn-set-head__title">About</h2>
+              <p class="dn-set-head__lede">Desktop app version, updates, and release notes.</p>
+            </header>
+            <section class="settings-section about-card" aria-labelledby="desktop-title">
+              <div class="about-topline">
+                <div class="about-identity">
+                  <div class="about-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M12 16v-4m0-4h.01"></path>
+                    </svg>
+                  </div>
+                  <div class="section-heading">
+                    <h3 id="desktop-title">DroppedNeedle Desktop</h3>
+                    <p id="about-version" class="version-badge">Loading version...</p>
+                  </div>
+                </div>
+                <div class="about-actions">
+                  <button id="check-updates-button" class="primary-button" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M3 12a9 9 0 0 1 15-6.7L21 8m0-5v5h-5M21 12a9 9 0 0 1-15 6.7L3 16m5 0H3v5"></path>
+                    </svg>
+                    Check for updates
+                  </button>
+                  <button id="project-repository-button" class="secondary-button repository-button" type="button">
+                    <svg class="github-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.084-.73.084-.73 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.809 1.305 3.495.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.435.375.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path>
+                    </svg>
+                    View on GitHub
+                    <svg class="external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M15 3h6v6m-11 5L21 3m-3 10v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div id="about-update-status" class="about-update-status checking" role="status" aria-live="polite">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path id="about-update-symbol" d="m8 12 4-4 4 4m-4 4V8"></path>
+                </svg>
+                <span id="about-update-message">Checking for updates...</span>
+              </div>
+              <p id="repository-message" class="status-message" role="alert" hidden></p>
+            </section>
+            <section id="release-notes-card" class="settings-section" aria-labelledby="release-notes-title" aria-busy="false">
+              <div class="release-notes-heading section-heading">
+                <h3 id="release-notes-title">Release notes</h3>
+                <button id="release-notes-github-button" class="secondary-button" type="button" title="Open the full release, including links and images">
+                  View full release on GitHub
+                </button>
+              </div>
+              <p id="release-notes-meta" class="release-notes-meta" hidden></p>
+              <p id="release-notes-message" class="release-notes-message" role="status" aria-live="polite">Loading release notes...</p>
+              <button id="release-notes-retry-button" class="secondary-button" type="button" hidden>Try again</button>
+              <div id="release-notes-content" class="release-notes-prose" hidden></div>
+            </section>
+            <p class="scope-note">These settings control the desktop app only. Manage your library, account, and server preferences within DroppedNeedle.</p>
+          </section>
         </div>
-
-
-        <div class="actions">
-          <button id="cancel-button" class="secondary-button" type="button">CANCEL</button>
-          <button id="save-button" class="primary-button" type="submit" disabled>VERIFY AND CHANGE</button>
-        </div>
-      </form>
-
-      <!-- Preferences are independent from URL changes and persist immediately. -->
-      <section class="preference-section" aria-labelledby="discord-presence-title">
-        <div class="preference-copy">
-          <h2 id="discord-presence-title">DISCORD RICH PRESENCE</h2>
-          <p id="discord-presence-description">Show your current listening activity in Discord.</p>
-        </div>
-        <label class="toggle-control">
-          <input
-            id="discord-presence-toggle"
-            type="checkbox"
-            role="switch"
-            aria-labelledby="discord-presence-title"
-            aria-describedby="discord-presence-description"
-          >
-          <span class="toggle-track" aria-hidden="true">
-            <span class="toggle-thumb"></span>
-          </span>
-        </label>
-      </section>
-
-      <!-- The version links to this build's release notes in the annotated footer area. -->
-      <div class="version-footer">
-        <a id="app-version" class="app-version" href="#" aria-label="View release notes"></a>
-        <span id="version-status" class="version-status" role="status" aria-live="polite"></span>
       </div>
+
+      <footer class="settings-footer">
+        <div class="version-footer">
+          <a id="app-version" class="app-version" href="#" aria-label="View release notes"></a>
+          <span id="version-status" class="version-status" role="status" aria-live="polite"></span>
+        </div>
+        <span class="footer-scope">Desktop settings only</span>
+      </footer>
     </section>
 
   </main>
 
-  <!-- The renderer script wires controls to the restricted preload API. -->
-  <script src="settings.js"></script>
+  <script type="module" src="settings.js"></script>
 </body>
 </html>
