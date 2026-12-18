@@ -1,18 +1,38 @@
 
 /* Shared launch-page palette and typography colors. */
 :root {
-  --ink: #090e0b;
-  --paper: #f6f3e8;
-  --lime: #b8ef64;
-  --white: #f3f5ef;
-  --paper-content: #142016;
-  --paper-border: #c9d1c4;
-  --paper-white: #fffdf5;
-  --muted: #bac9b8;
-  --edge: #627662;
-  --line: #4d604d;
-  --focus: #d9f69a;
-  --paper-warning: #855000;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --color-base-content: #f3f5ef;
+  --color-error: #ff837a;
+  --color-error-content: #121a12;
+  --dn-muted: #bac9b8;
+  --dn-title: #b8ef64;
+  --dn-action: #b8ef64;
+  --dn-action-content: #121a12;
+  --dn-action-edge: #b8ef64;
+  --dn-paper: #f6f3e8;
+  --dn-paper-content: #142016;
+  --dn-paper-border: #c9d1c4;
+  --dn-paper-white: #fffdf5;
+  --dn-paper-warning: #855000;
+  --dn-focus: #d9f69a;
+  --dn-edge: #627662;
+  --dn-line: #4d604d;
+
+  --ink: var(--dn-mat, #090e0b);
+  --paper: var(--dn-paper);
+  --lime: var(--dn-action);
+  --white: var(--color-base-content);
+  --paper-content: var(--dn-paper-content);
+  --paper-border: var(--dn-paper-border);
+  --paper-white: var(--dn-paper-white);
+  --muted: var(--dn-muted);
+  --edge: var(--dn-edge);
+  --line: var(--dn-line);
+  --focus: var(--dn-focus);
+  --paper-warning: var(--dn-paper-warning);
 }
 
 * {
@@ -30,7 +50,7 @@ body {
   position: relative;
   color: var(--white);
   background: var(--ink);
-  font-family: 'Inter', Arial, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Full-screen background layers sit behind all launch-page content. */
@@ -173,7 +193,7 @@ html.server-appearance-square-corners input {
   margin: 0;
   color: var(--lime);
   font-family: 'Anton', Impact, sans-serif;
-  font-size: clamp(0.75rem, 1.3vw, 0.95rem);
+  font-size: clamp(0.8125rem, 1.45vw, 1rem);
   font-weight: 400;
   letter-spacing: 0.4em;
   text-indent: 0.4em;
