@@ -14,6 +14,7 @@ const loginForm = document.getElementById('login-form');
 const usernameInput = document.getElementById('login-username');
 const passwordInput = document.getElementById('login-password');
 const loginSubmit = document.getElementById('login-submit');
+const oidcLoginButton = document.getElementById('oidc-login');
 const forgotPasswordButton = document.getElementById('forgot-password');
 const httpWarning = document.getElementById('http-warning');
 const httpAcknowledgement = document.getElementById('http-acknowledgement');
@@ -39,6 +40,9 @@ let verifiedUrl = null;
 let isInsecureHttp = false;
 let minPasswordLength = 1;
 let passwordRecoveryAvailable = false;
+let isInsecureOidcProvider = false;
+let oidcAutoRedirectPending = false;
+let oidcAutoRedirectStartedForUrl = null;
 
 function applyServerAppearancePreferences(preferences) {
   const root = document.documentElement;
@@ -152,6 +156,15 @@ function showUrlStep() {
 
 function updateLoginButton() {
   loginSubmit.disabled = isInsecureHttp && !httpAcknowledgement.checked;
+  oidcLoginButton.disabled =
+    (isInsecureHttp || isInsecureOidcProvider) && !httpAcknowledgement.checked;
+}
+
+function maybeStartAutomaticOidcLogin() {
+  if (!oidcAutoRedirectPending || (isInsecureHttp && !httpAcknowledgement.checked)) return;
+  oidcAutoRedirectPending = false;
+  oidcAutoRedirectStartedForUrl = verifiedUrl;
+  void startOidcLogin();
 }
 
 function updateRecoveryButton() {
@@ -171,7 +184,7 @@ async function copyOwnerRecoveryCommand() {
   }, 1800);
 }
 
-// Verify the server first, then check whether it supports local password login.
+// Verify the server first, then discover its enabled sign-in methods.
 form.addEventListener('submit', async event => {
   event.preventDefault();
 
@@ -209,6 +222,7 @@ form.addEventListener('submit', async event => {
     verifiedUrl = verification.url;
     const parsedUrl = new URL(verifiedUrl);
     isInsecureHttp = parsedUrl.protocol === 'http:';
+    isInsecureOidcProvider = false;
     serverLabel.textContent = `${parsedUrl.origin}${parsedUrl.pathname === '/' ? '' : parsedUrl.pathname.replace(/\/$/, '')}`;
     httpWarning.hidden = !isInsecureHttp;
     updateLoginButton();
@@ -221,6 +235,7 @@ form.addEventListener('submit', async event => {
     }
 
     loginForm.hidden = !providers.available || !providers.local;
+    oidcLoginButton.hidden = !providers.available || providers.oidc !== true;
     passwordRecoveryAvailable = Boolean(
       providers.available && providers.local && providers.passwordRecovery !== false
     );
@@ -240,15 +255,20 @@ form.addEventListener('submit', async event => {
     passwordRequirement.textContent = `Passwords must contain at least ${minPasswordLength} characters. The server may apply additional requirements.`;
     recoveryHttpWarning.hidden = !isInsecureHttp;
     updateRecoveryButton();
+    httpWarning.hidden = !isInsecureHttp ||
+      !(providers.available && (providers.local || providers.oidc === true));
 
     if (providers.available && providers.local) {
       loginGuidance.textContent = '';
       loginGuidance.hidden = true;
+    } else if (providers.available && providers.oidc === true) {
+      loginGuidance.textContent = 'This server does not offer local username and password sign-in. Continue with SSO to access your DroppedNeedle account.';
+      loginGuidance.hidden = false;
     } else if (providers.available) {
-      loginGuidance.textContent = 'This server does not offer local username and password sign-in. Desktop login requires a local DroppedNeedle account.';
+      loginGuidance.textContent = 'This server does not offer a sign-in method supported by Desktop. Contact the server administrator or change the URL.';
       loginGuidance.hidden = false;
     } else {
-      loginGuidance.textContent = 'Unable to confirm that this server supports local username and password sign-in. Verify the URL or contact the server administrator.';
+      loginGuidance.textContent = 'Unable to confirm the sign-in methods supported by this server. Verify the URL or contact the server administrator.';
       loginGuidance.hidden = false;
     }
 
@@ -256,6 +276,13 @@ form.addEventListener('submit', async event => {
     loginStep.hidden = false;
     clearStatusMessage();
     if (!loginForm.hidden) usernameInput.focus();
+    oidcAutoRedirectPending = Boolean(
+      providers.available &&
+      providers.oidc === true &&
+      providers.oidcAutoRedirect === true &&
+      oidcAutoRedirectStartedForUrl !== verifiedUrl
+    );
+    maybeStartAutomaticOidcLogin();
   } catch {
     showStatusMessage('Unable to check the server. Please try again.');
     markInvalidInput();
@@ -263,6 +290,49 @@ form.addEventListener('submit', async event => {
   } finally {
     verifyButton.disabled = false;
   }
+});
+
+async function startOidcLogin() {
+  if (!verifiedUrl || ((isInsecureHttp || isInsecureOidcProvider) && !httpAcknowledgement.checked)) {
+    showStatusMessage('Acknowledge the HTTP connection risk before using SSO.');
+    return;
+  }
+
+  oidcLoginButton.disabled = true;
+  loginSubmit.disabled = true;
+  changeServerButton.disabled = true;
+  showStatusMessage('Starting SSO sign-in...', 'checking');
+
+  try {
+    const result = await window.serverAPI.loginWithOidc({
+      url: verifiedUrl,
+      allowInsecureHttp: httpAcknowledgement.checked
+    });
+
+    if (!result.success) {
+      if (result.insecureProvider === true) {
+        isInsecureOidcProvider = true;
+        httpWarning.hidden = false;
+        oidcAutoRedirectPending = oidcAutoRedirectStartedForUrl === verifiedUrl;
+        updateLoginButton();
+      }
+      showStatusMessage(result.message || 'Unable to complete SSO sign-in.');
+      return;
+    }
+
+    showStatusMessage('Signed in. Loading DroppedNeedle...', 'checking');
+    window.serverAPI.reloadApp();
+  } catch {
+    showStatusMessage('Unable to complete SSO sign-in.');
+  } finally {
+    changeServerButton.disabled = false;
+    updateLoginButton();
+  }
+}
+
+oidcLoginButton.addEventListener('click', () => {
+  oidcAutoRedirectPending = false;
+  void startOidcLogin();
 });
 
 loginForm.addEventListener('submit', async event => {
@@ -425,7 +495,10 @@ recoveryForm.addEventListener('submit', async event => {
   }
 });
 
-httpAcknowledgement.addEventListener('change', updateLoginButton);
+httpAcknowledgement.addEventListener('change', () => {
+  updateLoginButton();
+  maybeStartAutomaticOidcLogin();
+});
 recoveryHttpAcknowledgement.addEventListener('change', updateRecoveryButton);
 copyOwnerRecoveryCommandButton.addEventListener('click', copyOwnerRecoveryCommand);
 changeServerButton.addEventListener('click', () => {

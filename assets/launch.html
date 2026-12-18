@@ -95,6 +95,13 @@
         </div>
         <div id="login-panel">
           <p id="login-guidance" class="login-guidance" hidden></p>
+          <div id="http-warning" class="http-warning" hidden>
+            <p id="http-warning-text">The server or SSO provider uses an unencrypted HTTP connection. Your sign-in details could be seen by someone monitoring the network.</p>
+            <label class="http-acknowledgement">
+              <input id="http-acknowledgement" type="checkbox">
+              <span>I understand and want to continue over HTTP.</span>
+            </label>
+          </div>
           <form id="login-form" novalidate hidden>
             <div class="field-group">
               <label for="login-username">USERNAME</label>
@@ -138,15 +145,9 @@
               </div>
             </div>
             <button id="forgot-password" class="text-action" type="button" hidden>Forgot password?</button>
-            <div id="http-warning" class="http-warning" hidden>
-              <p>This server uses an unencrypted HTTP connection. Your sign-in details could be seen by someone monitoring the network.</p>
-              <label class="http-acknowledgement">
-                <input id="http-acknowledgement" type="checkbox">
-                <span>I understand and want to continue over HTTP.</span>
-              </label>
-            </div>
             <button id="login-submit" type="submit">Sign in</button>
           </form>
+          <button id="oidc-login" type="button" hidden>Continue with SSO</button>
         </div>
         <section id="recovery-panel" class="recovery-panel" aria-labelledby="recovery-title" hidden>
           <div class="recovery-title-row">
