@@ -23,7 +23,7 @@ let window;
 
 const handlers = {
   'get-app-version': () => '1.6.1',
-  'get-app-package-kind': () => 'APP',
+  'get-app-package-kind': () => 'app',
   'get-server-url': () => 'https://music.example.com/',
   'get-discord-rich-presence': () => true,
   'get-server-appearance-preferences': () => new Promise(resolve => { finishAppearance = resolve; }),
@@ -136,7 +136,7 @@ async function run() {
   });
   assert.ok(fontLoads.every(result => result.loaded), `Bundled service fonts failed to load: ${JSON.stringify(fontLoads)}`);
   console.log('PASS: bundled display, body, and mono fonts load locally, including extended Latin and supported weights');
-  await waitFor(() => document.getElementById('app-version').textContent === 'v1.6.1-APP' &&
+  await waitFor(() => document.getElementById('app-version').textContent === 'v1.6.1-app' &&
     !document.getElementById('discord-presence-toggle').disabled &&
     document.getElementById('version-status').textContent === 'Latest Version');
 
@@ -426,7 +426,7 @@ async function run() {
   finishAppearance = null;
   finishDiscordStatus = null;
   await window.loadFile(path.join(root, 'assets/settings.html'));
-  await waitFor(() => document.getElementById('app-version').textContent === 'v1.6.1-APP');
+  await waitFor(() => document.getElementById('app-version').textContent === 'v1.6.1-app');
   window.webContents.send('server-appearance-preferences', { largerText: true });
   window.webContents.send('discord-rpc-status', 'connected');
   await waitFor(() => document.documentElement.classList.contains('server-appearance-larger-text') &&

@@ -35,11 +35,11 @@ function detectPackageKind({
   rpmInstalled = hasRpmPackage
 }) {
   if (!isPackaged) return null;
-  if (platform === 'win32') return 'EXE';
-  if (env.APPIMAGE) return 'APP';
-  if (fileExists(DEB_PACKAGE_LIST)) return 'DEB';
-  if (rpmInstalled()) return 'RPM';
-  if (hasPacmanPackage(listDirectory)) return 'AUR';
+  if (platform === 'win32') return 'exe';
+  if (env.APPIMAGE) return 'app';
+  if (fileExists(DEB_PACKAGE_LIST)) return 'deb';
+  if (rpmInstalled()) return 'rpm';
+  if (hasPacmanPackage(listDirectory)) return 'aur';
   return null;
 }
 

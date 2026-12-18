@@ -24,22 +24,22 @@ test('development runs return no label', () => {
   assert.equal(detect({ isPackaged: false, env: { APPIMAGE: '/x.AppImage' } }), null);
 });
 
-test('packaged Windows runs are EXE without any file or environment marker', () => {
-  assert.equal(detect({ platform: 'win32' }), 'EXE');
-  assert.equal(detect({ platform: 'win32', env: { APPIMAGE: '/x.AppImage' } }), 'EXE');
+test('packaged Windows runs return the exe label without any file or environment marker', () => {
+  assert.equal(detect({ platform: 'win32' }), 'exe');
+  assert.equal(detect({ platform: 'win32', env: { APPIMAGE: '/x.AppImage' } }), 'exe');
 });
 
-test('AppImage runs are APP', () => {
-  assert.equal(detect({ env: { APPIMAGE: '/x.AppImage' } }), 'APP');
+test('AppImage runs return the app label', () => {
+  assert.equal(detect({ env: { APPIMAGE: '/x.AppImage' } }), 'app');
 });
 
-test('deb installs are DEB when the dpkg file list exists', () => {
+test('deb installs return the deb label when the dpkg file list exists', () => {
   const fileExists = path => path === '/var/lib/dpkg/info/droppedneedle-desktop.list';
-  assert.equal(detect({ fileExists }), 'DEB');
+  assert.equal(detect({ fileExists }), 'deb');
 });
 
-test('RPM installs are RPM when the package query succeeds', () => {
-  assert.equal(detect({ rpmInstalled: () => true }), 'RPM');
+test('RPM installs return the rpm label when the package query succeeds', () => {
+  assert.equal(detect({ rpmInstalled: () => true }), 'rpm');
 });
 
 test('RPM package query failures fall back to no label', () => {
@@ -48,9 +48,9 @@ test('RPM package query failures fall back to no label', () => {
   assert.equal(hasRpmPackage(() => { throw new Error('rpm unavailable'); }), false);
 });
 
-test('pacman installs are AUR for both package names', () => {
-  assert.equal(detect({ listDirectory: () => ['droppedneedle-desktop-1.6.0-1'] }), 'AUR');
-  assert.equal(detect({ listDirectory: () => ['droppedneedle-desktop-bin-1.6.0-1'] }), 'AUR');
+test('pacman installs return the aur label for both package names', () => {
+  assert.equal(detect({ listDirectory: () => ['droppedneedle-desktop-1.6.0-1'] }), 'aur');
+  assert.equal(detect({ listDirectory: () => ['droppedneedle-desktop-bin-1.6.0-1'] }), 'aur');
 });
 
 test('unrelated pacman entries are ignored', () => {
@@ -70,5 +70,5 @@ test('an unrecognized packaged layout returns no label', () => {
 
 test('AppImage takes precedence over later checks', () => {
   const fileExists = () => true;
-  assert.equal(detect({ env: { APPIMAGE: '/x.AppImage' }, fileExists }), 'APP');
+  assert.equal(detect({ env: { APPIMAGE: '/x.AppImage' }, fileExists }), 'app');
 });
