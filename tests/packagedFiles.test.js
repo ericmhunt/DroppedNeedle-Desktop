@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { checkAsar, inspectFinal, inspectionPlan, missingOutputs } = require('./packageInspection');
 const { formats, formatById, releaseFormats } = require('../distribution/catalog');
-const { resolveBuildPlan } = require('../distribution/build');
+const { mergeConfig, resolveBuildPlan } = require('../distribution/build');
 
 const ROOT = path.join(__dirname, '..');
 const EXCLUDED = ['RELEASE_NOTES.md', 'AGENTS.md', 'docs', 'distribution', 'packaging', 'tests'];
@@ -29,6 +29,15 @@ test('catalog controls build state, targets, release scope, and candidate inspec
   assert.deepEqual(releaseFormats().map(format => format.id), ['appimage', 'deb', 'windows', 'aur']);
   assert.equal(resolveBuildPlan('appimage').config.linux.target, 'AppImage');
   assert.equal(resolveBuildPlan('deb').config.linux.target, 'deb');
+  const rpmFormat = formatById('rpm');
+  const rpmConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'distribution/formats/rpm/electron-builder.json'), 'utf8'));
+  const rpm = mergeConfig(builderConfig, rpmConfig);
+  rpm.linux = { ...rpm.linux, target: rpmFormat.build.target };
+  assert.equal(rpmFormat.build.state, 'paused');
+  assert.equal(rpm.linux.category, 'Audio;AudioVideo');
+  assert.equal(rpm.linux.syncDesktopName, true);
+  assert.ok(rpm.rpm.depends.includes('alsa-lib'));
+  assert.ok(rpm.rpm.depends.includes('libsecret'));
   assert.equal(resolveBuildPlan('windows').config.win.target, 'nsis');
   assert.equal(resolveBuildPlan('aur').format.build.engine, 'makepkg');
   assert.ok(!inspectionPlan('deb', packageConfig.version).files.includes('dist/latest-linux.yml'));
@@ -39,6 +48,7 @@ test('catalog controls build state, targets, release scope, and candidate inspec
   assert.deepEqual(inspectionPlan('release', packageConfig.version).formats,
     releaseFormats().map(format => format.inspection.scope));
   assert.equal(packageConfig.scripts['build:deb'], 'node distribution/build.js deb');
+  assert.equal(packageConfig.scripts['build:rpm'], 'node distribution/build.js rpm');
 });
 
 test(`required package outputs exist (${scope})`, t => {

@@ -10,7 +10,7 @@ const { Readable } = require('node:stream');
 const { spawnSync } = require('node:child_process');
 const { gzipSync } = require('node:zlib');
 const { createHash } = require('node:crypto');
-const { DEB_APP_DIR, DEB_ASAR_PATH, DEB_DESKTOP_PATH, REQUIRED_APP_FILES, checkAsar, checkAsarBuffer, checkPackageMetadata, checkUpdateMetadata, inspectDebTar,
+const { DEB_APP_DIR, DEB_ASAR_PATH, DEB_DESKTOP_PATH, REQUIRED_APP_FILES, checkAsar, checkAsarBuffer, checkPackageMetadata, checkRpmMetadata, checkUpdateMetadata, inspectDebTar,
   inspectFinal, inspectionPlan, missingOutputs, sevenZipEntries, squashfsOffsets } = require('./packageInspection');
 const { formats, formatById, releaseFormats, outputFiles, expandVersion } = require('../distribution/catalog');
 
@@ -359,6 +359,8 @@ test('packaged ASAR and format metadata require the expected identity and versio
   const aurInfo = `pkgname = droppedneedle-desktop-bin\npkgver = ${version}-1\narch = x86_64\n`;
   assert.deepEqual(checkPackageMetadata(aurInfo, 'aur', version, `${version}-1`), []);
   assert.match(checkPackageMetadata(aurInfo + 'arch = x86_64\n', 'aur', version, `${version}-1`).join('\n'), /duplicate/);
+  assert.deepEqual(checkRpmMetadata(`droppedneedle-desktop\n${version}\n1\nx86_64\n`, version), []);
+  assert.match(checkRpmMetadata(`droppedneedle-desktop\n${version}\n1\narm64\n`, version).join('\n'), /architecture/);
 });
 
 test('update metadata checks selected filename, version, size and digest', () => {

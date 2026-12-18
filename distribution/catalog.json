@@ -1,4 +1,4 @@
 {
   "schemaVersion": 1,
-  "formats": ["appimage", "deb", "windows", "aur"]
+  "formats": ["appimage", "deb", "rpm", "windows", "aur"]
 }

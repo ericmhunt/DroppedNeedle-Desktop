@@ -12,6 +12,7 @@
     "build": "node distribution/build.js",
     "build:appimage": "node distribution/build.js appimage",
     "build:deb": "node distribution/build.js deb",
+    "build:rpm": "node distribution/build.js rpm",
     "build:win": "node distribution/build.js windows"
   },
   "devDependencies": {
