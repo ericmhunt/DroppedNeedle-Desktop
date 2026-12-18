@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -26,16 +26,16 @@
 
   <main class="center-container">
     <!-- Branding is kept separate from the setup form for responsive layout. -->
-    <section class="logo-title" aria-labelledby="page-title">
-      <img class="dn-logo" src="icon-launch.png" alt="DN">
-      <h1 id="page-title" class="main-title">DROPPEDNEEDLE</h1>
-      <div class="brand-rule" aria-hidden="true"></div>
-      <div id="brand-kicker" class="desktop-label">DESKTOP</div>
+    <section class="dn-auth__brand" aria-labelledby="page-title">
+      <img class="dn-auth__mark" src="icon-launch.png" alt="DN">
+      <h1 id="page-title" class="dn-auth__wordmark">DROPPEDNEEDLE</h1>
+      <div class="dn-auth__rule" aria-hidden="true"></div>
+      <div id="brand-kicker" class="dn-auth__kicker">DESKTOP</div>
     </section>
 
     <!-- Setup verifies the server first, then offers only its supported sign-in methods. -->
-    <section class="form-container" aria-label="Server setup and sign-in">
-      <div id="message" class="status-message" role="alert" aria-live="assertive">
+    <section class="form-container dn-auth-card__body dn-card-paper dn-card-torn" aria-label="Server setup and sign-in">
+      <div id="message" class="status-message dn-auth-card__error" role="alert" aria-live="assertive">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="12" y1="8" x2="12" y2="12"></line>
@@ -58,7 +58,7 @@
             >
             <div id="validation-message" class="validation-message" role="alert"></div>
           </div>
-          <button type="submit">VERIFY SERVER</button>
+          <button class="btn dn-btn-action" type="submit">VERIFY SERVER</button>
         </form>
       </div>
       <section id="login-step" class="login-step" aria-label="Server sign-in" hidden>
@@ -69,7 +69,7 @@
           </div>
           <button
             id="change-server"
-            class="change-server"
+            class="change-server btn dn-btn-ghost"
             type="button"
             aria-label="Change server address"
             title="Change server address"
@@ -127,7 +127,7 @@
                 >
                 <button
                   id="login-password-toggle"
-                  class="password-toggle"
+                  class="password-toggle btn dn-btn-paper"
                   type="button"
                   aria-label="Show password"
                   aria-pressed="false"
@@ -144,21 +144,21 @@
                 </button>
               </div>
             </div>
-            <button id="forgot-password" class="text-action" type="button" hidden>Forgot password?</button>
-            <button id="login-submit" type="submit">Sign in</button>
+            <button id="forgot-password" class="text-action btn dn-btn-ghost" type="button" hidden>Forgot password?</button>
+            <button id="login-submit" class="btn dn-btn-action" type="submit">Sign in</button>
           </form>
-          <button id="oidc-login" type="button" hidden>Continue with SSO</button>
+          <button id="oidc-login" class="btn dn-btn-action" type="button" hidden>Continue with SSO</button>
         </div>
         <section id="recovery-panel" class="recovery-panel" aria-labelledby="recovery-title" hidden>
-          <div class="recovery-title-row">
-            <span class="recovery-title-icon" aria-hidden="true">
+          <div class="recovery-title-row dn-auth-card__head">
+            <span class="recovery-title-icon dn-auth-card__tile" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                 <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path>
                 <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle>
               </svg>
             </span>
             <div class="recovery-intro">
-              <h2 id="recovery-title" class="step-title">Recover your local account</h2>
+              <h2 id="recovery-title" class="dn-auth-card__title">Recover your local account</h2>
               <p class="login-guidance">Enter the one-time code from your DroppedNeedle administrator.</p>
             </div>
           </div>
@@ -239,7 +239,7 @@
                 <span>I understand and want to continue over HTTP.</span>
               </label>
             </div>
-            <button id="recovery-submit" type="submit">Reset password</button>
+            <button id="recovery-submit" class="btn dn-btn-action" type="submit">Reset password</button>
           </form>
           <details class="owner-recovery">
             <summary>
@@ -257,7 +257,7 @@
               <p>Stop the server first (<code>docker compose stop droppedneedle</code>): the command refuses to run while it is up. Then run this from the folder with your compose file.</p>
               <div class="owner-command-row">
                 <code>docker compose run --rm droppedneedle droppedneedle-tool recovery-code YOUR_USERNAME</code>
-                <button id="copy-owner-recovery-command" class="owner-copy-button" type="button" aria-label="Copy the recovery command to the clipboard">
+                <button id="copy-owner-recovery-command" class="owner-copy-button btn dn-btn-neutral" type="button" aria-label="Copy the recovery command to the clipboard">
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <rect x="8" y="8" width="13" height="13" rx="2"></rect>
                     <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path>
@@ -270,7 +270,7 @@
               <p>The username is the DroppedNeedle one, which can differ from the name you have with a single sign-on provider. To see the admin usernames, run <code>docker compose run --rm droppedneedle droppedneedle-tool recovery-code --list-admins droppedneedle</code>. The <code>droppedneedle</code> immediately after <code>--rm</code> is the Compose service name; use yours if it differs.</p>
             </div>
           </details>
-          <button id="back-to-login" class="back-to-login" type="button">
+          <button id="back-to-login" class="back-to-login btn dn-btn-ghost" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="m14 5-7 7 7 7"></path>
               <path d="M7 12h13"></path>
