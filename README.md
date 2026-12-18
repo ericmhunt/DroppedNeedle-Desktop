@@ -41,7 +41,11 @@ Run `DroppedNeedle-Desktop-1.6.0.exe` and follow the installer prompts. The inst
 
 ## First launch and settings
 
-Enter a reachable `http://` or `https://` server URL and verify it. Sign in to your DroppedNeedle account with a local username and password, or with SSO when the server administrator has configured OIDC. **Forgot password?** accepts a one-time recovery code from a server administrator and resets the local password without signing you in. If all server administrators are locked out, a server owner with host access can use the owner recovery instructions shown in the launcher. Recovery and sign-in over HTTP require acknowledging that the connection is unencrypted. To change the server later, click the app name in the title bar. Discord Rich Presence can be turned on or off in Settings; Discord must be running in the same desktop session.
+Enter a reachable `http://` or `https://` server URL and verify it. Sign in to your DroppedNeedle account with a local username and password, or with SSO when the server administrator has configured OIDC. **Forgot password?** accepts a one-time recovery code from a server administrator and resets the local password without signing you in. If all server administrators are locked out, a server owner with host access can use the owner recovery instructions shown in the launcher. Recovery and sign-in over HTTP require acknowledging that the connection is unencrypted. To change the server later, click the app name in the title bar. Settings' Integrations section shows Discord's local IPC connection status and lets you turn Rich Presence on or off; Discord must be running in the same desktop session.
+
+Desktop Settings groups controls into **Server**, **Integrations**, and **About**. Server changes require verification; integration preferences save immediately. Switching sections keeps an unapplied server edit, while closing Settings discards it. These controls affect only the desktop app, not the server's settings. Supported appearance preferences from the active server also carry over to Settings.
+
+**About** loads the installed desktop version's release notes from GitHub; an internet connection is required. Links and images are available through **View full release on GitHub**.
 
 ## Troubleshooting
 
