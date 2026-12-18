@@ -19,6 +19,7 @@ const serverConfig = require('./serverConfig');
 const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 const { detectPackageKind } = require('./packageKind');
 const { createServerUrlVerifications } = require('./serverUrlVerifications');
+const { getOidcAuthorizeUrl, inspectOidcNavigation } = require('./oidcAuth');
 const {
   inspectServerResponse,
   describeRequestError,
@@ -305,6 +306,8 @@ async function getServerAuthProviders(rawUrl) {
       available: false,
       local: false,
       otherMethods: false,
+      oidc: false,
+      oidcAutoRedirect: false,
       passwordRecovery: false,
       minPasswordLength: null
     };
@@ -328,6 +331,8 @@ async function getServerAuthProviders(rawUrl) {
         available: false,
         local: false,
         otherMethods: false,
+        oidc: false,
+        oidcAutoRedirect: false,
         passwordRecovery: false,
         minPasswordLength: null
       };
@@ -343,6 +348,8 @@ async function getServerAuthProviders(rawUrl) {
       available: true,
       local: data.local,
       otherMethods: Boolean(data.plex || data.jellyfin || data.oidc),
+      oidc: data.oidc === true,
+      oidcAutoRedirect: data.oidc_auto_redirect === true,
       passwordRecovery: data.password_recovery !== false,
       minPasswordLength
     };
@@ -351,6 +358,8 @@ async function getServerAuthProviders(rawUrl) {
       available: false,
       local: false,
       otherMethods: false,
+      oidc: false,
+      oidcAutoRedirect: false,
       passwordRecovery: false,
       minPasswordLength: null
     };
@@ -388,6 +397,184 @@ async function readLimitedResponseText(response, maximumBytes) {
   }
 
   return Buffer.concat(chunks, totalBytes).toString('utf8');
+}
+
+let oidcLoginInProgress = false;
+
+function openOidcAuthenticationWindow(authorizeUrl, serverUrl, allowInsecureHttp) {
+  return new Promise(resolve => {
+    const authWindow = new BrowserWindow({
+      width: 520,
+      height: 700,
+      minWidth: 400,
+      minHeight: 500,
+      parent: mainWindow,
+      modal: true,
+      autoHideMenuBar: true,
+      title: 'Sign in with SSO',
+      webPreferences: {
+        session: electronSession.defaultSession,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    });
+
+    let completed = false;
+    let callbackStarted = false;
+    const timeout = setTimeout(() => {
+      finish({ success: false, message: 'SSO sign-in timed out. Try again.' });
+    }, 5 * 60 * 1000);
+
+    function finish(result) {
+      if (completed) return;
+      completed = true;
+      clearTimeout(timeout);
+      if (!authWindow.isDestroyed()) authWindow.close();
+      resolve(result);
+    }
+
+    function handleNavigation(event, navigationUrl) {
+      let destination;
+      try {
+        destination = new URL(navigationUrl);
+      } catch {
+        event.preventDefault();
+        finish({ success: false, message: 'SSO tried to open an unsupported address.' });
+        return;
+      }
+
+      if (destination.protocol === 'http:' && allowInsecureHttp !== true) {
+        event.preventDefault();
+        finish({
+          success: false,
+          insecureProvider: true,
+          message: 'The SSO provider uses an unencrypted HTTP connection. Acknowledge the risk before continuing.'
+        });
+        return;
+      }
+
+      const outcome = inspectOidcNavigation(navigationUrl, serverUrl, callbackStarted);
+      if (outcome.type === 'blocked') {
+        event.preventDefault();
+        finish({ success: false, message: 'SSO tried to open an unsupported address.' });
+      } else if (outcome.type === 'failure') {
+        event.preventDefault();
+        finish({ success: false, message: outcome.message });
+      } else if (outcome.type === 'success') {
+        event.preventDefault();
+        finish({ success: true });
+      } else if (outcome.type === 'callback') {
+        callbackStarted = true;
+      }
+    }
+
+    function handleCompletedNavigation(navigationUrl) {
+      const outcome = inspectOidcNavigation(navigationUrl, serverUrl, callbackStarted);
+      if (outcome.type === 'callback') callbackStarted = true;
+      else if (outcome.type === 'failure') finish({ success: false, message: outcome.message });
+      else if (outcome.type === 'success') finish({ success: true });
+    }
+
+    authWindow.webContents.on('will-navigate', handleNavigation);
+    authWindow.webContents.on('will-redirect', handleNavigation);
+    authWindow.webContents.on('did-navigate', (_event, navigationUrl) => {
+      handleCompletedNavigation(navigationUrl);
+    });
+    authWindow.webContents.on('did-navigate-in-page', (_event, navigationUrl, isMainFrame) => {
+      if (isMainFrame) handleCompletedNavigation(navigationUrl);
+    });
+    authWindow.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+      if (!isMainFrame || errorCode === -3) return;
+      finish({
+        success: false,
+        message: 'Unable to reach the SSO provider. Check the connection and try again.'
+      });
+    });
+    authWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    authWindow.once('closed', () => {
+      finish({ success: false, message: 'SSO sign-in was cancelled.' });
+    });
+    authWindow.loadURL(authorizeUrl).catch(() => {
+      finish({ success: false, message: 'Unable to start SSO sign-in.' });
+    });
+  });
+}
+
+async function authenticateServerWithOidc(rawUrl, allowInsecureHttp) {
+  if (oidcLoginInProgress) {
+    return { success: false, message: 'SSO sign-in is already in progress.' };
+  }
+
+  const authorizeApiUrl = getServerApiUrl(rawUrl, 'api/v3/auth/oidc/authorize');
+  if (!authorizeApiUrl) {
+    return { success: false, message: 'Verify the server URL before using SSO.' };
+  }
+  if (authorizeApiUrl.protocol === 'http:' && allowInsecureHttp !== true) {
+    return {
+      success: false,
+      message: 'Confirm that you understand this HTTP connection is not encrypted.'
+    };
+  }
+
+  oidcLoginInProgress = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await electronSession.defaultSession.fetch(authorizeApiUrl.toString(), {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      redirect: 'error',
+      signal: controller.signal
+    });
+
+    if (response.status === 403) {
+      await response.body?.cancel();
+      return { success: false, message: 'Complete first-admin setup before using SSO.' };
+    }
+    if (response.status === 503) {
+      await response.body?.cancel();
+      return { success: false, message: 'SSO is unavailable or not configured on this server.' };
+    }
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+      await response.body?.cancel();
+      return { success: false, message: 'The server could not start SSO sign-in.' };
+    }
+
+    const payload = JSON.parse(await readLimitedResponseText(response, 64 * 1024));
+    const authorizeUrl = getOidcAuthorizeUrl(payload?.authorize_url);
+    if (!authorizeUrl) {
+      return { success: false, message: 'The server returned an invalid SSO address.' };
+    }
+    if (new URL(authorizeUrl).protocol === 'http:' && allowInsecureHttp !== true) {
+      return {
+        success: false,
+        insecureProvider: true,
+        message: 'The SSO provider uses an unencrypted HTTP connection. Acknowledge the risk before continuing.'
+      };
+    }
+
+    clearTimeout(timeout);
+    const result = await openOidcAuthenticationWindow(authorizeUrl, rawUrl, allowInsecureHttp);
+    if (!result.success) return result;
+
+    selectAppearanceServer(rawUrl);
+    serverConfig.setServerUrl(rawUrl);
+    sendServerState();
+    return { success: true };
+  } catch {
+    return {
+      success: false,
+      message: controller.signal.aborted
+        ? 'The server took too long to start SSO.'
+        : 'Unable to start SSO sign-in.'
+    };
+  } finally {
+    clearTimeout(timeout);
+    oidcLoginInProgress = false;
+  }
 }
 
 async function authenticateServer(rawUrl, username, password, allowInsecureHttp) {
@@ -1481,6 +1668,24 @@ function registerIpcHandlers() {
       credentials.username,
       credentials.password,
       credentials.allowInsecureHttp
+    );
+    if (result.success) serverUrlVerifications.consume(event.sender, verification);
+    return result;
+  });
+
+  ipcMain.handle('login-server-oidc', async (event, request) => {
+    if (!isLaunchSender(event) || !request || typeof request !== 'object') {
+      throw new Error('Unauthorized SSO sign-in request.');
+    }
+
+    const verification = serverUrlVerifications.get(event.sender);
+    if (!verification || request.url !== verification.url) {
+      throw new Error('Verify the server URL before using SSO.');
+    }
+
+    const result = await authenticateServerWithOidc(
+      request.url,
+      request.allowInsecureHttp
     );
     if (result.success) serverUrlVerifications.consume(event.sender, verification);
     return result;
