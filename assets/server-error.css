@@ -34,35 +34,41 @@ body {
   animation: error-appear 0.65s ease both;
 }
 
-.error-eyebrow {
+.dn-lph__eyebrow {
   margin: 0 0 0.5rem;
   color: var(--color-base-content);
+  font-family: var(--font-mono);
   font-size: clamp(0.75rem, 1.6vw, 1rem);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.28em;
+  text-transform: uppercase;
 }
 
-.error-code {
+.dn-lph__title {
   margin: 0;
   color: var(--dn-title);
   font-family: var(--font-display);
   font-size: clamp(8rem, 24vw, 17rem);
   font-weight: 400;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.005em;
   line-height: 0.82;
+  text-transform: uppercase;
+  font-synthesis: none;
+  overflow-wrap: anywhere;
   text-shadow: 0 0 1.5rem color-mix(in oklab, var(--dn-title) 35%, transparent), 0 4px 24px rgba(0, 0, 0, 0.8);
 }
 
-.error-label {
+.dn-lph__sub {
   margin: 1.1rem 0 0;
   color: var(--color-base-content);
-  font-family: var(--font-display);
+  font-family: var(--font-mono);
   font-size: clamp(1.5rem, 4vw, 2.5rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
-.error-message {
+.dn-lph__lede {
   max-width: 37rem;
   margin: 0.8rem 0 0;
   color: var(--color-base-content);
@@ -81,53 +87,45 @@ body {
 .reset-server-button {
   position: relative;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.22rem;
-  width: min(27rem, 100%);
-  min-height: 4.25rem;
+  max-width: 100%;
+  min-height: 2.5rem;
   margin-top: 2rem;
   overflow: hidden;
-  padding: 0.75rem 1.2rem;
-  border: 1px solid var(--dn-action-edge);
-  border-radius: 0.45rem;
-  color: var(--dn-action-content);
-  background: var(--dn-action);
-  box-shadow: 0 0 1.2rem rgba(183, 243, 91, 0.26);
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-error);
+  border-radius: 0.5rem;
+  color: var(--color-error);
+  background: transparent;
   font-family: var(--font-sans);
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 0.875rem;
+  font-weight: 600;
   text-shadow: none;
+  user-select: none;
+  touch-action: none;
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+  transition: background 0.2s;
 }
 
 .reset-server-button::before {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: color-mix(in oklab, var(--dn-action) 68%, #fff);
+  background: color-mix(in oklab, var(--color-error) 35%, #121913);
   content: '';
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 2s linear;
 }
 
-.reset-server-button:hover {
-  background: color-mix(in oklab, var(--dn-action), #fff 8%);
-  box-shadow: 0 0 1.5rem rgba(183, 243, 91, 0.55);
-  transform: translateY(-1px);
-}
-
-.reset-server-button:active {
-  transform: translateY(1px);
+.reset-server-button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-error) 12%, #121913);
 }
 
 .reset-server-button:focus-visible {
-  outline: 3px solid var(--white);
+  outline: 3px solid var(--color-error);
   outline-offset: 4px;
 }
 
@@ -136,8 +134,9 @@ body {
 }
 
 .reset-server-button.is-reset-complete {
+  color: var(--white);
+  background: color-mix(in oklab, var(--color-error) 35%, #121913);
   cursor: wait;
-  opacity: 0.8;
 }
 
 .reset-server-button:disabled {
@@ -219,6 +218,7 @@ body.is-recovering .error-screen {
 
 @media (prefers-reduced-motion: reduce) {
   .error-screen,
+  .error-content,
   .reset-server-button,
   .reset-server-button::before {
     animation-duration: 0.01ms;

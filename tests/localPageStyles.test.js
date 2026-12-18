@@ -11,44 +11,40 @@ function read(relativePath) {
   return fs.readFileSync(path.join(root, relativePath), 'utf8');
 }
 
-test('launcher includes local theme variables and component tags', () => {
+test('launcher auth components have local styles and retain interactive states', () => {
   const html = read('assets/launch.html');
   const css = read('assets/launch.css');
 
-  assert.match(html, /<html[^>]+data-theme="dark"/);
-  assert.match(html, /class="logo-title dn-lph dn-lph--compact"/);
-  assert.match(html, /class="main-title dn-lph__title"/);
-  assert.match(html, /class="form-container card dn-card-paper dn-card-torn"/);
-  assert.match(html, /class="[^"]*\bbtn\b[^"]*\bdn-btn-action\b[^"]*"/);
-
-  for (const variable of [
-    '--font-sans',
-    '--font-mono',
-    '--font-display',
-    '--dn-action',
-    '--dn-paper',
-    '--dn-paper-content',
+  for (const className of [
+    'dn-auth__brand',
+    'dn-auth__wordmark',
+    'dn-auth__kicker',
+    'dn-auth-card__body',
+    'dn-auth-card__error',
+    'dn-auth-card__title',
+    'dn-card-paper',
+    'dn-card-torn',
   ]) {
-    assert.match(css, new RegExp(`${variable}:`));
+    assert.match(html, new RegExp(`class="[^"]*\\b${className}\\b`));
+    assert.match(css, new RegExp(`\\.${className}\\s*\\{[^}]*:[^}]+\\}`, 's'));
   }
+  assert.match(css, /\.status-message\.is-visible\s*\{[^}]*display:\s*flex/s);
+  assert.match(css, /\.password-field:focus-within\s*\{[^}]*outline:/s);
+  assert.match(css, /:where\(\.btn\.dn-btn-action\)\s*\{[^}]*background:\s*var\(--dn-action\)/s);
+  assert.match(css, /\.dn-card-paper\s+\.btn\.dn-btn-action\s*\{[^}]*border:\s*2px solid var\(--dn-paper-content\)/s);
 });
 
-test('502 page includes local theme variables and component tags', () => {
+test('server error components have local styles and preserve hold feedback', () => {
   const html = read('assets/server-error.html');
   const css = read('assets/server-error.css');
 
-  assert.match(html, /<html[^>]+data-theme="dark"/);
-  assert.match(html, /class="error-content dn-lph dn-lph--compact"/);
-  assert.match(html, /class="error-code dn-lph__title"/);
-  assert.match(html, /class="reset-server-button btn dn-btn-action"/);
-
-  for (const variable of [
-    '--font-sans',
-    '--font-display',
-    '--dn-action',
-    '--dn-title',
-    '--dn-muted',
-  ]) {
-    assert.match(css, new RegExp(`${variable}:|var\\(${variable}`));
+  for (const className of ['dn-lph__eyebrow', 'dn-lph__title', 'dn-lph__sub', 'dn-lph__lede']) {
+    assert.match(html, new RegExp(`class="[^"]*\\b${className}\\b`));
+    assert.match(css, new RegExp(`\\.${className}\\s*\\{[^}]*:[^}]+\\}`, 's'));
   }
+  assert.match(html, /Hold to reset server URL/);
+  assert.match(css, /\.reset-server-button\s*\{[^}]*border:\s*1px solid var\(--color-error\);[^}]*color:\s*var\(--color-error\);[^}]*background:\s*transparent/s);
+  assert.match(css, /\.reset-server-button:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--color-error\)/s);
+  assert.match(css, /\.reset-server-button\.is-holding::before\s*\{[^}]*transform:\s*scaleX\(1\)/s);
+  assert.match(css, /body\.is-recovering[\s\S]*?\.error-screen\s*\{[^}]*opacity:\s*0/s);
 });

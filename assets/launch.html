@@ -26,16 +26,16 @@
 
   <main class="center-container">
     <!-- Branding is kept separate from the setup form for responsive layout. -->
-    <section class="logo-title dn-lph dn-lph--compact" aria-labelledby="page-title">
-      <img class="dn-logo" src="icon-launch.png" alt="DN">
-      <h1 id="page-title" class="main-title dn-lph__title">DROPPEDNEEDLE</h1>
-      <div class="brand-rule dn-lph__rule" aria-hidden="true"></div>
-      <div id="brand-kicker" class="desktop-label dn-lph__eyebrow">DESKTOP</div>
+    <section class="dn-auth__brand" aria-labelledby="page-title">
+      <img class="dn-auth__mark" src="icon-launch.png" alt="DN">
+      <h1 id="page-title" class="dn-auth__wordmark">DROPPEDNEEDLE</h1>
+      <div class="dn-auth__rule" aria-hidden="true"></div>
+      <div id="brand-kicker" class="dn-auth__kicker">DESKTOP</div>
     </section>
 
     <!-- Setup verifies the server first, then offers only its supported sign-in methods. -->
-    <section class="form-container card dn-card-paper dn-card-torn" aria-label="Server setup and sign-in">
-      <div id="message" class="status-message alert alert-error" role="alert" aria-live="assertive">
+    <section class="form-container dn-auth-card__body dn-card-paper dn-card-torn" aria-label="Server setup and sign-in">
+      <div id="message" class="status-message dn-auth-card__error" role="alert" aria-live="assertive">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="12" y1="8" x2="12" y2="12"></line>
@@ -120,7 +120,7 @@
                 >
                 <button
                   id="login-password-toggle"
-                  class="password-toggle btn dn-btn-ghost"
+                  class="password-toggle btn dn-btn-paper"
                   type="button"
                   aria-label="Show password"
                   aria-pressed="false"
@@ -149,15 +149,15 @@
           </form>
         </div>
         <section id="recovery-panel" class="recovery-panel" aria-labelledby="recovery-title" hidden>
-          <div class="recovery-title-row">
-            <span class="recovery-title-icon" aria-hidden="true">
+          <div class="recovery-title-row dn-auth-card__head">
+            <span class="recovery-title-icon dn-auth-card__tile" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                 <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path>
                 <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle>
               </svg>
             </span>
             <div class="recovery-intro">
-              <h2 id="recovery-title" class="step-title">Recover your local account</h2>
+              <h2 id="recovery-title" class="dn-auth-card__title">Recover your local account</h2>
               <p class="login-guidance">Enter the one-time code from your DroppedNeedle administrator.</p>
             </div>
           </div>

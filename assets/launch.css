@@ -4,6 +4,7 @@
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --color-base-100: #090e0b;
   --color-base-content: #f3f5ef;
   --color-error: #ff837a;
   --color-error-content: #121a12;
@@ -14,6 +15,7 @@
   --dn-action-edge: #b8ef64;
   --dn-paper: #f6f3e8;
   --dn-paper-content: #142016;
+  --dn-paper-tile: #142016;
   --dn-paper-border: #c9d1c4;
   --dn-paper-white: #fffdf5;
   --dn-paper-warning: #855000;
@@ -21,7 +23,7 @@
   --dn-edge: #627662;
   --dn-line: #4d604d;
 
-  --ink: var(--dn-mat, #090e0b);
+  --ink: var(--color-base-100);
   --paper: var(--dn-paper);
   --lime: var(--dn-action);
   --white: var(--color-base-content);
@@ -160,39 +162,47 @@ html.server-appearance-square-corners input {
 }
 
 /* Brand mark and title form the launch-page header. */
-.logo-title {
+.dn-auth__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
   margin-bottom: 2.25rem;
   text-align: center;
 }
 
-.dn-logo {
+.dn-auth__mark {
   display: block;
   width: auto;
   height: clamp(2.25rem, 5vw, 2.75rem);
   margin: 0 auto 0.875rem;
 }
 
-.main-title {
+.dn-auth__wordmark {
   margin: 0;
+  max-width: 100%;
   color: var(--white);
-  font-family: 'Anton', Impact, sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(2.5rem, 12.5vw, 4.25rem);
   font-weight: 400;
   letter-spacing: 0.02em;
   line-height: 0.9;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
-.brand-rule {
+.dn-auth__rule {
   width: 4.5rem;
   height: 0.25rem;
   margin: 0.875rem auto 0.75rem;
-  background: var(--lime);
+  background: var(--dn-title);
 }
 
-.desktop-label {
+.dn-auth__kicker {
   margin: 0;
   color: var(--lime);
-  font-family: 'Anton', Impact, sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(0.8125rem, 1.45vw, 1rem);
   font-weight: 400;
   letter-spacing: 0.4em;
@@ -237,21 +247,12 @@ html.server-appearance-square-corners input {
 }
 
 /* The paper card uses the same torn-stock edge and drop shadow as web sign-in. */
-.form-container {
+.dn-card-torn {
   --tear: 0.75rem;
   --tear-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cpath d='M0 12L0 1L9 2.9L13 5.7L19 3.1L27 5.9L33 5.4L40 6.3L44 3.4L51 5.5L54 5.4L60 7L68 1.8L74 7L81 5.2L87 6.9L95 3.4L100 6.4L105 2L110 3.8L115 7.1L121 5.7L129 1.4L134 4.6L140 3.7L144 6.9L147 3.4L152 5.3L161 4.3L165 3.6L170 3.4L176 3.2L182 5L186 6.9L192 6.6L199 5.1L205 4.3L212 7.1L217 5.6L222 4.8L227 3.1L232 6.2L240 1L240 12Z'/%3E%3C/svg%3E");
   --tear-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cpath d='M0 0L0 11L9 9.1L13 6.3L19 8.9L27 6.1L33 6.6L40 5.7L44 8.6L51 6.5L54 6.6L60 5L68 10.2L74 5L81 6.8L87 5.1L95 8.6L100 5.6L105 10L110 8.2L115 4.9L121 6.3L129 10.6L134 7.4L140 8.3L144 5.1L147 8.6L152 6.7L161 7.7L165 8.4L170 8.6L176 8.8L182 7L186 5.1L192 5.4L199 6.9L205 7.7L212 4.9L217 6.4L222 7.2L227 8.9L232 5.8L240 11L240 0Z'/%3E%3C/svg%3E");
-  width: min(27rem, calc(100vw - 2rem));
-  padding: 2.25rem 2.25rem 2.5rem;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 1.125rem;
-  border: 1px solid var(--paper-border);
+  border: 0;
   border-radius: 0.25rem;
-  color: var(--paper-content);
-  background: var(--paper);
-  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.45));
   mask-image: var(--tear-top), linear-gradient(#000 0 0), var(--tear-bottom);
   mask-position: 0 0, 0 calc(var(--tear) - 1px), 0 100%;
   mask-size: 15rem var(--tear), 100% calc(100% - var(--tear) - var(--tear) + 2px), 15rem var(--tear);
@@ -260,6 +261,21 @@ html.server-appearance-square-corners input {
   -webkit-mask-position: 0 0, 0 calc(var(--tear) - 1px), 0 100%;
   -webkit-mask-size: 15rem var(--tear), 100% calc(100% - var(--tear) - var(--tear) + 2px), 15rem var(--tear);
   -webkit-mask-repeat: repeat-x, no-repeat, repeat-x;
+}
+
+.dn-card-paper {
+  color: var(--dn-paper-content);
+  background: var(--dn-paper);
+}
+
+.dn-auth-card__body {
+  width: min(27rem, calc(100vw - 2rem));
+  padding: 2.25rem 2.25rem 2.5rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.45));
 }
 
 .form-container:has(#recovery-panel:not([hidden])) {
@@ -422,7 +438,7 @@ input[type='password'].is-invalid {
   display: block;
 }
 
-.status-message {
+.dn-auth-card__error {
   display: none;
   align-items: center;
   gap: 0.625rem;
@@ -461,7 +477,7 @@ input[type='password'].is-invalid {
 }
 
 /* Primary form action styling. */
-button {
+:where(.btn) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -469,11 +485,11 @@ button {
   min-height: 2.875rem;
   margin-top: 0;
   padding: 0 1.25rem;
-  border: 1px solid var(--paper-content);
+  border: 1px solid var(--dn-edge);
   border-radius: 0.625rem;
-  color: #121a12;
-  background: var(--lime);
-  font-family: 'Anton', Impact, sans-serif;
+  color: var(--color-base-content);
+  background: #121913;
+  font-family: var(--font-display);
   font-size: 1.1875rem;
   font-weight: 400;
   line-height: 1;
@@ -481,6 +497,27 @@ button {
   text-transform: uppercase;
   cursor: pointer;
   transition: background-color 0.15s, transform 0.15s;
+}
+
+:where(.btn.dn-btn-action) {
+  border-color: var(--dn-action-edge);
+  color: var(--dn-action-content);
+  background: var(--dn-action);
+}
+
+.dn-card-paper .btn.dn-btn-action {
+  border: 2px solid var(--dn-paper-content);
+}
+
+:where(.btn.dn-btn-ghost) {
+  border-color: transparent;
+  background: transparent;
+}
+
+:where(.btn.dn-btn-paper) {
+  border-color: var(--dn-paper-content);
+  color: var(--dn-paper-content);
+  background: var(--dn-paper-white);
 }
 
 #url-form > button {
@@ -492,8 +529,8 @@ button {
   padding-block: 0;
 }
 
-button:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--lime), #000 9%);
+.dn-btn-action:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--dn-action), #000 9%);
   box-shadow: none;
   transform: translateY(-1px);
 }
@@ -600,14 +637,14 @@ summary:focus-visible {
   line-height: 1.45;
 }
 
-.recovery-title-row {
+.dn-auth-card__head {
   display: flex;
   align-items: flex-start;
   gap: 0.875rem;
   margin-bottom: 1.5rem;
 }
 
-.recovery-title-icon {
+.dn-auth-card__tile {
   display: grid;
   flex: 0 0 3rem;
   width: 3rem;
@@ -615,7 +652,7 @@ summary:focus-visible {
   place-items: center;
   border-radius: 0.5rem;
   color: var(--lime);
-  background: #0b3021;
+  background: var(--dn-paper-tile);
 }
 
 .recovery-title-icon svg {
@@ -637,11 +674,11 @@ summary:focus-visible {
   margin: 0.35rem 0 0;
 }
 
-.step-title {
+.dn-auth-card__title {
   margin: 0;
   color: var(--paper-content);
-  font-family: 'Anton', Impact, sans-serif;
-  font-size: 1.625rem;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
   font-weight: 400;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -962,16 +999,21 @@ summary:focus-visible {
     padding: 5.5rem 1rem 2.5rem;
   }
 
-  .logo-title {
+  .dn-auth__brand {
     margin-bottom: 1.75rem;
   }
 
-  .dn-logo {
+  .dn-auth__mark {
     height: 2.25rem;
   }
 
-  .form-container {
+  .dn-auth-card__body {
+    gap: 1rem;
     padding: 1.75rem 1.25rem 2rem;
+  }
+
+  .dn-auth-card__title {
+    font-size: 1.5rem;
   }
 
   .owner-recovery-content {

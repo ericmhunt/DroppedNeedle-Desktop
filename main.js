@@ -378,10 +378,16 @@ async function authenticateServer(rawUrl, username, password, allowInsecureHttp)
   }
 
   const providers = await getServerAuthProviders(rawUrl);
-  if (!providers.available || !providers.local) {
+  if (!providers.available) {
     return {
       success: false,
-      message: 'Password sign-in is unavailable. Use the server sign-in page instead.'
+      message: 'Unable to reach the server or confirm sign-in options. Check that it is online and try again.'
+    };
+  }
+  if (!providers.local) {
+    return {
+      success: false,
+      message: 'Password sign-in is disabled for this server. Contact your server administrator.'
     };
   }
 
@@ -409,12 +415,16 @@ async function authenticateServer(rawUrl, username, password, allowInsecureHttp)
       await response.body?.cancel();
       return {
         success: false,
-        message: 'Password sign-in is disabled for this server. Use its sign-in page.'
+        message: 'Password sign-in is disabled for this server. Contact your server administrator.'
       };
     }
     if (response.status === 429) {
       await response.body?.cancel();
       return { success: false, message: 'Too many sign-in attempts. Wait and try again.' };
+    }
+    if ([502, 503, 504].includes(response.status)) {
+      await response.body?.cancel();
+      return { success: false, message: 'The server is unavailable. Check that it is online and try again.' };
     }
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
       await response.body?.cancel();
@@ -435,7 +445,7 @@ async function authenticateServer(rawUrl, username, password, allowInsecureHttp)
       success: false,
       message: controller.signal.aborted
         ? 'The server took too long to respond.'
-        : 'Unable to sign in to that server.'
+        : 'Unable to reach the server or complete sign-in. Check that it is online and try again.'
     };
   } finally {
     clearTimeout(timeout);
@@ -468,17 +478,23 @@ async function resetServerPassword(rawUrl, username, recoveryCode, newPassword, 
   }
 
   const providers = await getServerAuthProviders(rawUrl);
-  if (!providers.available || !providers.local) {
+  if (!providers.available) {
     return {
       success: false,
-      message: 'Local password recovery is unavailable. Use the server sign-in page.'
+      message: 'Unable to reach the server or confirm recovery options. Check that it is online and try again.'
+    };
+  }
+  if (!providers.local) {
+    return {
+      success: false,
+      message: 'Local password recovery is unavailable. Contact your server administrator.'
     };
   }
   if (providers.passwordRecovery === false) {
     return {
       success: false,
       unsupported: true,
-      message: 'This server does not support password recovery. Use its sign-in page.'
+      message: 'This server does not support password recovery. Contact your server administrator.'
     };
   }
   if (providers.minPasswordLength && newPassword.length < providers.minPasswordLength) {
@@ -519,7 +535,7 @@ async function resetServerPassword(rawUrl, username, recoveryCode, newPassword, 
       return {
         success: false,
         unsupported: true,
-        message: 'This server does not support password recovery. Use its sign-in page.'
+        message: 'This server does not support password recovery. Contact your server administrator.'
       };
     }
     if (response.status === 400 || response.status === 401 || response.status === 422) {
@@ -532,7 +548,7 @@ async function resetServerPassword(rawUrl, username, recoveryCode, newPassword, 
       return {
         success: false,
         unsupported: true,
-        message: 'Password recovery is disabled for this server. Use its sign-in page.'
+        message: 'Password recovery is disabled for this server. Contact your server administrator.'
       };
     }
     if (response.status === 429) {

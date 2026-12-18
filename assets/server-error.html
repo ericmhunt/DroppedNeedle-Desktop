@@ -10,7 +10,7 @@
   <title>Server unavailable - DroppedNeedle Desktop</title>
   <link rel="stylesheet" href="launch.css">
   <link rel="stylesheet" href="server-error.css">
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;800&family=Oswald:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;800&display=swap" rel="stylesheet">
 </head>
 <body>
   <video id="bg-video-a" class="background-video" muted playsinline aria-hidden="true"></video>
@@ -20,7 +20,7 @@
 
   <main class="error-screen">
 
-    <section class="error-content dn-lph dn-lph--compact" aria-labelledby="error-label">
+    <section class="error-content" aria-labelledby="error-label">
       <p class="error-eyebrow dn-lph__eyebrow">SERVER CONNECTION LOST</p>
       <p id="error-code" class="error-code dn-lph__title" aria-label="HTTP 502">502</p>
       <h1 id="error-label" class="error-label dn-lph__sub">BAD GATEWAY</h1>
@@ -33,11 +33,11 @@
 
       <button
         id="reset-server-button"
-        class="reset-server-button btn dn-btn-action"
+        class="reset-server-button"
         type="button"
         aria-label="Hold to reset the saved server URL"
       >
-        <span class="reset-title">HOLD TO RESET SERVER URL</span>
+        <span class="reset-title">Hold to reset server URL</span>
       </button>
       <p id="reset-status" class="reset-status" role="status" aria-live="polite"></p>
     </section>
