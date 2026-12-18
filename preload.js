@@ -67,6 +67,26 @@ window.addEventListener('DOMContentLoaded', () => {
     [data-part="sidebar"] li:has(> button[aria-label="Search"]) + .dn-rail__rule {
       display: none !important;
     }
+
+    .dn-album-hero__sleeve img { cursor: zoom-in; }
+    .dn-album-hero__sleeve img:focus-visible { outline: 3px solid #b7f35b; outline-offset: 3px; }
+    dialog[data-dn-desktop-artwork]::backdrop { background: transparent; }
+    dialog[data-dn-desktop-artwork][open] {
+      position: fixed !important; inset: 0 !important; box-sizing: border-box !important;
+      display: grid !important; place-items: center !important;
+      width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+      margin: 0 !important; padding: 0 !important; border: 0 !important;
+      background: rgba(9, 14, 11, 0.62) !important;
+    }
+    dialog[data-dn-desktop-artwork] > div { position: relative !important; }
+    dialog[data-dn-desktop-artwork] img {
+      display: block !important; width: min(86vw, 82vh, 900px) !important;
+      height: auto !important; max-width: none !important; max-height: 82vh !important;
+      object-fit: contain !important; box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.55) !important;
+    }
+    dialog[data-dn-desktop-artwork] button {
+      position: absolute !important; top: 0.5rem !important; right: 0.5rem !important;
+    }
   `);
 });
 
@@ -106,10 +126,108 @@ function handleExternalLink(event) {
   ipcRenderer.send('open-external-url', parsedUrl.toString());
 }
 
+function setupAlbumArtworkPreview() {
+  const coverSelector = '.dn-album-hero__sleeve img';
+  let preview = null;
+  let sourceCover = null;
+
+  const prepareCover = cover => {
+    if (cover.parentElement?.closest('a, button, [role="button"]')) return;
+    if (!cover.hasAttribute('tabindex')) cover.setAttribute('tabindex', '0');
+    if (!cover.hasAttribute('role')) cover.setAttribute('role', 'button');
+    if (!cover.hasAttribute('aria-label')) {
+      cover.setAttribute('aria-label', 'Enlarge album artwork');
+    }
+  };
+
+  document.querySelectorAll(coverSelector).forEach(prepareCover);
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (node.matches(coverSelector)) prepareCover(node);
+        node.querySelectorAll(coverSelector).forEach(prepareCover);
+      }
+    }
+    if (preview && !document.contains(sourceCover)) preview.close();
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
+  const openPreview = cover => {
+    const src = cover.currentSrc || cover.src;
+    if (preview || !src || !cover.naturalWidth) return false;
+
+    sourceCover = cover;
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('data-dn-desktop-artwork', '');
+    dialog.setAttribute('aria-label', 'Enlarged album artwork');
+
+    const content = document.createElement('div');
+    const image = document.createElement('img');
+    const url = new URL(src);
+    if (url.searchParams.has('size')) {
+      url.searchParams.set('size', '1200');
+      image.addEventListener('error', () => { image.src = src; }, { once: true });
+      image.src = url.toString();
+    } else {
+      image.src = src;
+    }
+    image.alt = cover.alt || 'Album artwork';
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'btn dn-btn-neutral dn-btn-md btn-circle';
+    closeButton.setAttribute('data-part', 'button');
+    closeButton.setAttribute('aria-label', 'Close enlarged artwork');
+    closeButton.setAttribute('title', 'Close enlarged artwork');
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [name, value] of Object.entries({
+      width: '20', height: '20', viewBox: '0 0 24 24', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round',
+      'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    })) icon.setAttribute(name, value);
+    for (const coordinates of [['18', '6', '6', '18'], ['6', '6', '18', '18']]) {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      ['x1', 'y1', 'x2', 'y2'].forEach((name, index) => line.setAttribute(name, coordinates[index]));
+      icon.append(line);
+    }
+    closeButton.append(icon);
+    closeButton.addEventListener('click', () => dialog.close());
+    content.append(image, closeButton);
+    dialog.append(content);
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      preview = null;
+      if (document.contains(cover)) cover.focus();
+      sourceCover = null;
+    }, { once: true });
+    document.body.append(dialog);
+    preview = dialog;
+    dialog.showModal();
+    closeButton.focus();
+    return true;
+  };
+
+  const activateCover = event => {
+    const cover = event.target?.closest?.(coverSelector);
+    if (!cover || cover.parentElement?.closest('a, button, [role="button"]')) return;
+    if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+    if (openPreview(cover)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
+  window.addEventListener('click', activateCover, true);
+  window.addEventListener('keydown', activateCover, true);
+}
+
 // MediaSession and appearance are sampled without applying styles to remote content.
 window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
+  setupAlbumArtworkPreview();
 
   const fontSizeProbe = document.createElement('span');
   fontSizeProbe.setAttribute('aria-hidden', 'true');
