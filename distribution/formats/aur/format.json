@@ -1,7 +1,7 @@
 {
   "id": "aur",
   "name": "AUR package",
-  "distribution": "local",
+  "distribution": "public",
   "build": {
     "state": "enabled",
     "engine": "makepkg"
