@@ -1,0 +1,25 @@
+{
+  "linux": {
+    "category": "Audio;AudioVideo",
+    "maintainer": "Eric Hunt <erichunt@outlook.com>",
+    "icon": "packaging/linux/icons",
+    "syncDesktopName": true
+  },
+  "rpm": {
+    "depends": [
+      "gtk3",
+      "libnotify",
+      "nss",
+      "libXScrnSaver",
+      "(libXtst or libXtst6)",
+      "xdg-utils",
+      "at-spi2-core",
+      "(libuuid or libuuid1)",
+      "alsa-lib",
+      "libsecret"
+    ],
+    "fpm": [
+      "packaging/linux/metainfo/io.github.ericmhunt.droppedneedle-desktop.metainfo.xml=/usr/share/metainfo/io.github.ericmhunt.droppedneedle-desktop.metainfo.xml"
+    ]
+  }
+}

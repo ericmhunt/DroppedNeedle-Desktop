@@ -1,0 +1,24 @@
+{
+  "id": "rpm",
+  "name": "RPM",
+  "distribution": "public",
+  "build": {
+    "state": "paused",
+    "engine": "electron-builder",
+    "platform": "linux",
+    "target": "rpm",
+    "config": "electron-builder.json"
+  },
+  "artifacts": {
+    "primary": "dist/DroppedNeedle-Desktop-{version}.rpm",
+    "related": [],
+    "manifests": []
+  },
+  "inspection": {
+    "scope": "rpm",
+    "parser": "rpm",
+    "intermediateAsar": "linux"
+  },
+  "vm": "fedora",
+  "guide": "docs/project/distribution/formats/rpm.md"
+}

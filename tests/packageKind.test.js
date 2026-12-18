@@ -5,6 +5,7 @@ const { detectPackageKind } = require('../packageKind');
 // Injected fakes keep the tests independent of the host.
 const NO_FILES = () => false;
 const NO_PACMAN = () => [];
+const NO_RPM = () => false;
 
 function detect(overrides = {}) {
   return detectPackageKind({
@@ -13,6 +14,7 @@ function detect(overrides = {}) {
     env: {},
     fileExists: NO_FILES,
     listDirectory: NO_PACMAN,
+    rpmInstalled: NO_RPM,
     ...overrides
   });
 }
@@ -34,6 +36,16 @@ test('AppImage runs are APP', () => {
 test('deb installs are DEB when the dpkg file list exists', () => {
   const fileExists = path => path === '/var/lib/dpkg/info/droppedneedle-desktop.list';
   assert.equal(detect({ fileExists }), 'DEB');
+});
+
+test('RPM installs are RPM when the package query succeeds', () => {
+  assert.equal(detect({ rpmInstalled: () => true }), 'RPM');
+});
+
+test('RPM package query failures fall back to no label', () => {
+  const { hasRpmPackage } = require('../packageKind');
+  assert.equal(hasRpmPackage(() => ({ status: 1 })), false);
+  assert.equal(hasRpmPackage(() => { throw new Error('rpm unavailable'); }), false);
 });
 
 test('pacman installs are AUR for both package names', () => {

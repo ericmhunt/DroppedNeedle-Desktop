@@ -14,6 +14,7 @@ const { formats: PACKAGE_FORMATS, formatById, releaseFormats, outputFiles, expan
 const DEB_APP_DIR = 'opt/DroppedNeedle Desktop';
 const DEB_ASAR_PATH = `${DEB_APP_DIR}/resources/app.asar`;
 const DEB_DESKTOP_PATH = 'usr/share/applications/io.github.ericmhunt.droppedneedle-desktop.desktop';
+const RPM_ASAR_PATH = DEB_ASAR_PATH;
 const REQUIRED_APP_FILES = [
   'ipcSenders.js', 'linuxDesktopIntegration.js', 'local-preload.js', 'oidcAuth.js', 'packageKind.js', 'preload.js',
   'serverConfig.js', 'serverVerification.js', 'shell-preload.js',
@@ -246,6 +247,17 @@ function checkPackageMetadata(text, format, version, pkgver) {
       !(fields.Version?.startsWith(`${version}-`) && /^[A-Za-z0-9.+~]+$/.test(fields.Version.slice(version.length + 1)))) {
     errors.push('deb metadata Version mismatch or missing');
   }
+  return errors;
+}
+
+function checkRpmMetadata(text, version) {
+  const [name, packageVersion, release, architecture, ...extra] = text.split(/\r?\n/);
+  const errors = [];
+  if (name !== 'droppedneedle-desktop') errors.push('rpm metadata name mismatch or missing');
+  if (packageVersion !== version) errors.push('rpm metadata version mismatch or missing');
+  if (!release || !/^[A-Za-z0-9._+~]+$/.test(release)) errors.push('rpm metadata release mismatch or missing');
+  if (architecture !== 'x86_64') errors.push('rpm metadata architecture mismatch or missing');
+  if (extra.some(value => value !== '')) errors.push('unexpected rpm metadata fields');
   return errors;
 }
 
@@ -674,6 +686,34 @@ async function inspectAur(file, scratch, excluded, version, run = command) {
   }), scratch);
 }
 
+async function inspectRpm(file, scratch, excluded, version, run = command) {
+  const metadata = (await readTool('rpm', [
+    '-qp', '--queryformat', '%{NAME}\\n%{VERSION}\\n%{RELEASE}\\n%{ARCH}\\n', file
+  ], scratch, 4096, run)).toString('utf8');
+  const errors = checkRpmMetadata(metadata, version);
+
+  const members = (await readTool('rpm', ['-qlp', file], scratch, 8 * 1024 * 1024, run))
+    .toString('utf8').split(/\r?\n/).filter(Boolean);
+  const normalized = members.map(name => name.startsWith('/') ? name.slice(1) : name);
+  if (normalized.some(name => !name || name.split('/').includes('..'))) throw new Error('invalid RPM payload path');
+  for (const name of normalized) {
+    if (projectTestPath(name)) errors.push(`${name} leaked into ${file}`);
+  }
+  if (normalized.filter(name => name === RPM_ASAR_PATH).length !== 1) {
+    throw new Error(`expected exactly one packaged app.asar at ${RPM_ASAR_PATH}`);
+  }
+
+  const archive = path.join(scratch, 'payload.cpio');
+  await run('rpm2cpio', [file], stream => storeStream(stream, archive, MAX_TAR_BYTES), scratch);
+  const cpioMembers = (await readTool('cpio', ['-it', '--quiet', '-F', archive], scratch, 8 * 1024 * 1024, run))
+    .toString('utf8').split(/\r?\n/).filter(Boolean);
+  const asars = cpioMembers.filter(name => name.replace(/^\.\//, '').replace(/^\/+/, '') === RPM_ASAR_PATH);
+  if (asars.length !== 1) throw new Error(`expected exactly one RPM payload app.asar; found ${asars.length}`);
+  const data = await readTool('cpio', ['-i', '--quiet', '--to-stdout', '-F', archive, asars[0]], scratch, MAX_ASAR_SIZE, run);
+  errors.push(...checkAsarBuffer(data, `${file}:${asars[0]}`, excluded, version));
+  return errors;
+}
+
 function readAt(fd, size, offset) {
   const data = Buffer.alloc(size);
   let count = 0;
@@ -939,6 +979,7 @@ async function inspectFinal(format, root, version, excluded, run = command) {
       if (parser === 'deb') return inspectArDeb(file, scratch, excluded, version, run, note => manual.push(note));
       if (parser === 'windows') return inspectWindows(file, scratch, excluded, version, run);
       if (parser === 'aur') return inspectAur(file, scratch, excluded, version, run);
+      if (parser === 'rpm') return inspectRpm(file, scratch, excluded, version, run);
       throw new Error(`unsupported inspection parser: ${parser}`);
     }));
     const after = await fingerprint(file);
@@ -949,5 +990,5 @@ async function inspectFinal(format, root, version, excluded, run = command) {
   }
 }
 
-module.exports = { DEB_APP_DIR, DEB_ASAR_PATH, DEB_DESKTOP_PATH, REQUIRED_APP_FILES, checkAsar, checkAsarHeader, checkAsarBuffer, checkPackageMetadata, checkUpdateMetadata,
+module.exports = { DEB_APP_DIR, DEB_ASAR_PATH, DEB_DESKTOP_PATH, REQUIRED_APP_FILES, checkAsar, checkAsarHeader, checkAsarBuffer, checkPackageMetadata, checkRpmMetadata, checkUpdateMetadata,
   inspectDebTar, inspectFinal, inspectionPlan, missingOutputs, sevenZipEntries, squashfsOffsets };
