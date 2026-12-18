@@ -19,6 +19,7 @@ const serverConfig = require('./serverConfig');
 const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
 const { detectPackageKind } = require('./packageKind');
 const { createServerUrlVerifications } = require('./serverUrlVerifications');
+const { getOidcAuthorizeUrl, inspectOidcNavigation } = require('./oidcAuth');
 const {
   inspectServerResponse,
   describeRequestError,
@@ -52,6 +53,7 @@ let remoteServerIdentity = null;
 let settingsView = null;
 let activeContentView = null;
 let rpc = null;
+let discordConnectionState = 'disconnected';
 let latestTrack = null;
 let serverErrorView = null;
 let serverHealthTimer = null;
@@ -129,6 +131,21 @@ function openExternalUrl(rawUrl) {
   }
 }
 
+function getDiscordConnectionStatus() {
+  return serverConfig.getDiscordRichPresenceEnabled() ? discordConnectionState : 'disabled';
+}
+
+function notifyDiscordConnectionStatus() {
+  if (!settingsView || settingsView.webContents.isDestroyed()) return;
+  settingsView.webContents.send('discord-rpc-status', getDiscordConnectionStatus());
+}
+
+function setDiscordConnectionState(state) {
+  if (state === discordConnectionState) return;
+  discordConnectionState = state;
+  notifyDiscordConnectionStatus();
+}
+
 // Connect lazily so Rich Presence can be disabled without maintaining an IPC
 // connection to Discord.
 async function initializeDiscord() {
@@ -139,13 +156,27 @@ async function initializeDiscord() {
   const client = new Client({
     clientId
   });
+  setDiscordConnectionState('connecting');
+  client.on('disconnected', () => {
+    if (rpc !== client) return;
+    rpc = null;
+    setDiscordConnectionState('disconnected');
+  });
 
   try {
     await client.login();
+    if (!serverConfig.getDiscordRichPresenceEnabled()) {
+      await client.destroy();
+      setDiscordConnectionState('disconnected');
+      return false;
+    }
+    if (!client.isConnected) throw new Error('Discord IPC disconnected during login.');
     rpc = client;
+    setDiscordConnectionState('connected');
     console.log('=== DISCORD LOGIN SUCCESS ===');
     return true;
   } catch (err) {
+    setDiscordConnectionState('disconnected');
     console.error('=== DISCORD LOGIN FAILED ===');
     console.error(err);
 
@@ -171,16 +202,21 @@ async function clearDiscordActivity() {
 }
 
 async function disableDiscord() {
-  if (!rpc) return;
+  const client = rpc;
+  if (!client) {
+    setDiscordConnectionState('disconnected');
+    return;
+  }
 
   await clearDiscordActivity();
+  if (rpc === client) rpc = null;
 
   try {
-    await rpc.destroy();
+    await client.destroy();
   } catch (err) {
     console.error('Unable to disconnect Discord Rich Presence:', err);
   } finally {
-    rpc = null;
+    setDiscordConnectionState('disconnected');
   }
 }
 
@@ -270,6 +306,8 @@ async function getServerAuthProviders(rawUrl) {
       available: false,
       local: false,
       otherMethods: false,
+      oidc: false,
+      oidcAutoRedirect: false,
       passwordRecovery: false,
       minPasswordLength: null
     };
@@ -293,6 +331,8 @@ async function getServerAuthProviders(rawUrl) {
         available: false,
         local: false,
         otherMethods: false,
+        oidc: false,
+        oidcAutoRedirect: false,
         passwordRecovery: false,
         minPasswordLength: null
       };
@@ -308,6 +348,8 @@ async function getServerAuthProviders(rawUrl) {
       available: true,
       local: data.local,
       otherMethods: Boolean(data.plex || data.jellyfin || data.oidc),
+      oidc: data.oidc === true,
+      oidcAutoRedirect: data.oidc_auto_redirect === true,
       passwordRecovery: data.password_recovery !== false,
       minPasswordLength
     };
@@ -316,6 +358,8 @@ async function getServerAuthProviders(rawUrl) {
       available: false,
       local: false,
       otherMethods: false,
+      oidc: false,
+      oidcAutoRedirect: false,
       passwordRecovery: false,
       minPasswordLength: null
     };
@@ -353,6 +397,184 @@ async function readLimitedResponseText(response, maximumBytes) {
   }
 
   return Buffer.concat(chunks, totalBytes).toString('utf8');
+}
+
+let oidcLoginInProgress = false;
+
+function openOidcAuthenticationWindow(authorizeUrl, serverUrl, allowInsecureHttp) {
+  return new Promise(resolve => {
+    const authWindow = new BrowserWindow({
+      width: 520,
+      height: 700,
+      minWidth: 400,
+      minHeight: 500,
+      parent: mainWindow,
+      modal: true,
+      autoHideMenuBar: true,
+      title: 'Sign in with SSO',
+      webPreferences: {
+        session: electronSession.defaultSession,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    });
+
+    let completed = false;
+    let callbackStarted = false;
+    const timeout = setTimeout(() => {
+      finish({ success: false, message: 'SSO sign-in timed out. Try again.' });
+    }, 5 * 60 * 1000);
+
+    function finish(result) {
+      if (completed) return;
+      completed = true;
+      clearTimeout(timeout);
+      if (!authWindow.isDestroyed()) authWindow.close();
+      resolve(result);
+    }
+
+    function handleNavigation(event, navigationUrl) {
+      let destination;
+      try {
+        destination = new URL(navigationUrl);
+      } catch {
+        event.preventDefault();
+        finish({ success: false, message: 'SSO tried to open an unsupported address.' });
+        return;
+      }
+
+      if (destination.protocol === 'http:' && allowInsecureHttp !== true) {
+        event.preventDefault();
+        finish({
+          success: false,
+          insecureProvider: true,
+          message: 'The SSO provider uses an unencrypted HTTP connection. Acknowledge the risk before continuing.'
+        });
+        return;
+      }
+
+      const outcome = inspectOidcNavigation(navigationUrl, serverUrl, callbackStarted);
+      if (outcome.type === 'blocked') {
+        event.preventDefault();
+        finish({ success: false, message: 'SSO tried to open an unsupported address.' });
+      } else if (outcome.type === 'failure') {
+        event.preventDefault();
+        finish({ success: false, message: outcome.message });
+      } else if (outcome.type === 'success') {
+        event.preventDefault();
+        finish({ success: true });
+      } else if (outcome.type === 'callback') {
+        callbackStarted = true;
+      }
+    }
+
+    function handleCompletedNavigation(navigationUrl) {
+      const outcome = inspectOidcNavigation(navigationUrl, serverUrl, callbackStarted);
+      if (outcome.type === 'callback') callbackStarted = true;
+      else if (outcome.type === 'failure') finish({ success: false, message: outcome.message });
+      else if (outcome.type === 'success') finish({ success: true });
+    }
+
+    authWindow.webContents.on('will-navigate', handleNavigation);
+    authWindow.webContents.on('will-redirect', handleNavigation);
+    authWindow.webContents.on('did-navigate', (_event, navigationUrl) => {
+      handleCompletedNavigation(navigationUrl);
+    });
+    authWindow.webContents.on('did-navigate-in-page', (_event, navigationUrl, isMainFrame) => {
+      if (isMainFrame) handleCompletedNavigation(navigationUrl);
+    });
+    authWindow.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+      if (!isMainFrame || errorCode === -3) return;
+      finish({
+        success: false,
+        message: 'Unable to reach the SSO provider. Check the connection and try again.'
+      });
+    });
+    authWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    authWindow.once('closed', () => {
+      finish({ success: false, message: 'SSO sign-in was cancelled.' });
+    });
+    authWindow.loadURL(authorizeUrl).catch(() => {
+      finish({ success: false, message: 'Unable to start SSO sign-in.' });
+    });
+  });
+}
+
+async function authenticateServerWithOidc(rawUrl, allowInsecureHttp) {
+  if (oidcLoginInProgress) {
+    return { success: false, message: 'SSO sign-in is already in progress.' };
+  }
+
+  const authorizeApiUrl = getServerApiUrl(rawUrl, 'api/v3/auth/oidc/authorize');
+  if (!authorizeApiUrl) {
+    return { success: false, message: 'Verify the server URL before using SSO.' };
+  }
+  if (authorizeApiUrl.protocol === 'http:' && allowInsecureHttp !== true) {
+    return {
+      success: false,
+      message: 'Confirm that you understand this HTTP connection is not encrypted.'
+    };
+  }
+
+  oidcLoginInProgress = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await electronSession.defaultSession.fetch(authorizeApiUrl.toString(), {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+      redirect: 'error',
+      signal: controller.signal
+    });
+
+    if (response.status === 403) {
+      await response.body?.cancel();
+      return { success: false, message: 'Complete first-admin setup before using SSO.' };
+    }
+    if (response.status === 503) {
+      await response.body?.cancel();
+      return { success: false, message: 'SSO is unavailable or not configured on this server.' };
+    }
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+      await response.body?.cancel();
+      return { success: false, message: 'The server could not start SSO sign-in.' };
+    }
+
+    const payload = JSON.parse(await readLimitedResponseText(response, 64 * 1024));
+    const authorizeUrl = getOidcAuthorizeUrl(payload?.authorize_url);
+    if (!authorizeUrl) {
+      return { success: false, message: 'The server returned an invalid SSO address.' };
+    }
+    if (new URL(authorizeUrl).protocol === 'http:' && allowInsecureHttp !== true) {
+      return {
+        success: false,
+        insecureProvider: true,
+        message: 'The SSO provider uses an unencrypted HTTP connection. Acknowledge the risk before continuing.'
+      };
+    }
+
+    clearTimeout(timeout);
+    const result = await openOidcAuthenticationWindow(authorizeUrl, rawUrl, allowInsecureHttp);
+    if (!result.success) return result;
+
+    selectAppearanceServer(rawUrl);
+    serverConfig.setServerUrl(rawUrl);
+    sendServerState();
+    return { success: true };
+  } catch {
+    return {
+      success: false,
+      message: controller.signal.aborted
+        ? 'The server took too long to start SSO.'
+        : 'Unable to start SSO sign-in.'
+    };
+  } finally {
+    clearTimeout(timeout);
+    oidcLoginInProgress = false;
+  }
 }
 
 async function authenticateServer(rawUrl, username, password, allowInsecureHttp) {
@@ -679,13 +901,11 @@ function getServerAppearancePreferences() {
   return { ...serverAppearancePreferences };
 }
 
-function notifyLauncherAppearancePreferences() {
-  if (!launchView || launchView.webContents.isDestroyed()) return;
-
-  launchView.webContents.send(
-    'server-appearance-preferences',
-    getServerAppearancePreferences()
-  );
+function notifyServerAppearancePreferences() {
+  for (const view of [launchView, settingsView]) {
+    if (!view || view.webContents.isDestroyed()) continue;
+    view.webContents.send('server-appearance-preferences', getServerAppearancePreferences());
+  }
 }
 
 function selectAppearanceServer(rawUrl) {
@@ -694,7 +914,7 @@ function selectAppearanceServer(rawUrl) {
 
   serverAppearanceServerIdentity = serverIdentity;
   serverAppearancePreferences = { ...defaultServerAppearancePreferences };
-  notifyLauncherAppearancePreferences();
+  notifyServerAppearancePreferences();
 }
 
 // The native window title feeds taskbar previews; the custom title bar stays static.
@@ -1346,6 +1566,51 @@ function registerIpcHandlers() {
     };
   });
 
+  let currentReleaseNotes = null;
+  let releaseNotesRequest = null;
+  ipcMain.handle('get-current-release-notes', async event => {
+    if (!isSettingsSender(event)) {
+      throw new Error('Unauthorized release notes content request.');
+    }
+
+    if (currentReleaseNotes) return currentReleaseNotes;
+    if (!releaseNotesRequest) {
+      const version = app.getVersion();
+      const tag = `v${version}`;
+      releaseNotesRequest = axios.get(
+        `https://api.github.com/repos/ericmhunt/DroppedNeedle-Desktop/releases/tags/${encodeURIComponent(tag)}`,
+        {
+          headers: { 'User-Agent': 'DroppedNeedle-Desktop', Accept: 'application/vnd.github+json' },
+          responseType: 'json',
+          timeout: 10000,
+          maxRedirects: 0,
+          maxContentLength: 1024 * 1024
+        }
+      ).then(({ data }) => {
+        if (data?.tag_name !== tag || data.draft ||
+            (data.body != null && typeof data.body !== 'string')) {
+          throw new Error('Invalid release notes response.');
+        }
+
+        const notes = {
+          version,
+          body: data.body || '',
+          publishedAt: typeof data.published_at === 'string' && Number.isFinite(Date.parse(data.published_at))
+            ? new Date(data.published_at).toISOString()
+            : null
+        };
+        if (notes.body.trim()) currentReleaseNotes = notes;
+        return notes;
+      }).catch(error => {
+        if (error.response?.status === 404) return null;
+        throw new Error('Unable to retrieve release notes from GitHub.');
+      }).finally(() => {
+        releaseNotesRequest = null;
+      });
+    }
+    return releaseNotesRequest;
+  });
+
   ipcMain.handle('open-release-notes', event => {
     if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized release notes request.');
@@ -1364,9 +1629,18 @@ function registerIpcHandlers() {
     return serverConfig.getServerUrl();
   });
 
+  ipcMain.handle('open-project-repository', async event => {
+    if (!isSettingsSender(event)) {
+      throw new Error('Unauthorized project repository request.');
+    }
+
+    await electronShell.openExternal('https://github.com/ericmhunt/DroppedNeedle-Desktop');
+    return true;
+  });
+
   ipcMain.handle('get-server-appearance-preferences', event => {
-    if (!isLaunchSender(event)) {
-      throw new Error('Unauthorized launcher appearance request.');
+    if (!isLaunchSender(event) && !isSettingsSender(event)) {
+      throw new Error('Unauthorized local appearance request.');
     }
 
     return getServerAppearancePreferences();
@@ -1410,6 +1684,24 @@ function registerIpcHandlers() {
       credentials.username,
       credentials.password,
       credentials.allowInsecureHttp
+    );
+    if (result.success) serverUrlVerifications.consume(event.sender, verification);
+    return result;
+  });
+
+  ipcMain.handle('login-server-oidc', async (event, request) => {
+    if (!isLaunchSender(event) || !request || typeof request !== 'object') {
+      throw new Error('Unauthorized SSO sign-in request.');
+    }
+
+    const verification = serverUrlVerifications.get(event.sender);
+    if (!verification || request.url !== verification.url) {
+      throw new Error('Verify the server URL before using SSO.');
+    }
+
+    const result = await authenticateServerWithOidc(
+      request.url,
+      request.allowInsecureHttp
     );
     if (result.success) serverUrlVerifications.consume(event.sender, verification);
     return result;
@@ -1470,6 +1762,13 @@ function registerIpcHandlers() {
     return true;
   });
 
+  ipcMain.handle('get-discord-rpc-status', event => {
+    if (!isSettingsSender(event)) {
+      throw new Error('Unauthorized Discord IPC status request.');
+    }
+    return getDiscordConnectionStatus();
+  });
+
   ipcMain.handle('get-discord-rich-presence', event => {
     if (!isLocalContentSender(event)) {
       throw new Error('Unauthorized Discord Rich Presence request.');
@@ -1485,6 +1784,7 @@ function registerIpcHandlers() {
 
     const isEnabled = Boolean(enabled);
     serverConfig.setDiscordRichPresenceEnabled(isEnabled);
+    notifyDiscordConnectionStatus();
 
     await enqueueDiscordWork(async () => {
       if (!serverConfig.getDiscordRichPresenceEnabled()) {
@@ -1724,7 +2024,7 @@ if (hasSingleInstanceLock) {
     }
 
     serverAppearancePreferences = nextPreferences;
-    notifyLauncherAppearancePreferences();
+    notifyServerAppearancePreferences();
   });
 
   // External-link requests originate in the remote preload, but are still
