@@ -1412,7 +1412,7 @@ async function checkServerHealth(url, generation) {
   }
 }
 
-function startServerHealthMonitoring(url, { loadInitially = false } = {}) {
+function startServerHealthMonitoring(url, { loadInitially = false, checkImmediately = true } = {}) {
   serverHealthGeneration += 1;
   const generation = serverHealthGeneration;
   pendingInitialServerLoadGeneration = loadInitially ? generation : null;
@@ -1420,7 +1420,9 @@ function startServerHealthMonitoring(url, { loadInitially = false } = {}) {
   serverHealthTimer = setInterval(() => {
     void checkServerHealth(url, generation);
   }, serverHealthCheckInterval);
-  void checkServerHealth(url, generation);
+  if (checkImmediately) {
+    void checkServerHealth(url, generation);
+  }
 }
 
 function closeSettingsView() {
@@ -1496,8 +1498,8 @@ function loadConfiguredContent() {
   const url = serverConfig.getServerUrl();
   selectAppearanceServer(url);
   if (url && isSupportedServerUrl(url)) {
-    loadLaunchView();
-    startServerHealthMonitoring(url, { loadInitially: true });
+    loadRemoteView(url);
+    startServerHealthMonitoring(url, { loadInitially: false, checkImmediately: false });
   } else {
     loadLaunchView();
   }
@@ -1657,8 +1659,12 @@ function registerIpcHandlers() {
       throw new Error('Unauthorized server URL request.');
     }
 
+    if (isLaunchSender(event)) {
+      return serverConfig.getServerUrl() || serverConfig.getDraftServerUrl();
+    }
     return serverConfig.getServerUrl();
   });
+
 
   ipcMain.handle('open-project-repository', async event => {
     if (!isSettingsSender(event)) {
@@ -1687,7 +1693,10 @@ function registerIpcHandlers() {
     const verification = await verifyDroppedNeedleUrl(url);
     if (verification.valid &&
       serverUrlVerifications.record(event.sender, attempt, verification.url)) {
-      if (isLaunchSender(event)) selectAppearanceServer(verification.url);
+      if (isLaunchSender(event)) {
+        selectAppearanceServer(verification.url);
+        serverConfig.setDraftServerUrl(verification.url);
+      }
     }
     return verification;
   });
@@ -1894,7 +1903,7 @@ function createWindow() {
     icon: path.join(__dirname, 'assets', 'icon-square.png'),
     autoHideMenuBar: true,
     frame: false,
-    show: process.env.DN_PRIMARY_SMOKE !== '1',
+    show: false,
     webPreferences: {
       backgroundThrottling: false,
       contextIsolation: true,
@@ -1902,6 +1911,16 @@ function createWindow() {
     }
   });
   hasCreatedMainWindow = true;
+
+  mainWindow.once('ready-to-show', () => {
+    if (process.env.DN_PRIMARY_SMOKE === '1' || mainWindow.isDestroyed()) return;
+    if (pendingSecondInstanceFocus) {
+      pendingSecondInstanceFocus = false;
+      focusMainWindow();
+    } else {
+      mainWindow.show();
+    }
+  });
 
   mainWindow.on('resize', layoutViews);
 
@@ -2010,7 +2029,7 @@ function registerPrimaryPreloads() {
 }
 
 if (hasSingleInstanceLock) {
-  app.whenReady().then(async () => {
+  app.whenReady().then(() => {
     registerIpcHandlers();
     electronSession.defaultSession.registerPreloadScript({
       id: 'primary-local', type: 'frame', filePath: path.join(__dirname, 'local-preload.js'),
@@ -2018,8 +2037,8 @@ if (hasSingleInstanceLock) {
         trustedLocalDocuments.serverError].map(url => `${url}*`)
     });
     registerPrimaryPreloads();
-    await enqueueDiscordWork(initializeDiscord);
     createWindow();
+    void enqueueDiscordWork(initializeDiscord);
   });
 
   app.on('before-quit', event => {

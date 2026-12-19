@@ -37,10 +37,24 @@ function getServerUrl() {
   return typeof url === 'string' && url ? url : null;
 }
 
+function getDraftServerUrl() {
+  const url = readConfig().draftServerUrl;
+  return typeof url === 'string' && url ? url : null;
+}
+
 function setServerUrl(url) {
-  writeConfig({
+  const data = {
     ...readConfig(),
     url
+  };
+  delete data.draftServerUrl;
+  writeConfig(data);
+}
+
+function setDraftServerUrl(url) {
+  writeConfig({
+    ...readConfig(),
+    draftServerUrl: url
   });
 }
 
@@ -48,6 +62,7 @@ function setServerUrl(url) {
 function clearServerUrl() {
   const data = readConfig();
   delete data.url;
+  delete data.draftServerUrl;
   delete data.serverTheme;
 
   if (Object.keys(data).length === 0) {
@@ -87,7 +102,9 @@ function setServerTheme(serverIdentity, theme) {
 
 module.exports = {
   getServerUrl,
+  getDraftServerUrl,
   setServerUrl,
+  setDraftServerUrl,
   clearServerUrl,
   getDiscordRichPresenceEnabled,
   setDiscordRichPresenceEnabled,
