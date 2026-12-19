@@ -93,7 +93,7 @@ function createPage() {
     Node: { ELEMENT_NODE: 1 },
     HTMLAnchorElement: class {},
     MutationObserver: class {
-      constructor(callback) { observer = callback; }
+      constructor(callback) { if (!observer) observer = callback; }
       observe() {}
     },
     getComputedStyle: () => ({ getPropertyValue: () => '', fontSize: '16px' }),

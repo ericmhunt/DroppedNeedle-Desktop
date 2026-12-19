@@ -31,7 +31,7 @@ test('launcher auth components have local styles and retain interactive states',
   assert.match(css, /\.status-message\.is-visible\s*\{[^}]*display:\s*flex/s);
   assert.match(css, /\.password-field:focus-within\s*\{[^}]*outline:/s);
   assert.match(css, /:where\(\.btn\.dn-btn-action\)\s*\{[^}]*background:\s*var\(--dn-action\)/s);
-  assert.match(css, /\.dn-card-paper\s+\.btn\.dn-btn-action\s*\{[^}]*border:\s*2px solid var\(--dn-paper-content\)/s);
+  assert.match(css, /\.dn-card-paper\s+\.btn\.dn-btn-action\s*\{[^}]*border:\s*1px solid var\(--dn-paper-content\)/s);
   assert.match(html, /id="oidc-login" class="btn dn-btn-action"/);
   assert.equal((html.match(/id="http-warning"/g) || []).length, 1);
   assert.match(html, /id="http-warning"[\s\S]*id="login-form"/);

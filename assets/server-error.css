@@ -113,7 +113,7 @@ body {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: color-mix(in oklab, var(--color-error) 35%, #121913);
+  background: color-mix(in oklab, var(--color-error) 35%, var(--color-base-200));
   content: '';
   transform: scaleX(0);
   transform-origin: left center;
@@ -121,7 +121,7 @@ body {
 }
 
 .reset-server-button:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-error) 12%, #121913);
+  background: color-mix(in oklab, var(--color-error) 12%, var(--color-base-200));
 }
 
 .reset-server-button:focus-visible {
@@ -135,7 +135,7 @@ body {
 
 .reset-server-button.is-reset-complete {
   color: var(--white);
-  background: color-mix(in oklab, var(--color-error) 35%, #121913);
+  background: color-mix(in oklab, var(--color-error) 35%, var(--color-base-200));
   cursor: wait;
 }
 
@@ -157,9 +157,14 @@ body {
 .reset-status {
   min-height: 1.3rem;
   margin: 0.6rem 0 0;
-  color: #ffd5c7;
+  color: var(--color-error);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+html[data-theme="light"] .error-screen,
+html[data-theme="light"] .dn-lph__title {
+  text-shadow: none;
 }
 
 body.is-recovering .background-video,

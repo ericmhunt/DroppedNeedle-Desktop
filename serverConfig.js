@@ -48,6 +48,7 @@ function setServerUrl(url) {
 function clearServerUrl() {
   const data = readConfig();
   delete data.url;
+  delete data.serverTheme;
 
   if (Object.keys(data).length === 0) {
     if (fs.existsSync(configPath)) fs.unlinkSync(configPath);
@@ -70,10 +71,26 @@ function setDiscordRichPresenceEnabled(enabled) {
   });
 }
 
+function getServerTheme(serverIdentity) {
+  const saved = readConfig().serverTheme;
+  return serverIdentity && saved?.server === serverIdentity &&
+    ['dark', 'light', 'midnight'].includes(saved.theme) ? saved.theme : 'dark';
+}
+
+function setServerTheme(serverIdentity, theme) {
+  if (!serverIdentity || !['dark', 'light', 'midnight'].includes(theme)) return;
+  writeConfig({
+    ...readConfig(),
+    serverTheme: { server: serverIdentity, theme }
+  });
+}
+
 module.exports = {
   getServerUrl,
   setServerUrl,
   clearServerUrl,
   getDiscordRichPresenceEnabled,
-  setDiscordRichPresenceEnabled
+  setDiscordRichPresenceEnabled,
+  getServerTheme,
+  setServerTheme
 };
