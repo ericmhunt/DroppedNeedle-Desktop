@@ -1,0 +1,40 @@
+// Folder-specific settings
+//
+// For a full list of overridable settings, and general information on folder-specific settings,
+// see the documentation: https://zed.dev/docs/configuring-zed#settings-files
+{
+  "project_panel": {
+    "git_status_indicator": true
+  },
+  "file_scan_exclusions": [
+    "**/node_modules",
+    "**/dist",
+    "..."
+  ],
+  "edit_predictions": {
+    "provider": "copilot"
+  },
+  "agent": {
+    "default_profile": "ask",
+    "default_model": {
+      "provider": "copilot_chat",
+      "model": "mai-code-2-flash"
+    },
+    "commit_message_model": {
+      "provider": "copilot_chat",
+      "model": "mai-code-2-flash"
+    },
+    "thread_summary_model": {
+      "provider": "copilot_chat",
+      "model": "gpt-6-luna"
+    },
+    "compaction_model": {
+      "provider": "copilot_chat",
+      "model": "gpt-6-luna"
+    },
+    "inline_assistant_model": {
+      "provider": "copilot_chat",
+      "model": "claude-haiku-5.5"
+    }
+  }
+}
