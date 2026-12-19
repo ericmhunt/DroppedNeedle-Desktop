@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { runAurBuild } = require('../distribution/build');
+const afterPack = require('../packaging/linux/after-pack').default;
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dn-aur-runner-test-'));
@@ -56,4 +58,31 @@ test('AUR runner refuses stale metadata or a failed build', t => {
     { status: 0, stdout: 'pkgver = 1.6.1\npkgrel = 1\n' } : { status: 1 };
   assert.throws(() => runAurBuild({ root, scratchParent: root, spawn }), /makepkg failed/);
   assert.equal(fs.existsSync(path.join(root, 'dist/aur')), false);
+});
+
+test('Linux launcher selects the session backend and honors explicit overrides', { skip: process.platform !== 'linux' }, async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dn-linux-launcher-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const executable = path.join(root, 'droppedneedle-desktop');
+  fs.writeFileSync(executable, '#!/bin/sh\nprintf "<%s>\\n" "$@"\n', { mode: 0o755 });
+  await afterPack({ electronPlatformName: 'linux', appOutDir: root });
+
+  const cases = [
+    { env: { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }, expected: ['--ozone-platform=wayland'] },
+    { env: { WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }, expected: ['--ozone-platform=wayland'] },
+    { env: { XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }, expected: ['--ozone-platform=x11'] },
+    { env: { XDG_SESSION_TYPE: 'wayland', DISPLAY: ':0' }, expected: ['--ozone-platform=x11'] },
+    { env: {}, expected: [] },
+    { env: { XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' }, args: ['--ozone-platform=x11'], expected: ['--ozone-platform=x11'] },
+    { env: { XDG_SESSION_TYPE: 'x11', DISPLAY: ':0' }, args: ['--ozone-platform', 'wayland'], expected: ['--ozone-platform', 'wayland'] }
+  ];
+
+  for (const { env, args = [], expected } of cases) {
+    const result = spawnSync(executable, [...args, 'argument with spaces'], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, ...env }
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stdout.trim().split('\n'), [...expected, 'argument with spaces'].map(arg => `<${arg}>`));
+  }
 });

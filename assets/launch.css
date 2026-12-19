@@ -26,6 +26,9 @@
   --dn-frit: #b8ef64;
   --dn-frit-opacity: 0.75;
   --paper-muted: #53675a;
+  --version-success: #5fd3a8;
+  --version-update: #ffca7b;
+  --version-error: #ff837a;
 
   --ink: var(--color-base-100);
   --paper: var(--dn-paper);
@@ -74,6 +77,9 @@ html[data-theme="light"] {
   --dn-line: #9fb49c;
   --dn-frit: #4f8f2a;
   --dn-frit-opacity: 0.45;
+  --version-success: #08695c;
+  --version-update: #995000;
+  --version-error: #a32628;
 }
 
 * {
@@ -257,11 +263,34 @@ html.server-appearance-square-corners input {
   text-transform: uppercase;
 }
 
-/* Place the packaged version below the setup card in the annotated footer area. */
-.app-version {
-  display: inline-block;
+.version-footer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   margin: 0.7rem 0 0;
   padding-top: 20px;
+}
+
+.version-status {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.version-status svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.version-status.up-to-date { color: var(--version-success); }
+.version-status.update-available { color: var(--version-update); }
+.version-status.error { color: var(--version-error); }
+
+.app-version {
   color: var(--muted);
   font-family: 'IBM Plex Mono', monospace;
   font-size: 0.7rem;

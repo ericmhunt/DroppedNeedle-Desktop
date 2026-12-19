@@ -13,6 +13,8 @@ app.disableHardwareAcceleration();
 app.on('window-all-closed', () => {});
 
 let finishAppearance;
+let updateResult = { updateAvailable: false };
+let failUpdateCheck = false;
 const handlers = {
   'get-server-appearance-preferences': () => new Promise(resolve => { finishAppearance = resolve; }),
   'get-app-version': () => '1.7.0',
@@ -20,7 +22,10 @@ const handlers = {
   'get-server-url': () => null,
   'get-discord-rich-presence': () => true,
   'get-discord-rpc-status': () => 'disconnected',
-  'check-latest-version': () => ({ updateAvailable: false }),
+  'check-latest-version': () => {
+    if (failUpdateCheck) throw new Error('Simulated update check failure');
+    return updateResult;
+  },
   'get-server-state': () => ({ configured: true, launcher: false, title: 'DroppedNeedle Desktop' }),
   'window-is-maximized': () => false
 };
@@ -56,6 +61,50 @@ async function run() {
       nodeIntegration: false
     }
   });
+
+  const preload = fs.readFileSync(path.join(root, 'primary-remote-preload.js'), 'utf8');
+  const remoteStyles = preload.match(/webFrame\.insertCSS\(`([\s\S]*?)`\)/);
+  assert.ok(remoteStyles);
+  await window.loadURL(`data:text/html,${encodeURIComponent(
+    '<!doctype html><style>html,body{margin:0}main{height:3200px}' +
+    '#nested-scroll{width:200px;height:100px;overflow:auto}#nested-scroll div{height:500px}</style>' +
+    '<main><div id="nested-scroll"><div>Scrollable drawer</div></div></main>'
+  )}`);
+  await window.webContents.insertCSS(remoteStyles[1]);
+  assert.deepEqual(await evaluate(() => ({
+    root: getComputedStyle(document.documentElement).scrollbarWidth,
+    rootThumb: getComputedStyle(document.documentElement, '::-webkit-scrollbar').display,
+    nested: getComputedStyle(document.getElementById('nested-scroll')).scrollbarWidth,
+    overflow: getComputedStyle(document.documentElement).overflowY
+  })), { root: 'none', rootThumb: 'none', nested: 'auto', overflow: 'visible' });
+  assert.deepEqual(await evaluate(() => {
+    window.scrollTo(0, 400);
+    document.getElementById('nested-scroll').scrollTop = 100;
+    return { root: window.scrollY, nested: document.getElementById('nested-scroll').scrollTop };
+  }), { root: 400, nested: 100 });
+  console.log('PASS: root scrollbar is hidden; document and nested scrolling remain enabled');
+
+  for (const [result, fail, state, message, symbol] of [
+    [{ updateAvailable: false }, false, 'up-to-date', "You're on the latest version.", 'm8 12 3 3 5-6'],
+    [{ updateAvailable: true, latestVersion: '1.8.0' }, false, 'update-available', 'Version 1.8.0 is available', 'm8 12 4-4 4 4m-4 4V8'],
+    [null, true, 'error', 'Unable to check for updates', 'M12 7v6m0 4h.01']
+  ]) {
+    updateResult = result;
+    failUpdateCheck = fail;
+    await window.loadFile(path.join(root, 'assets', 'launch.html'));
+    await waitFor(expected => document.getElementById('version-status').classList.contains(expected) &&
+      document.getElementById('app-version').textContent === 'v1.7.0', state);
+    const status = await evaluate(() => ({
+      message: document.getElementById('version-status-message').textContent,
+      title: document.getElementById('version-status').title,
+      symbol: document.getElementById('version-status-symbol').getAttribute('d'),
+      version: document.getElementById('app-version').textContent
+    }));
+    assert.deepEqual(status, { message, title: message, symbol, version: 'v1.7.0' });
+  }
+  updateResult = { updateAvailable: false };
+  failUpdateCheck = false;
+  console.log('PASS: launcher update status reports current, available, and failed checks');
 
   for (const [page, selector, property, expected] of [
     ['launch.html', '.dn-card-paper', 'backgroundColor', {
