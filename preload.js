@@ -47,7 +47,12 @@ function readRemoteAppearancePreferences(fontSizeProbe) {
     ].every(radius => Number.parseFloat(radius) === 0);
   });
 
-  return { noDecorations, largerText, squareCorners };
+  // The sidebar is rendered only inside the authenticated service shell.
+  const theme = document.querySelector('[data-part="sidebar"]') &&
+    ['dark', 'light', 'midnight'].includes(root.dataset.theme)
+    ? root.dataset.theme : null;
+
+  return { noDecorations, largerText, squareCorners, theme };
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -248,6 +253,11 @@ window.addEventListener('DOMContentLoaded', () => {
     ipcRenderer.send('remote-appearance-preferences', preferences);
   };
   reportAppearancePreferences();
+
+  new MutationObserver(reportAppearancePreferences).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme']
+  });
 
   let lastTrack = '';
   let lastPlaybackState = '';

@@ -85,7 +85,7 @@ if (baseCanvas && overlayCanvas) {
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     const spacing = width < 640 ? 7 : 9;
     const color = getComputedStyle(document.documentElement)
-      .getPropertyValue('--lime')
+      .getPropertyValue('--dn-frit')
       .trim() || '#b8ef64';
     const regions = [
       {
@@ -175,6 +175,8 @@ if (baseCanvas && overlayCanvas) {
 
   drawCornerFlair();
   updatePulseAnimation();
+  const themeObserver = new MutationObserver(scheduleRedraw);
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   window.addEventListener('resize', scheduleRedraw, { passive: true });
   document.addEventListener('visibilitychange', updatePulseAnimation);
   reducedMotion.addEventListener('change', updatePulseAnimation);
@@ -182,6 +184,7 @@ if (baseCanvas && overlayCanvas) {
   launchContent?.addEventListener('scroll', pausePulseDuringScroll, { passive: true });
 
   window.addEventListener('pagehide', () => {
+    themeObserver.disconnect();
     if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
     window.clearTimeout(scrollResumeTimer);
     pulseAnimation?.cancel();

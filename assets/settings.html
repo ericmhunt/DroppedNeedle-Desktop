@@ -21,6 +21,7 @@
       tabindex="-1"
     >
       <header class="settings-header">
+        <div class="settings-header-art" aria-hidden="true"></div>
         <div>
           <p class="eyebrow">DROPPEDNEEDLE DESKTOP</p>
           <h1 id="settings-title" class="dn-lph__title" data-part="page-title">Settings</h1>
@@ -70,10 +71,12 @@
 
         <div class="settings-content">
           <section id="server-panel" class="settings-panel" role="tabpanel" aria-labelledby="server-tab" tabindex="0">
-            <header class="section-banner">
-              <h2 class="dn-set-head__title">Server</h2>
-              <p class="dn-set-head__lede">Choose the DroppedNeedle server this app uses.</p>
-            </header>
+            <div class="section-banner-wrap">
+              <header class="section-banner">
+                <h2 class="dn-set-head__title">Server</h2>
+                <p class="dn-set-head__lede">Choose the DroppedNeedle server this app uses.</p>
+              </header>
+            </div>
             <section class="settings-section" aria-labelledby="connection-title">
               <div class="section-heading">
                 <h3 id="connection-title">Server connection</h3>
@@ -113,10 +116,12 @@
           </section>
 
           <section id="integrations-panel" class="settings-panel" role="tabpanel" aria-labelledby="integrations-tab" tabindex="0" hidden>
-            <header class="section-banner">
-              <h2 class="dn-set-head__title">Integrations</h2>
-              <p class="dn-set-head__lede">Connect your desktop listening experience to other apps.</p>
-            </header>
+            <div class="section-banner-wrap">
+              <header class="section-banner">
+                <h2 class="dn-set-head__title">Integrations</h2>
+                <p class="dn-set-head__lede">Connect your desktop listening experience to other apps.</p>
+              </header>
+            </div>
             <section class="settings-section" aria-labelledby="discord-presence-title">
               <div class="preference-row">
                 <div class="section-heading">
@@ -150,10 +155,12 @@
           </section>
 
           <section id="about-panel" class="settings-panel" role="tabpanel" aria-labelledby="about-tab" tabindex="0" hidden>
-            <header class="section-banner">
-              <h2 class="dn-set-head__title">About</h2>
-              <p class="dn-set-head__lede">Desktop app version, updates, and release notes.</p>
-            </header>
+            <div class="section-banner-wrap">
+              <header class="section-banner">
+                <h2 class="dn-set-head__title">About</h2>
+                <p class="dn-set-head__lede">Desktop app version, updates, and release notes.</p>
+              </header>
+            </div>
             <section class="settings-section about-card" aria-labelledby="desktop-title">
               <div class="about-topline">
                 <div class="about-identity">
@@ -214,8 +221,14 @@
 
       <footer class="settings-footer">
         <div class="version-footer">
+          <span id="version-status" class="version-status checking" role="status" aria-live="polite">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path id="version-status-symbol" d="m8 12 4-4 4 4m-4 4V8"></path>
+            </svg>
+            <span id="version-status-message" class="visually-hidden"></span>
+          </span>
           <a id="app-version" class="app-version" href="#" aria-label="View release notes"></a>
-          <span id="version-status" class="version-status" role="status" aria-live="polite"></span>
         </div>
         <span class="footer-scope">Desktop settings only</span>
       </footer>

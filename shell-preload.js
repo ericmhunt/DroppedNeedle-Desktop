@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 // never receives the raw ipcRenderer object or unrestricted IPC access.
 contextBridge.exposeInMainWorld('shellAPI', {
   getServerState: () => ipcRenderer.invoke('get-server-state'),
+  getServerAppearancePreferences: () => ipcRenderer.invoke('get-server-appearance-preferences'),
   minimize: () => ipcRenderer.send('window-minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window-toggle-maximize'),
   isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
@@ -21,6 +22,11 @@ contextBridge.exposeInMainWorld('shellAPI', {
     const listener = (_, state) => callback(state);
     ipcRenderer.on('server-state', listener);
     return () => ipcRenderer.removeListener('server-state', listener);
+  },
+  onServerAppearancePreferences: callback => {
+    const listener = (_, preferences) => callback(preferences);
+    ipcRenderer.on('server-appearance-preferences', listener);
+    return () => ipcRenderer.removeListener('server-appearance-preferences', listener);
   },
   onWindowState: callback => {
     const listener = (_, state) => callback(state);

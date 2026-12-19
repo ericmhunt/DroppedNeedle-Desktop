@@ -21,6 +21,7 @@ const REQUIRED_APP_FILES = [
   'assets/launch.html', 'assets/launch.css', 'assets/launch.js', 'assets/launch-flair.js', 'assets/icon-launch.png',
   'assets/server-error.html', 'assets/server-error.css', 'assets/server-error.js',
   'assets/settings.html', 'assets/settings.css', 'assets/settings.js',
+  'assets/settings-vinyl-dark.png', 'assets/settings-vinyl-light.png',
   'assets/shell.html', 'assets/shell.css', 'assets/shell.js', 'assets/icon-square.png', 'assets/video-background.js',
   'assets/bg1.mp4', 'assets/bg2.mp4', 'assets/bg3.mp4', 'assets/bg4.mp4', 'assets/bg5.mp4', 'assets/bg6.mp4'
 ];

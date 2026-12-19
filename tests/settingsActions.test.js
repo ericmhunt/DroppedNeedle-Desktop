@@ -23,11 +23,15 @@ const releaseResponse = {
 function setup({ fetchRelease = async () => releaseResponse } = {}) {
   const views = {
     settings: { webContents: { mainFrame: { url: 'file:///app/settings.html' } } },
-    launch: { webContents: { mainFrame: { url: 'file:///app/launch.html' } } }
+    launch: { webContents: { mainFrame: { url: 'file:///app/launch.html' } } },
+    serverError: { webContents: { mainFrame: { url: 'file:///app/server-error.html' } } },
+    shell: { webContents: { mainFrame: { url: 'file:///app/shell.html' } } }
   };
   const guards = createSenderGuards(() => views, {
     settings: 'file:///app/settings.html',
-    launch: 'file:///app/launch.html'
+    launch: 'file:///app/launch.html',
+    serverError: 'file:///app/server-error.html',
+    shell: 'file:///app/shell.html'
   });
   const handlers = new Map();
   const opened = [];
@@ -37,6 +41,8 @@ function setup({ fetchRelease = async () => releaseResponse } = {}) {
     ipcMain: { handle: (name, handler) => handlers.set(name, handler), on() {} },
     isSettingsSender: guards.isSettingsSender,
     isLaunchSender: guards.isLaunchSender,
+    isLocalContentSender: guards.isLocalContentSender,
+    isShellSender: guards.isShellSender,
     getServerAppearancePreferences: () => ({ noDecorations: true, largerText: true, squareCorners: true }),
     getDiscordConnectionStatus: () => 'connected',
     electronShell,
@@ -63,6 +69,14 @@ function setup({ fetchRelease = async () => releaseResponse } = {}) {
     launcherEvent: {
       sender: views.launch.webContents,
       senderFrame: views.launch.webContents.mainFrame
+    },
+    errorEvent: {
+      sender: views.serverError.webContents,
+      senderFrame: views.serverError.webContents.mainFrame
+    },
+    shellEvent: {
+      sender: views.shell.webContents,
+      senderFrame: views.shell.webContents.mainFrame
     }
   };
 }
@@ -177,9 +191,9 @@ test('empty release bodies are not cached, and invalid release payloads are reje
   }
 });
 
-test('appearance snapshots allow only the launcher and Settings; Discord diagnostics allow only Settings', () => {
-  const { appearanceHandler, discordStatusHandler, event, launcherEvent } = setup();
-  for (const localEvent of [event, launcherEvent]) {
+test('appearance snapshots allow only local pages; Discord diagnostics allow only Settings', () => {
+  const { appearanceHandler, discordStatusHandler, event, launcherEvent, errorEvent, shellEvent } = setup();
+  for (const localEvent of [event, launcherEvent, errorEvent, shellEvent]) {
     assert.equal(appearanceHandler(localEvent).largerText, true);
   }
   assert.equal(discordStatusHandler(event), 'connected');
@@ -188,15 +202,16 @@ test('appearance snapshots allow only the launcher and Settings; Discord diagnos
   for (const invalid of [
     { sender: { mainFrame: remoteFrame }, senderFrame: remoteFrame },
     { sender: event.sender, senderFrame: { url: 'file:///app/settings.html' } },
-    { sender: launcherEvent.sender, senderFrame: { url: 'file:///app/launch.html' } }
+    { sender: launcherEvent.sender, senderFrame: { url: 'file:///app/launch.html' } },
+    { sender: shellEvent.sender, senderFrame: { url: 'file:///app/shell.html' } }
   ]) {
     assert.throws(() => appearanceHandler(invalid), /Unauthorized/);
     assert.throws(() => discordStatusHandler(invalid), /Unauthorized/);
   }
 });
 
-test('appearance updates and server resets reach both local views, skipping destroyed views', () => {
-  const messages = [[], []];
+test('appearance updates and server resets reach local views, skipping destroyed views', () => {
+  const messages = [[], [], [], []];
   const view = index => ({
     webContents: {
       isDestroyed: () => false,
@@ -204,12 +219,17 @@ test('appearance updates and server resets reach both local views, skipping dest
     }
   });
   let url = 'https://music.example.com/';
-  const defaults = { noDecorations: false, largerText: false, squareCorners: false };
+  const defaults = { noDecorations: false, largerText: false, squareCorners: false, theme: 'dark' };
   const context = {
     URL,
-    serverConfig: { getServerUrl: () => url },
+    serverConfig: {
+      getServerUrl: () => url,
+      getServerTheme: identity => identity === 'https://other.example.com/' ? 'midnight' : 'dark'
+    },
     launchView: view(0),
     settingsView: view(1),
+    serverErrorView: view(2),
+    shellView: view(3),
     defaultServerAppearancePreferences: defaults,
     serverAppearanceServerIdentity: 'https://music.example.com/',
     serverAppearancePreferences: { noDecorations: true, largerText: true, squareCorners: true }
@@ -225,7 +245,7 @@ test('appearance updates and server resets reach both local views, skipping dest
   context.selectAppearanceServer(url);
   for (const sent of messages) {
     assert.equal(sent[1].channel, 'server-appearance-preferences');
-    assert.deepEqual({ ...sent[1].preferences }, defaults);
+    assert.deepEqual({ ...sent[1].preferences }, { ...defaults, theme: 'midnight' });
   }
   context.settingsView.webContents.isDestroyed = () => true;
   context.notifyServerAppearancePreferences();

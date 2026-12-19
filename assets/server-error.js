@@ -9,6 +9,22 @@ const RESET_HOLD_DURATION = 2000;
 let resetHoldTimer = null;
 let isResetting = false;
 
+function applyServerAppearancePreferences(preferences) {
+  document.documentElement.dataset.theme = ['dark', 'light', 'midnight'].includes(preferences?.theme)
+    ? preferences.theme : 'dark';
+}
+
+let hasLiveAppearance = false;
+window.serverAPI.onServerAppearancePreferences(preferences => {
+  hasLiveAppearance = true;
+  applyServerAppearancePreferences(preferences);
+});
+window.serverAPI.getServerAppearancePreferences()
+  .then(preferences => {
+    if (!hasLiveAppearance) applyServerAppearancePreferences(preferences);
+  })
+  .catch(error => console.error('Unable to load recovery appearance preferences:', error));
+
 function renderServerError(state) {
   const statusCode = Number.isInteger(Number(state?.statusCode)) && Number(state.statusCode) >= 400
     ? Number(state.statusCode)

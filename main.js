@@ -72,7 +72,8 @@ let discordWork = Promise.resolve();
 const defaultServerAppearancePreferences = Object.freeze({
   noDecorations: false,
   largerText: false,
-  squareCorners: false
+  squareCorners: false,
+  theme: 'dark'
 });
 let serverAppearanceServerIdentity = null;
 let serverAppearancePreferences = { ...defaultServerAppearancePreferences };
@@ -902,7 +903,7 @@ function getServerAppearancePreferences() {
 }
 
 function notifyServerAppearancePreferences() {
-  for (const view of [launchView, settingsView]) {
+  for (const view of [launchView, settingsView, serverErrorView, shellView]) {
     if (!view || view.webContents.isDestroyed()) continue;
     view.webContents.send('server-appearance-preferences', getServerAppearancePreferences());
   }
@@ -913,7 +914,10 @@ function selectAppearanceServer(rawUrl) {
   if (serverIdentity === serverAppearanceServerIdentity) return;
 
   serverAppearanceServerIdentity = serverIdentity;
-  serverAppearancePreferences = { ...defaultServerAppearancePreferences };
+  serverAppearancePreferences = {
+    ...defaultServerAppearancePreferences,
+    theme: serverIdentity ? serverConfig.getServerTheme(serverIdentity) : 'dark'
+  };
   notifyServerAppearancePreferences();
 }
 
@@ -1639,7 +1643,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('get-server-appearance-preferences', event => {
-    if (!isLaunchSender(event) && !isSettingsSender(event)) {
+    if (!isLocalContentSender(event) && !isShellSender(event)) {
       throw new Error('Unauthorized local appearance request.');
     }
 
@@ -2001,7 +2005,7 @@ if (hasSingleInstanceLock) {
     }
   });
 
-  // Remote content reports only computed, allowlisted appearance hints.
+  // Remote content reports only computed hints and an allowlisted theme.
   ipcMain.on('remote-appearance-preferences', (event, preferences) => {
     if (!isRemoteMainFrameSender(event) ||
       !preferences || typeof preferences !== 'object' || Array.isArray(preferences)) {
@@ -2012,10 +2016,13 @@ if (hasSingleInstanceLock) {
     const configuredIdentity = getServerIdentity(configuredUrl);
     if (!configuredIdentity || configuredIdentity !== serverAppearanceServerIdentity) return;
 
+    const theme = ['dark', 'light', 'midnight'].includes(preferences.theme)
+      ? preferences.theme : serverAppearancePreferences.theme;
     const nextPreferences = {
       noDecorations: preferences.noDecorations === true,
       largerText: preferences.largerText === true,
-      squareCorners: preferences.squareCorners === true
+      squareCorners: preferences.squareCorners === true,
+      theme
     };
     if (Object.keys(nextPreferences).every(
       key => nextPreferences[key] === serverAppearancePreferences[key]
@@ -2023,8 +2030,17 @@ if (hasSingleInstanceLock) {
       return;
     }
 
+    const themeChanged = theme !== serverAppearancePreferences.theme;
     serverAppearancePreferences = nextPreferences;
     notifyServerAppearancePreferences();
+
+    if (themeChanged) {
+      try {
+        serverConfig.setServerTheme(configuredIdentity, theme);
+      } catch (error) {
+        console.error('Unable to save desktop theme preference:', error);
+      }
+    }
   });
 
   // External-link requests originate in the remote preload, but are still

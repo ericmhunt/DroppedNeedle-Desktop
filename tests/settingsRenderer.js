@@ -138,7 +138,28 @@ async function run() {
   console.log('PASS: bundled display, body, and mono fonts load locally, including extended Latin and supported weights');
   await waitFor(() => document.getElementById('app-version').textContent === 'v1.6.1-app' &&
     !document.getElementById('discord-presence-toggle').disabled &&
-    document.getElementById('version-status').textContent === 'Latest Version');
+    document.getElementById('version-status-message').textContent === "You're on the latest version.");
+
+  const footerStatus = await evaluate(() => {
+    const version = document.getElementById('version-status');
+    const icon = version.querySelector('svg');
+    return {
+      beforeVersion: version.getBoundingClientRect().right <= document.getElementById('app-version').getBoundingClientRect().left,
+      iconColor: getComputedStyle(icon).color,
+      aboutIconColor: getComputedStyle(document.querySelector('#about-update-status svg')).color,
+      iconPath: document.getElementById('version-status-symbol').getAttribute('d'),
+      aboutPath: document.getElementById('about-update-symbol').getAttribute('d'),
+      hiddenText: getComputedStyle(document.getElementById('version-status-message')).clipPath,
+      title: version.title,
+      about: document.getElementById('about-update-message').textContent
+    };
+  });
+  assert.equal(footerStatus.beforeVersion, true);
+  assert.equal(footerStatus.iconColor, footerStatus.aboutIconColor);
+  assert.equal(footerStatus.iconPath, footerStatus.aboutPath);
+  assert.equal(footerStatus.hiddenText, 'inset(50%)');
+  assert.equal(footerStatus.title, footerStatus.about);
+  assert.equal(footerStatus.about, "You're on the latest version.");
 
   finishAppearance({ noDecorations: true, largerText: true, squareCorners: true });
   finishDiscordStatus('disconnected');
@@ -279,7 +300,7 @@ async function run() {
   pendingReleaseNotes.reject(new Error('Simulated GitHub request failure'));
   await waitFor(() => document.getElementById('release-notes-message').classList.contains('error'));
   assert.equal(await evaluate(() => document.getElementById('release-notes-retry-button').hidden), false);
-  assert.equal(await evaluate(() => document.getElementById('version-status').textContent), 'Latest Version');
+  assert.equal(await evaluate(() => document.getElementById('version-status-message').textContent), "You're on the latest version.");
   await click('release-notes-retry-button');
   assert.equal(releaseNotesRequests, 2);
   pendingReleaseNotes.resolve(null);
@@ -341,18 +362,65 @@ async function run() {
   assert.equal(await evaluate(() => document.getElementById('about-update-message').textContent), "You're on the latest version.");
   failUpdateCheck = true;
   await click('check-updates-button');
-  await waitFor(() => document.getElementById('version-status').textContent === 'Unable to check for updates');
+  await waitFor(() => document.getElementById('version-status-message').textContent === 'Unable to check for updates');
   assert.equal(await evaluate(() => document.getElementById('version-status').classList.contains('up-to-date')), false);
   assert.equal(await evaluate(() => document.getElementById('about-update-status').classList.contains('error')), true);
   assert.equal(await evaluate(() => document.getElementById('about-update-message').textContent), 'Unable to check for updates');
+  assert.equal(await evaluate(() => document.getElementById('version-status-symbol').getAttribute('d')),
+    await evaluate(() => document.getElementById('about-update-symbol').getAttribute('d')));
   failUpdateCheck = false;
   updateAvailable = true;
   await click('check-updates-button');
   await waitFor(() => document.getElementById('about-update-status').classList.contains('update-available'));
   assert.equal(await evaluate(() => document.getElementById('about-update-message').textContent), 'Version 1.6.2 is available');
+  assert.equal(await evaluate(() => getComputedStyle(document.querySelector('#version-status svg')).color),
+    await evaluate(() => getComputedStyle(document.querySelector('#about-update-status svg')).color));
+  assert.notEqual(await evaluate(() => getComputedStyle(document.querySelector('#version-status svg')).color),
+    footerStatus.iconColor);
+  assert.notEqual(await evaluate(() => document.getElementById('version-status-symbol').getAttribute('d')),
+    footerStatus.iconPath);
+  assert.equal(await evaluate(() => document.getElementById('version-status-symbol').getAttribute('d')),
+    await evaluate(() => document.getElementById('about-update-symbol').getAttribute('d')));
+  assert.equal(await evaluate(() => document.getElementById('version-status-message').textContent), 'Version 1.6.2 is available');
+  for (const theme of ['dark', 'light', 'midnight']) {
+    window.webContents.send('server-appearance-preferences', { theme });
+    await waitFor(expected => document.documentElement.dataset.theme === expected, theme);
+    const snapshot = () => evaluate(() => {
+      const icon = document.querySelector('#version-status svg');
+      const background = getComputedStyle(document.querySelector('.settings-card')).backgroundColor;
+      const color = getComputedStyle(icon).color;
+      const luminance = value => {
+        const channels = value.match(/\d+/g).slice(0, 3).map(number => {
+          const v = Number(number) / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+      };
+      const levels = [luminance(background), luminance(color)].sort((a, b) => a - b);
+      return {
+        color,
+        path: document.getElementById('version-status-symbol').getAttribute('d'),
+        aboutColor: getComputedStyle(document.querySelector('#about-update-status svg')).color,
+        contrast: (levels[1] + 0.05) / (levels[0] + 0.05)
+      };
+    });
+    const available = await snapshot();
+    updateAvailable = false;
+    await click('check-updates-button');
+    await waitFor(() => document.getElementById('version-status').classList.contains('up-to-date'));
+    const latest = await snapshot();
+    assert.notEqual(available.path, latest.path, `${theme}: distinct icons`);
+    assert.notEqual(available.color, latest.color, `${theme}: distinct colors`);
+    assert.equal(available.color, available.aboutColor);
+    assert.equal(latest.color, latest.aboutColor);
+    assert.ok(available.contrast >= 3 && latest.contrast >= 3, `${theme}: footer icon contrast`);
+    updateAvailable = true;
+    await click('check-updates-button');
+    await waitFor(() => document.getElementById('version-status').classList.contains('update-available'));
+  }
   updateAvailable = false;
   await click('check-updates-button');
-  await waitFor(() => document.getElementById('version-status').textContent === 'Latest Version');
+  await waitFor(() => document.getElementById('version-status-message').textContent === "You're on the latest version.");
   assert.equal(await evaluate(() => document.getElementById('about-update-message').textContent), "You're on the latest version.");
   assert.equal(await evaluate(() => document.getElementById('about-update-status').classList.contains('error')), false);
   failRepositoryOpen = true;
@@ -427,7 +495,7 @@ async function run() {
   finishDiscordStatus = null;
   await window.loadFile(path.join(root, 'assets/settings.html'));
   await waitFor(() => document.getElementById('app-version').textContent === 'v1.6.1-app');
-  window.webContents.send('server-appearance-preferences', { largerText: true });
+  window.webContents.send('server-appearance-preferences', { largerText: true, theme: 'midnight' });
   window.webContents.send('discord-rpc-status', 'connected');
   await waitFor(() => document.documentElement.classList.contains('server-appearance-larger-text') &&
     document.getElementById('discord-connection-state').textContent === 'Connected');
@@ -435,6 +503,7 @@ async function run() {
   finishDiscordStatus('disconnected');
   await evaluate(() => new Promise(resolve => setTimeout(resolve, 30)));
   assert.equal(await evaluate(() => document.documentElement.classList.contains('server-appearance-larger-text')), true);
+  assert.equal(await evaluate(() => document.documentElement.dataset.theme), 'midnight');
   assert.equal(await evaluate(() => document.getElementById('discord-connection-state').textContent), 'Connected');
   console.log('PASS: newer live appearance and Discord states are not overwritten by delayed snapshots');
   ipcMain.removeHandler('get-server-appearance-preferences');

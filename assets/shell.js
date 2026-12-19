@@ -16,6 +16,22 @@ const maximizeButton = document.getElementById('maximize-button');
 const maximizeIcon = document.getElementById('maximize-icon');
 const closeButton = document.getElementById('close-button');
 
+function renderAppearance(preferences) {
+  document.documentElement.dataset.theme = ['dark', 'light', 'midnight'].includes(preferences?.theme)
+    ? preferences.theme : 'dark';
+}
+
+let hasLiveAppearance = false;
+window.shellAPI.onServerAppearancePreferences(preferences => {
+  hasLiveAppearance = true;
+  renderAppearance(preferences);
+});
+window.shellAPI.getServerAppearancePreferences()
+  .then(preferences => {
+    if (!hasLiveAppearance) renderAppearance(preferences);
+  })
+  .catch(error => console.error('Unable to load title bar appearance:', error));
+
 // Render the static application title when a server is configured.
 function renderServerState(state) {
   const configured = Boolean(state?.configured);

@@ -10,6 +10,17 @@
   --bar-height: 40px;
 }
 
+html[data-theme="light"] {
+  --bar-background: #07331e;
+}
+
+html[data-theme="light"] .is-launch-state:not(.is-settings-state) {
+  --bar-text: #0e2e1d;
+  --bar-muted: #3f5649;
+  --bar-hover: rgba(14, 46, 29, 0.12);
+  --bar-accent: #1e6a38;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -50,7 +61,7 @@ body {
 }
 
 .is-settings-state .titlebar {
-  background: var(--bar-background);
+  background: linear-gradient(rgba(9, 14, 11, 0.76), rgba(9, 14, 11, 0.76)), var(--bar-background);
 }
 
 /* Keep the title visible but non-interactive beneath the overlay. */

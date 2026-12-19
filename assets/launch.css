@@ -5,6 +5,7 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-display: "Anton", Impact, "Arial Narrow", sans-serif;
   --color-base-100: #090e0b;
+  --color-base-200: #121913;
   --color-base-content: #f3f5ef;
   --color-error: #ff837a;
   --color-error-content: #121a12;
@@ -22,6 +23,9 @@
   --dn-focus: #d9f69a;
   --dn-edge: #627662;
   --dn-line: #4d604d;
+  --dn-frit: #b8ef64;
+  --dn-frit-opacity: 0.75;
+  --paper-muted: #53675a;
 
   --ink: var(--color-base-100);
   --paper: var(--dn-paper);
@@ -35,6 +39,41 @@
   --line: var(--dn-line);
   --focus: var(--dn-focus);
   --paper-warning: var(--dn-paper-warning);
+}
+
+html[data-theme="midnight"] {
+  --color-base-200: #0b0f0c;
+  --dn-muted: #a9b8a8;
+  --dn-paper: #222d24;
+  --dn-paper-content: #f3f5ef;
+  --dn-paper-tile: #090e0b;
+  --dn-paper-border: #7a8c7a;
+  --dn-paper-white: #2c3a2f;
+  --dn-paper-warning: #f4bc65;
+  --dn-edge: #7a8c7a;
+  --paper-muted: #c1cec0;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-base-100: #f6f3e8;
+  --color-base-200: #fffdf5;
+  --color-base-content: #0e2e1d;
+  --color-error: #a32628;
+  --color-error-content: #fffdf5;
+  --dn-muted: #3f5649;
+  --dn-title: #07331e;
+  --dn-action-edge: #1e6a38;
+  --dn-paper: #fffdf5;
+  --dn-paper-content: #0e2e1d;
+  --dn-paper-tile: #0e2e1d;
+  --dn-paper-border: #aebeaa;
+  --dn-paper-white: #fff;
+  --dn-focus: #1e6a38;
+  --dn-edge: #6f8570;
+  --dn-line: #9fb49c;
+  --dn-frit: #4f8f2a;
+  --dn-frit-opacity: 0.45;
 }
 
 * {
@@ -88,6 +127,14 @@ body {
     linear-gradient(180deg, rgba(5, 10, 7, 0.54), rgba(5, 10, 7, 0.25) 45%, rgba(5, 10, 7, 0.8));
 }
 
+html[data-theme="light"] .video-shade {
+  background: rgba(246, 243, 232, 0.88);
+}
+
+html[data-theme="light"] .grain-overlay {
+  mix-blend-mode: multiply;
+}
+
 .grain-overlay {
   z-index: 2;
   opacity: 0.2;
@@ -117,13 +164,13 @@ body {
 
 @keyframes corner-flair-reveal {
   to {
-    opacity: 0.75;
+    opacity: var(--dn-frit-opacity);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .corner-flair {
-    opacity: 0.75;
+    opacity: var(--dn-frit-opacity);
     animation: none;
   }
 }
@@ -201,7 +248,7 @@ html.server-appearance-square-corners input {
 
 .dn-auth__kicker {
   margin: 0;
-  color: var(--lime);
+  color: var(--dn-title);
   font-family: var(--font-display);
   font-size: clamp(0.8125rem, 1.45vw, 1rem);
   font-weight: 400;
@@ -226,9 +273,13 @@ html.server-appearance-square-corners input {
   transition: color 0.2s, text-decoration-color 0.2s;
 }
 
+html[data-theme="light"] .app-version {
+  text-shadow: none;
+}
+
 .app-version:hover,
 .app-version:focus-visible {
-  color: #c5d0c6;
+  color: var(--white);
   text-decoration: underline;
   text-decoration-color: var(--lime);
   text-underline-offset: 0.2em;
@@ -327,7 +378,7 @@ input[type='password'] {
 input[type='url']::placeholder,
 input[type='text']::placeholder,
 input[type='password']::placeholder {
-  color: #465c50;
+  color: var(--paper-muted);
   opacity: 1;
 }
 
@@ -409,7 +460,7 @@ input[type='password'].is-invalid {
 }
 
 .password-toggle:hover:not(:disabled) {
-  background: #f0eee3;
+  background: color-mix(in oklab, var(--paper-content) 8%, var(--paper-white));
   box-shadow: none;
   transform: none;
 }
@@ -488,7 +539,7 @@ input[type='password'].is-invalid {
   border: 1px solid var(--dn-edge);
   border-radius: 0.625rem;
   color: var(--color-base-content);
-  background: #121913;
+  background: var(--color-base-200);
   font-family: var(--font-display);
   font-size: 1.1875rem;
   font-weight: 400;
@@ -506,7 +557,11 @@ input[type='password'].is-invalid {
 }
 
 .dn-card-paper .btn.dn-btn-action {
-  border: 2px solid var(--dn-paper-content);
+  border: 1px solid var(--dn-paper-content);
+}
+
+html[data-theme="light"] .dn-card-paper .btn.dn-btn-action {
+  border-color: var(--dn-action-edge);
 }
 
 :where(.btn.dn-btn-ghost) {
@@ -578,7 +633,7 @@ summary:focus-visible {
 }
 
 .server-target-info span {
-  color: #53675a;
+  color: var(--paper-muted);
   font-family: 'IBM Plex Mono', monospace;
   font-size: 0.6875rem;
   font-weight: 600;
@@ -622,7 +677,7 @@ summary:focus-visible {
 
 .change-server:hover:not(:disabled) {
   color: var(--paper-content);
-  background: #f0eee3;
+  background: var(--paper-white);
   box-shadow: none;
   transform: none;
 }
@@ -636,7 +691,7 @@ summary:focus-visible {
 
 .login-guidance {
   margin: 0 0 0.625rem;
-  color: #53675a;
+  color: var(--paper-muted);
   font-family: 'Inter', Arial, sans-serif;
   font-size: 0.9375rem;
   line-height: 1.45;
@@ -692,7 +747,7 @@ summary:focus-visible {
 
 .field-hint {
   margin: 0;
-  color: #53675a;
+  color: var(--paper-muted);
   font-family: 'Inter', Arial, sans-serif;
   font-size: 0.75rem;
   line-height: 1.4;
@@ -774,7 +829,7 @@ summary:focus-visible {
   border: 1px solid var(--line);
   border-radius: 0.625rem;
   color: var(--white);
-  background: #121913;
+  background: var(--color-base-200);
   font-family: 'Inter', Arial, sans-serif;
 }
 
@@ -798,7 +853,7 @@ summary:focus-visible {
 }
 
 .owner-recovery summary:hover {
-  background: #1b261d;
+  background: color-mix(in oklab, var(--white) 8%, var(--color-base-200));
 }
 
 .owner-recovery summary:focus-visible {
@@ -847,7 +902,7 @@ summary:focus-visible {
 
 .owner-recovery code {
   overflow-wrap: anywhere;
-  color: var(--lime);
+  color: var(--dn-title);
   font-family: 'IBM Plex Mono', monospace;
   font-size: 0.95em;
 }
@@ -860,7 +915,7 @@ summary:focus-visible {
   padding: 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-  background: #0b100d;
+  background: var(--color-base-100);
 }
 
 .owner-command-row > code {
@@ -881,7 +936,7 @@ summary:focus-visible {
   border: 1px solid var(--line);
   border-radius: 0.45rem;
   color: var(--muted);
-  background: #172119;
+  background: var(--color-base-200);
   font-family: 'Inter', Arial, sans-serif;
   font-size: 0.6875rem;
   font-weight: 600;
@@ -900,8 +955,8 @@ summary:focus-visible {
 }
 
 .owner-copy-button:hover:not(:disabled) {
-  color: var(--lime);
-  background: #202c22;
+  color: var(--dn-title);
+  background: color-mix(in oklab, var(--white) 8%, var(--color-base-200));
   box-shadow: none;
   transform: none;
 }
@@ -945,7 +1000,7 @@ summary:focus-visible {
 }
 
 .back-to-login:hover:not(:disabled) {
-  color: #31553a;
+  color: var(--paper-content);
   background: transparent;
   box-shadow: none;
   transform: none;
@@ -983,6 +1038,15 @@ summary:focus-visible {
   flex: 0 0 auto;
   margin: 0.1rem 0 0;
   accent-color: #42603a;
+}
+
+html[data-theme="midnight"] .http-warning {
+  color: var(--paper-content);
+  background: var(--paper-white);
+}
+
+html[data-theme="midnight"] .http-acknowledgement {
+  color: var(--paper-content);
 }
 
 

@@ -13,6 +13,8 @@ const discordPresenceToggle = document.getElementById('discord-presence-toggle')
 const removeButton = document.getElementById('remove-button');
 const appVersion = document.getElementById('app-version');
 const versionStatus = document.getElementById('version-status');
+const versionStatusSymbol = document.getElementById('version-status-symbol');
+const versionStatusMessage = document.getElementById('version-status-message');
 const aboutVersion = document.getElementById('about-version');
 const checkUpdatesButton = document.getElementById('check-updates-button');
 const projectRepositoryButton = document.getElementById('project-repository-button');
@@ -36,6 +38,8 @@ let isLoadingReleaseNotes = false;
 
 function applyServerAppearancePreferences(preferences) {
   const root = document.documentElement;
+  root.dataset.theme = ['dark', 'light', 'midnight'].includes(preferences?.theme)
+    ? preferences.theme : 'dark';
   root.classList.toggle('server-appearance-no-decorations', preferences?.noDecorations === true);
   root.classList.toggle('server-appearance-larger-text', preferences?.largerText === true);
   root.classList.toggle('server-appearance-square-corners', preferences?.squareCorners === true);
@@ -219,14 +223,17 @@ window.addEventListener('DOMContentLoaded', async () => {
   checkLatestVersion();
 });
 
-function setVersionStatus(state, message, aboutMessage = message) {
+function setVersionStatus(state, message) {
   versionStatus.className = `version-status ${state}`;
-  versionStatus.textContent = message;
+  versionStatus.title = message;
+  versionStatusMessage.textContent = message;
   aboutUpdateStatus.className = `about-update-status ${state}`;
-  aboutUpdateMessage.textContent = aboutMessage;
-  aboutUpdateSymbol.setAttribute('d', state === 'error'
-    ? 'M12 7v6m0 4h.01'
-    : 'm8 12 4-4 4 4m-4 4V8');
+  aboutUpdateMessage.textContent = message;
+  const symbol = state === 'error' ? 'M12 7v6m0 4h.01'
+    : state === 'up-to-date' ? 'm8 12 3 3 5-6'
+      : 'm8 12 4-4 4 4m-4 4V8';
+  aboutUpdateSymbol.setAttribute('d', symbol);
+  versionStatusSymbol.setAttribute('d', symbol);
 }
 
 let isCheckingVersion = false;
@@ -241,7 +248,7 @@ async function checkLatestVersion() {
     if (result.updateAvailable) {
       setVersionStatus('update-available', `Version ${result.latestVersion} is available`);
     } else {
-      setVersionStatus('up-to-date', 'Latest Version', "You're on the latest version.");
+      setVersionStatus('up-to-date', "You're on the latest version.");
     }
   } catch (error) {
     setVersionStatus('error', 'Unable to check for updates');
