@@ -38,6 +38,9 @@ if (hasSingleInstanceLock && process.platform === 'linux') {
   // Ozone must be selected by the executable wrapper before Chromium starts.
   // Use Chromium's compositor-driven frame pacing on native Wayland.
   app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar,WaylandExternalBeginFrameSource');
+  // WaylandWpColorManagerV1 can report an SDR desktop with incorrect color
+  // spaces, making browser UI and remote content look washed out.
+  app.commandLine.appendSwitch('disable-features', 'WaylandWpColorManagerV1');
 }
 
 // Discord DroppedNeedle appID

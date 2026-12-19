@@ -60,6 +60,11 @@ test('AUR runner refuses stale metadata or a failed build', t => {
   assert.equal(fs.existsSync(path.join(root, 'dist/aur')), false);
 });
 
+test('Linux process disables the Wayland color manager workaround', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.match(source, /appendSwitch\('disable-features', 'WaylandWpColorManagerV1'\)/);
+});
+
 test('Linux launcher selects the session backend and honors explicit overrides', { skip: process.platform !== 'linux' }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dn-linux-launcher-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
