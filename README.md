@@ -29,7 +29,7 @@ chmod +x DroppedNeedle-Desktop-1.7.0.AppImage
 ./DroppedNeedle-Desktop-1.7.0.AppImage
 ```
 
-The packaged Linux app prefers native Wayland in Wayland sessions. If rendering problems occur, launch it with `--ozone-platform=x11` to use X11 or XWayland instead.
+The packaged Linux app prefers native Wayland in Wayland sessions and disables Chromium's `WaylandWpColorManagerV1` protocol to avoid washed-out SDR colors. If rendering problems occur, launch it with `--ozone-platform=x11` to use X11 or XWayland instead.
 
 The first launch creates a per-user app-menu shortcut that points to the AppImage. Keep the AppImage in place so the shortcut continues to work.
 
