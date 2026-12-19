@@ -32,6 +32,9 @@ const recoverySubmit = document.getElementById('recovery-submit');
 const backToLoginButton = document.getElementById('back-to-login');
 const changeServerButton = document.getElementById('change-server');
 const appVersion = document.getElementById('app-version');
+const versionStatus = document.getElementById('version-status');
+const versionStatusSymbol = document.getElementById('version-status-symbol');
+const versionStatusMessage = document.getElementById('version-status-message');
 const loginPasswordToggle = document.getElementById('login-password-toggle');
 const copyOwnerRecoveryCommandButton = document.getElementById('copy-owner-recovery-command');
 const copyOwnerRecoveryLabel = document.getElementById('copy-owner-recovery-label');
@@ -83,6 +86,24 @@ appVersion.addEventListener('click', event => {
 });
 
 window.addEventListener('DOMContentLoaded', async () => {
+  window.serverAPI.checkLatestVersion().then(result => {
+    const state = result.updateAvailable ? 'update-available' : 'up-to-date';
+    const message = result.updateAvailable
+      ? `Version ${result.latestVersion} is available`
+      : "You're on the latest version.";
+    versionStatus.className = `version-status ${state}`;
+    versionStatus.title = message;
+    versionStatusMessage.textContent = message;
+    versionStatusSymbol.setAttribute('d', result.updateAvailable
+      ? 'm8 12 4-4 4 4m-4 4V8' : 'm8 12 3 3 5-6');
+  }).catch(error => {
+    const message = 'Unable to check for updates';
+    versionStatus.className = 'version-status error';
+    versionStatus.title = message;
+    versionStatusMessage.textContent = message;
+    versionStatusSymbol.setAttribute('d', 'M12 7v6m0 4h.01');
+    console.error('Unable to check latest version:', error);
+  });
   try {
     const version = await window.serverAPI.getAppVersion();
     const packageKind = await window.serverAPI.getAppPackageKind().catch(error => {

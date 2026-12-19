@@ -56,6 +56,7 @@ function setup({ fetchRelease = async () => releaseResponse } = {}) {
   });
   return {
     handler: handlers.get('open-project-repository'),
+    versionHandler: handlers.get('check-latest-version'),
     notesHandler: handlers.get('get-current-release-notes'),
     appearanceHandler: handlers.get('get-server-appearance-preferences'),
     discordStatusHandler: handlers.get('get-discord-rpc-status'),
@@ -80,6 +81,24 @@ function setup({ fetchRelease = async () => releaseResponse } = {}) {
     }
   };
 }
+
+test('version checks allow only the trusted launcher and settings main frames', async () => {
+  const { versionHandler, event, launcherEvent, errorEvent, shellEvent, requests } = setup();
+  for (const sender of [event, launcherEvent]) {
+    assert.equal((await versionHandler(sender)).updateAvailable, false);
+  }
+  const remoteFrame = { url: 'https://untrusted.example/' };
+  for (const sender of [
+    errorEvent,
+    shellEvent,
+    { sender: { mainFrame: remoteFrame }, senderFrame: remoteFrame },
+    { sender: launcherEvent.sender, senderFrame: { url: 'file:///app/launch.html' } },
+    { sender: event.sender, senderFrame: { url: 'file:///app/settings.html' } }
+  ]) {
+    await assert.rejects(versionHandler(sender), /Unauthorized version check request/);
+  }
+  assert.equal(requests.length, 2);
+});
 
 test('Settings opens only the fixed desktop repository, ignoring renderer-supplied URLs', async () => {
   const { handler, event, opened } = setup();

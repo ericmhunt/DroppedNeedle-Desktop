@@ -29,7 +29,7 @@ chmod +x DroppedNeedle-Desktop-1.7.0.AppImage
 ./DroppedNeedle-Desktop-1.7.0.AppImage
 ```
 
-On Wayland sessions with XWayland available, the app prefers XWayland as a workaround for current native Wayland rendering issues. To test native Wayland, pass `--ozone-platform=wayland` when launching the app.
+The packaged Linux app prefers native Wayland in Wayland sessions. If rendering problems occur, launch it with `--ozone-platform=x11` to use X11 or XWayland instead.
 
 The first launch creates a per-user app-menu shortcut that points to the AppImage. Keep the AppImage in place so the shortcut continues to work.
 

@@ -10,6 +10,9 @@ const {
   shell: electronShell
 } = require('electron');
 
+app.setName('DroppedNeedle Primary Prototype');
+app.setPath('userData', path.join(app.getPath('appData'), 'DroppedNeedle-Primary-Prototype'));
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();
 
@@ -33,7 +36,8 @@ const { createSenderGuards, isMainFrameFromOrigin } = require('./ipcSenders');
 // Linux overlay scrollbars draw above content and fade without resizing the page.
 if (hasSingleInstanceLock && process.platform === 'linux') {
   // Ozone must be selected by the executable wrapper before Chromium starts.
-  app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar');
+  // Use Chromium's compositor-driven frame pacing on native Wayland.
+  app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar,WaylandExternalBeginFrameSource');
 }
 
 // Discord DroppedNeedle appID
@@ -558,7 +562,14 @@ async function authenticateServerWithOidc(rawUrl, allowInsecureHttp) {
     }
 
     clearTimeout(timeout);
-    const result = await openOidcAuthenticationWindow(authorizeUrl, rawUrl, allowInsecureHttp);
+    electronSession.defaultSession.unregisterPreloadScript('primary-remote');
+    electronSession.defaultSession.unregisterPreloadScript('primary-shell');
+    let result;
+    try {
+      result = await openOidcAuthenticationWindow(authorizeUrl, rawUrl, allowInsecureHttp);
+    } finally {
+      registerPrimaryPreloads();
+    }
     if (!result.success) return result;
 
     selectAppearanceServer(rawUrl);
@@ -1005,11 +1016,15 @@ function layoutView(view) {
 }
 
 function layoutViews() {
-  layoutView(shellView);
-  layoutView(activeContentView);
-  layoutView(recoveryRemoteView);
-  layoutView(serverErrorView);
-  layoutView(settingsView);
+  if (!mainWindow || !settingsView) return;
+  const [width, height] = mainWindow.getContentSize();
+  const inset = 16;
+  settingsView.setBounds({
+    x: inset,
+    y: topBarHeight,
+    width: Math.max(0, width - inset * 2),
+    height: Math.max(0, height - topBarHeight - inset)
+  });
 }
 
 function ensureShellView() {
@@ -1030,14 +1045,7 @@ function ensureShellView() {
 
 
 function createLocalContentView() {
-  return new WebContentsView({
-    webPreferences: {
-      backgroundThrottling: false,
-      contextIsolation: true,
-      nodeIntegration: false,
-      preload: path.join(__dirname, 'local-preload.js')
-    }
-  });
+  return { webContents: mainWindow.webContents, setBackgroundColor() {} };
 }
 
 function createLaunchView() {
@@ -1060,14 +1068,9 @@ function returnToLauncherSignIn(view) {
 // Remote content is isolated from local settings APIs. Navigation is limited
 // to the verified origin, while intentional external links use the system browser.
 function createRemoteView(url) {
-  const view = new WebContentsView({
-    webPreferences: {
-      backgroundThrottling: false,
-      contextIsolation: true,
-      nodeIntegration: false,
-      preload: path.join(__dirname, 'preload.js')
-    }
-  });
+  const view = { webContents: mainWindow.webContents };
+  const trackedEvents = ['will-navigate', 'will-redirect', 'did-navigate-in-page', 'did-fail-load'];
+  const existingListeners = new Map(trackedEvents.map(name => [name, new Set(view.webContents.listeners(name))]));
 
   const remoteUrl = new URL(url);
   const remoteOrigin = remoteUrl.origin;
@@ -1131,13 +1134,19 @@ function createRemoteView(url) {
     showServerErrorView({ statusCode: null });
   });
 
+  view.listeners = trackedEvents.flatMap(name =>
+    view.webContents.listeners(name)
+      .filter(listener => !existingListeners.get(name).has(listener))
+      .map(listener => [name, listener])
+  );
   return view;
 }
 
 function removeContentView(view) {
   if (!mainWindow || !view) return;
-
-  mainWindow.contentView.removeChildView(view);
+  for (const [name, listener] of view.listeners || []) {
+    view.webContents.removeListener(name, listener);
+  }
 }
 
 // Destroying inactive views stops renderer timers, media polling, and stale IPC
@@ -1149,6 +1158,7 @@ function destroyContentView(view) {
 
   if (activeContentView === view) activeContentView = null;
   if (launchView === view) launchView = null;
+  if (settingsView === view) settingsView = null;
   if (remoteView === view) {
     remoteView = null;
     remoteServerIdentity = null;
@@ -1159,9 +1169,6 @@ function destroyContentView(view) {
   }
   if (recoveryRemoteView === view) recoveryRemoteView = null;
 
-  if (!view.webContents.isDestroyed()) {
-    view.webContents.destroy();
-  }
 }
 
 function showContentView(view) {
@@ -1171,18 +1178,7 @@ function showContentView(view) {
     destroyContentView(activeContentView);
   }
 
-  mainWindow.contentView.addChildView(view);
   activeContentView = view;
-
-  if (settingsView) {
-    mainWindow.contentView.removeChildView(settingsView);
-    mainWindow.contentView.addChildView(settingsView);
-  }
-
-  const shell = ensureShellView();
-  mainWindow.contentView.removeChildView(shell);
-  mainWindow.contentView.addChildView(shell);
-  layoutViews();
 }
 
 function loadLaunchView({ returnToSignIn = false } = {}) {
@@ -1194,18 +1190,20 @@ function loadLaunchView({ returnToSignIn = false } = {}) {
     ? view.webContents.loadFile(launchPage, { query: { returnToSignIn: '1' } })
     : view.webContents.loadFile(launchPage);
   loadPromise.catch(error => {
-    console.error('Unable to load the Desktop launcher:', error);
+    if (error.code !== 'ERR_ABORTED') console.error('Unable to load the Desktop launcher:', error);
   });
 }
 
 function loadRemoteView(url) {
   selectAppearanceServer(url);
+  if (activeContentView) destroyContentView(activeContentView);
   const view = createRemoteView(url);
+  showContentView(view);
   remoteView = view;
   remoteServerIdentity = getServerIdentity(url);
-  showContentView(view);
   sendServerState();
   view.webContents.loadURL(url).catch(error => {
+    if (error.code === 'ERR_ABORTED') return;
     console.error('Unable to load DroppedNeedle server:', error);
     if (remoteView === view) showServerErrorView({ statusCode: null });
   });
@@ -1347,11 +1345,12 @@ async function recoverServer(url, generation) {
 
   isRecoveringServer = true;
   const errorView = serverErrorView;
+  destroyContentView(errorView);
   const view = createRemoteView(url);
   recoveryRemoteView = view;
   remoteView = view;
   remoteServerIdentity = getServerIdentity(url);
-  addRecoveryViewUnderError(view);
+  activeContentView = view;
 
   try {
     await view.webContents.loadURL(url);
@@ -1369,10 +1368,10 @@ async function recoverServer(url, generation) {
     return;
   }
 
-  errorView.webContents.send('server-recovered');
-  recoveryTransitionTimer = setTimeout(() => {
-    finishServerRecovery(url, generation, errorView, view);
-  }, serverErrorTransitionDuration);
+  recoveryRemoteView = null;
+  isRecoveringServer = false;
+  isServerErrorState = false;
+  sendServerState();
 }
 
 async function checkServerHealth(url, generation) {
@@ -1426,9 +1425,11 @@ function closeSettingsView() {
 
   const view = settingsView;
   settingsView = null;
-  removeContentView(view);
-  if (!view.webContents.isDestroyed()) {
-    view.webContents.destroy();
+  mainWindow.contentView.removeChildView(view);
+  if (!view.webContents.isDestroyed()) view.webContents.destroy();
+  if (!mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('primary-settings-state', { open: false });
+    mainWindow.webContents.focus();
   }
   sendSettingsState(false);
 }
@@ -1441,22 +1442,25 @@ function openSettingsView() {
     return;
   }
 
-  settingsView = new WebContentsView({
+  const view = new WebContentsView({
     webPreferences: {
       backgroundThrottling: false,
       contextIsolation: true,
-      nodeIntegration: false,
-      preload: path.join(__dirname, 'local-preload.js')
+      nodeIntegration: false
     }
   });
-  settingsView.setBackgroundColor('#00000000');
-
-  mainWindow.contentView.addChildView(settingsView);
-  const shell = ensureShellView();
-  mainWindow.contentView.removeChildView(shell);
-  mainWindow.contentView.addChildView(shell);
+  settingsView = view;
+  view.setBackgroundColor('#00000000');
+  mainWindow.contentView.addChildView(view);
   layoutViews();
-  settingsView.webContents.loadFile(path.join(__dirname, 'assets', 'settings.html'));
+  mainWindow.webContents.send('primary-settings-state', { open: true });
+  view.webContents.once('did-finish-load', () => {
+    if (settingsView === view) view.webContents.focus();
+  });
+  view.webContents.loadFile(path.join(__dirname, 'assets', 'settings.html')).catch(error => {
+    console.error('Unable to load Desktop settings:', error);
+    if (settingsView === view) closeSettingsView();
+  });
   sendSettingsState(true);
 }
 
@@ -1501,6 +1505,26 @@ function loadConfiguredContent() {
 // Every IPC handler validates its sender because local and remote views share
 // the same main-process channel namespace.
 function registerIpcHandlers() {
+  const isPrimarySender = event =>
+    isRemoteMainFrameSender(event) || isLocalContentSender(event);
+  ipcMain.on('primary-remote-preload-authorized', event => {
+    event.returnValue = Boolean(remoteView && mainWindow &&
+      event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame);
+  });
+  ipcMain.on('primary-shell-preload-authorized', event => {
+    event.returnValue = Boolean(mainWindow && event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame);
+  });
+  ipcMain.on('primary-window-action', (event, action) => {
+    if (!isPrimarySender(event) || !mainWindow) return;
+    if (action === 'settings' && isRemoteMainFrameSender(event)) openSettingsView();
+    else if (action === 'minimize') mainWindow.minimize();
+    else if (action === 'maximize') {
+      if (mainWindow.isMaximized()) mainWindow.unmaximize();
+      else mainWindow.maximize();
+    } else if (action === 'close') mainWindow.close();
+  });
   ipcMain.handle('get-server-state', event => {
     if (!isShellSender(event)) {
       throw new Error('Unauthorized server-state request.');
@@ -1530,7 +1554,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('check-latest-version', async event => {
-    if (!isSettingsSender(event)) {
+    if (!isSettingsSender(event) && !isLaunchSender(event)) {
       throw new Error('Unauthorized version check request.');
     }
 
@@ -1867,6 +1891,7 @@ function createWindow() {
     icon: path.join(__dirname, 'assets', 'icon-square.png'),
     autoHideMenuBar: true,
     frame: false,
+    show: process.env.DN_PRIMARY_SMOKE !== '1',
     webPreferences: {
       backgroundThrottling: false,
       contextIsolation: true,
@@ -1878,6 +1903,7 @@ function createWindow() {
   mainWindow.on('resize', layoutViews);
 
   mainWindow.on('close', () => {
+    closeSettingsView();
     stopServerHealthMonitoring();
   });
 
@@ -1896,9 +1922,7 @@ function createWindow() {
       serverErrorView,
       recoveryRemoteView
     ])) {
-      if (view && !view.webContents.isDestroyed()) {
-        view.webContents.destroy();
-      }
+      if (view) removeContentView(view);
     }
 
     mainWindow = null;
@@ -1918,9 +1942,6 @@ function createWindow() {
     void enqueueDiscordWork(clearDiscordActivity);
   });
 
-  const shell = ensureShellView();
-  mainWindow.contentView.addChildView(shell);
-  shell.webContents.loadFile(path.join(__dirname, 'assets', 'shell.html'));
   loadConfiguredContent();
 
   if (pendingSecondInstanceFocus) {
@@ -1932,7 +1953,7 @@ function createWindow() {
 // Register a per-user launcher for AppImage runs so desktop shells can resolve
 // the runtime app ID to the friendly name and icon. Deb and AUR
 // installs provide their own desktop entries.
-if (hasSingleInstanceLock && process.platform === 'linux') {
+if (false && hasSingleInstanceLock && process.platform === 'linux') {
   app.setDesktopName(desktopEntryName);
 
   // APPIMAGE is the outer image path.
@@ -1973,9 +1994,27 @@ if (hasSingleInstanceLock && process.platform === 'linux') {
 // registration or Discord initialization.
 let isQuitting = false;
 
+function registerPrimaryPreloads() {
+  electronSession.defaultSession.registerPreloadScript({
+    id: 'primary-remote', type: 'frame', filePath: path.join(__dirname, 'primary-remote-preload.js'),
+    includeGlobs: ['http://*', 'https://*']
+  });
+  electronSession.defaultSession.registerPreloadScript({
+    id: 'primary-shell', type: 'frame', filePath: path.join(__dirname, 'primary-shell-preload.js'),
+    includeGlobs: ['http://*', 'https://*', ...[trustedLocalDocuments.launch,
+      trustedLocalDocuments.settings, trustedLocalDocuments.serverError].map(url => `${url}*`)]
+  });
+}
+
 if (hasSingleInstanceLock) {
   app.whenReady().then(async () => {
     registerIpcHandlers();
+    electronSession.defaultSession.registerPreloadScript({
+      id: 'primary-local', type: 'frame', filePath: path.join(__dirname, 'local-preload.js'),
+      includeGlobs: [trustedLocalDocuments.launch, trustedLocalDocuments.settings,
+        trustedLocalDocuments.serverError].map(url => `${url}*`)
+    });
+    registerPrimaryPreloads();
     await enqueueDiscordWork(initializeDiscord);
     createWindow();
   });

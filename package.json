@@ -2,6 +2,10 @@
   "name": "droppedneedle-desktop",
   "version": "1.7.0",
   "description": "DroppedNeedle Electron Launcher for Desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ericmhunt/DroppedNeedle-Desktop.git"
+  },
   "main": "main.js",
   "author": "Eric Hunt <erichunt@outlook.com>",
   "desktopName": "io.github.ericmhunt.droppedneedle-desktop",
