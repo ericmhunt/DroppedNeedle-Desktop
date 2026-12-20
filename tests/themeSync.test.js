@@ -47,6 +47,26 @@ test('cached theme survives restart, is server-scoped and is removed with the se
   assert.equal(config.getServerTheme('https://one.test/'), 'dark');
 });
 
+test('remote preloads install an overlay scrollbar below the desktop title bar', () => {
+  for (const file of ['preload.js', 'primary-remote-preload.js']) {
+    const source = read(file);
+    assert.match(source, /id = 'dn-desktop-overlay-scrollbar'/);
+    assert.match(source, /const topInset = 54/);
+    assert.match(source, /const bottomInset = 14/);
+    assert.match(source, /width:4px/);
+    assert.match(source, /right:3px/);
+    assert.match(source, /cursor:default/);
+    assert.match(source, /pointerenter/);
+    assert.match(source, /rgba\(255,255,255,\.82\)/);
+    assert.match(source, /window\.addEventListener\('scroll'/);
+    assert.match(source, /thumb\.addEventListener\('pointerdown'/);
+    assert.match(source, /setupOverlayScrollbar\(\)/);
+  }
+  const primary = read('primary-remote-preload.js');
+  assert.match(primary, /scrollbar-width:\s*none\s*!important/);
+  assert.match(primary, /html::-webkit-scrollbar/);
+});
+
 test('remote appearance reports only a supported root theme from the service shell', () => {
   const source = read('preload.js');
   const begin = source.indexOf('function readRemoteAppearancePreferences(');
@@ -76,7 +96,7 @@ test('remote appearance reports only a supported root theme from the service she
 test('root theme changes are reported without waiting for the polling interval', () => {
   const source = read('preload.js');
   const readStart = source.indexOf('function readRemoteAppearancePreferences(');
-  const readEnd = source.indexOf("\nwindow.addEventListener('DOMContentLoaded'", readStart);
+  const readEnd = source.indexOf('\nfunction setupOverlayScrollbar()', readStart);
   const setupStart = source.lastIndexOf("window.addEventListener('DOMContentLoaded'");
   const rootElement = {
     dataset: { theme: 'dark' },
@@ -106,6 +126,7 @@ test('root theme changes are reported without waiting for the polling interval',
     },
     getComputedStyle: () => ({ getPropertyValue: () => '', fontSize: '16px' }),
     setupAlbumArtworkPreview() {},
+    setupOverlayScrollbar() {},
     handleExternalLink() {},
     navigator: {},
     setInterval: callback => { poll = callback; }

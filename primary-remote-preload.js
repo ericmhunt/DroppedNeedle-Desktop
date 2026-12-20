@@ -56,6 +56,147 @@ function readRemoteAppearancePreferences(fontSizeProbe) {
   return { noDecorations, largerText, squareCorners, theme };
 }
 
+function setupOverlayScrollbar() {
+  if (document.getElementById('dn-desktop-overlay-scrollbar')) return;
+
+  const thumb = document.createElement('div');
+  thumb.id = 'dn-desktop-overlay-scrollbar';
+  thumb.setAttribute('aria-hidden', 'true');
+  thumb.style.cssText =
+    'position:fixed;z-index:2147483646;right:3px;width:4px;' +
+    'border-radius:4px;background:rgba(183,193,182,.62);opacity:0;'
+    'pointer-events:none;cursor:default;touch-action:none;' +
+    'transition:opacity 180ms ease';
+  document.documentElement.append(thumb);
+
+  const topInset = 54;
+  const bottomInset = 14;
+  let fadeTimer = null;
+  let dragging = false;
+  let dragStartY = 0;
+  let dragStartScroll = 0;
+  let frame = 0;
+
+  const show = () => {
+    thumb.style.opacity = '1';
+    thumb.style.pointerEvents = 'auto';
+    if (fadeTimer) clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => {
+      if (!dragging) {
+        thumb.style.opacity = '0';
+        thumb.style.pointerEvents = 'none';
+      }
+    }, 900);
+  };
+
+  thumb.addEventListener('pointerenter', () => {
+    thumb.style.opacity = '1';
+    thumb.style.background = ['dark', 'midnight'].includes(document.documentElement.dataset.theme)
+      ? 'rgba(255,255,255,.82)' : 'rgba(90,112,96,.82)';
+  });
+  thumb.addEventListener('pointerleave', () => {
+    thumb.style.background = 'rgba(183,193,182,.62)';
+    show();
+  });
+
+  const measure = () => {
+    const root = document.scrollingElement || document.documentElement;
+    const viewportHeight = window.innerHeight || root.clientHeight || 0;
+    const scrollHeight = Math.max(root.scrollHeight || 0, document.body?.scrollHeight || 0);
+    const scrollTop = root.scrollTop || (root === document.documentElement ? window.scrollY : 0) || 0;
+    const maxScroll = Math.max(0, scrollHeight - viewportHeight);
+    const trackHeight = Math.max(1, viewportHeight - topInset - bottomInset);
+    const thumbHeight = maxScroll > 0
+      ? Math.max(28, Math.min(trackHeight, trackHeight * (viewportHeight / scrollHeight)))
+      : 0;
+    return { root, viewportHeight, scrollHeight, scrollTop, maxScroll, trackHeight, thumbHeight };
+  };
+
+  const update = () => {
+    const metrics = measure();
+    if (metrics.maxScroll <= 1 || metrics.thumbHeight <= 0) {
+      thumb.style.display = 'none';
+      thumb.style.opacity = '0';
+      thumb.style.pointerEvents = 'none';
+      return;
+    }
+
+    const thumbTop = topInset +
+      (Math.min(metrics.maxScroll, metrics.scrollTop) / metrics.maxScroll) *
+      (metrics.trackHeight - metrics.thumbHeight);
+    thumb.style.display = 'block';
+    thumb.style.top = `${Math.round(thumbTop)}px`;
+    thumb.style.height = `${Math.round(metrics.thumbHeight)}px`;
+    thumb.style.bottom = 'auto';
+  };
+
+  const scheduleUpdate = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      update();
+      show();
+    });
+  };
+
+  window.addEventListener('scroll', scheduleUpdate, { passive: true });
+  document.addEventListener('scroll', scheduleUpdate, { passive: true, capture: true });
+  window.addEventListener('resize', scheduleUpdate);
+  window.addEventListener('wheel', show, { passive: true });
+
+  thumb.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    dragging = true;
+    dragStartY = event.clientY;
+    dragStartScroll = measure().scrollTop;
+    thumb.setPointerCapture?.(event.pointerId);
+    show();
+    event.preventDefault();
+  });
+
+  thumb.addEventListener('pointermove', event => {
+    if (!dragging) return;
+    const metrics = measure();
+    const availableTrack = metrics.trackHeight - metrics.thumbHeight;
+    if (availableTrack <= 0) return;
+
+    const nextScroll = dragStartScroll +
+      ((event.clientY - dragStartY) / availableTrack) * metrics.maxScroll;
+    const clampedScroll = Math.max(0, Math.min(metrics.maxScroll, nextScroll));
+    if (metrics.root === document.documentElement) {
+      window.scrollTo({ top: clampedScroll, behavior: 'auto' });
+    } else {
+      metrics.root.scrollTop = clampedScroll;
+    }
+    show();
+  });
+
+  const finishDrag = event => {
+    dragging = false;
+    try {
+      thumb.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer capture may already be released after pointercancel.
+    }
+    show();
+  };
+  thumb.addEventListener('pointerup', finishDrag);
+  thumb.addEventListener('pointercancel', finishDrag);
+
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(scheduleUpdate);
+    observer.observe(document.documentElement);
+    if (document.body) observer.observe(document.body);
+  }
+
+  new MutationObserver(scheduleUpdate).observe(document.documentElement, {
+    childList: true,
+    subtree: true
+  });
+
+  update();
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   webFrame.insertCSS(`
     html {
@@ -242,6 +383,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
   setupAlbumArtworkPreview();
+  setupOverlayScrollbar();
 
   const fontSizeProbe = document.createElement('span');
   fontSizeProbe.setAttribute('aria-hidden', 'true');
