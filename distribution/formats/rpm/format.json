@@ -3,7 +3,7 @@
   "name": "RPM",
   "distribution": "public",
   "build": {
-    "state": "paused",
+    "state": "enabled",
     "engine": "electron-builder",
     "platform": "linux",
     "target": "rpm",

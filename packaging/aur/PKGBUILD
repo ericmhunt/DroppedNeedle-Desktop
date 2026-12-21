@@ -1,7 +1,7 @@
 # Maintainer: Eric Hunt <erichunt at outlook dot com>
 
 pkgname=droppedneedle-desktop-bin
-pkgver=1.7.0
+pkgver=1.7.1
 pkgrel=1
 pkgdesc='DroppedNeedle Electron Launcher for Desktop (prebuilt AppImage payload)'
 arch=('x86_64')
@@ -48,7 +48,7 @@ source=(
   'LICENSE'
 )
 sha256sums=(
-  '55ed2fbe0223cd5554b696d99de582bab4557b0e31512e72e5a37ba898f2000d'
+  'ee7d82fa09454b867357ba8b8dcfcdeeb18c5c308ffc889426083f4242625264'
   'bd8244c31e5d849188c274f7723afc32db45f53582e90d254956ce28ca5e3bf9'
   '627b78c853d47825d679164d3e3978ad460e16e47be021651073aba4a7b61976'
 )

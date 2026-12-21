@@ -26,14 +26,14 @@ test('build.files excludes docs, packaging, tests, and agent-only files from pac
 });
 
 test('catalog controls build state, targets, release scope, and candidate inspection', () => {
-  assert.deepEqual(releaseFormats().map(format => format.id), ['appimage', 'deb', 'windows', 'aur']);
+  assert.deepEqual(releaseFormats().map(format => format.id), ['appimage', 'deb', 'rpm', 'windows', 'aur']);
   assert.equal(resolveBuildPlan('appimage').config.linux.target, 'AppImage');
   assert.equal(resolveBuildPlan('deb').config.linux.target, 'deb');
   const rpmFormat = formatById('rpm');
   const rpmConfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'distribution/formats/rpm/electron-builder.json'), 'utf8'));
   const rpm = mergeConfig(builderConfig, rpmConfig);
   rpm.linux = { ...rpm.linux, target: rpmFormat.build.target };
-  assert.equal(rpmFormat.build.state, 'paused');
+  assert.equal(rpmFormat.build.state, 'enabled');
   assert.equal(rpm.linux.category, 'Audio;AudioVideo');
   assert.equal(rpm.linux.syncDesktopName, true);
   assert.ok(rpm.rpm.depends.includes('alsa-lib'));
@@ -45,6 +45,7 @@ test('catalog controls build state, targets, release scope, and candidate inspec
     assert.throws(() => resolveBuildPlan(format.id), /builds are paused/);
     assert.deepEqual(inspectionPlan(format.inspection.scope, packageConfig.version).formats, [format.inspection.scope]);
   }
+  assert.equal(resolveBuildPlan('rpm').config.linux.target, 'rpm');
   assert.deepEqual(inspectionPlan('release', packageConfig.version).formats,
     releaseFormats().map(format => format.inspection.scope));
   assert.equal(packageConfig.scripts['build:deb'], 'node distribution/build.js deb');

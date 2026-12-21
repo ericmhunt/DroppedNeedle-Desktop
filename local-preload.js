@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('serverAPI', {
   verifyServerUrl: url => ipcRenderer.invoke('verify-server-url', url),
   getAuthProviders: url => ipcRenderer.invoke('get-auth-providers', url),
   loginToServer: credentials => ipcRenderer.invoke('login-server', credentials),
-  loginWithOidc: request => ipcRenderer.invoke('login-server-oidc', request),
+  openServerLoginPage: request => ipcRenderer.invoke('open-server-login-page', request),
   resetServerPassword: request => ipcRenderer.invoke('reset-server-password', request),
   copyOwnerRecoveryCommand: () => ipcRenderer.invoke('copy-owner-recovery-command'),
   setServerUrl: url => ipcRenderer.invoke('set-server-url', url),

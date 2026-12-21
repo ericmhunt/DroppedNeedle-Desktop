@@ -96,7 +96,7 @@
         <div id="login-panel">
           <p id="login-guidance" class="login-guidance" hidden></p>
           <div id="http-warning" class="http-warning" hidden>
-            <p id="http-warning-text">The server or SSO provider uses an unencrypted HTTP connection. Your sign-in details could be seen by someone monitoring the network.</p>
+            <p id="http-warning-text">The server uses an unencrypted HTTP connection. Your sign-in details could be seen by someone monitoring the network.</p>
             <label class="http-acknowledgement">
               <input id="http-acknowledgement" type="checkbox">
               <span>I understand and want to continue over HTTP.</span>
@@ -147,7 +147,13 @@
             <button id="forgot-password" class="text-action btn dn-btn-ghost" type="button" hidden>Forgot password?</button>
             <button id="login-submit" class="btn dn-btn-action" type="submit">Sign in</button>
           </form>
-          <button id="oidc-login" class="btn dn-btn-action" type="button" hidden>Continue with SSO</button>
+          <button id="server-login-page" class="back-to-login server-login-action btn dn-btn-ghost" type="button">
+            <span>USE SERVER LOGIN PAGE</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m10 5 7 7-7 7"></path>
+              <path d="M17 12H4"></path>
+            </svg>
+          </button>
         </div>
         <section id="recovery-panel" class="recovery-panel" aria-labelledby="recovery-title" hidden>
           <div class="recovery-title-row dn-auth-card__head">
