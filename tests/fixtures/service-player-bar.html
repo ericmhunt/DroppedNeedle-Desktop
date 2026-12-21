@@ -1,0 +1,60 @@
+<!-- Scrubbed snapshot of the service's playing player bar, captured from a running service.
+     Track text, ids, and artwork URLs are replaced; Svelte scoped-hash classes (svelte-*) and
+     framework comments are removed. tests/staticPlayerBar.test.js compares the desktop stand-in
+     and CSS against this markup. Refresh it when the service player's markup changes. -->
+<div class="droppedneedle-player-bar dn-player" data-part="player-bar">
+  <div class="dn-player__tabs">
+    <button aria-label="Toggle queue" aria-pressed="false" data-part="button" class="btn dn-btn-neutral btn-xs dn-player__tab md:hidden" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-music size-3.5" aria-hidden="true"></svg></button>
+    <button aria-label="Close player" data-part="button" class="btn dn-btn-neutral btn-xs dn-player__tab" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-x size-3.5" aria-hidden="true"></svg><span class="hidden md:inline">Close player</span></button>
+  </div>
+  <span class="dn-player__phone-progress" aria-hidden="true" style="--progress: 0%;"></span>
+  <div class="dn-player__grid">
+    <div class="dn-player__now" data-part="player-bar-now">
+      <div class="relative overflow-hidden shrink-0 bg-base-200 rounded-sm sleeve-shadow dn-player__cover">
+        <div aria-hidden="true" data-testid="cover-placeholder" class="pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-300 text-(--color-cover-ink) opacity-0" style="background-image: linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2));"><svg viewBox="0 0 100 100" class="h-1/2 w-1/2 opacity-80" fill="none" stroke="currentColor"></svg></div>
+        <img alt="Album" class="relative w-full h-full object-cover transition-opacity duration-300" sizes="72px">
+      </div>
+      <div class="min-w-0">
+        <p class="truncate text-[0.9375rem] leading-tight font-bold md:text-base">Track title</p>
+        <p class="truncate text-xs text-muted md:text-[0.8125rem]"><a class="dn-player__link" href="/album/id">Album</a><span class="px-1" aria-hidden="true">·</span>Artist</p>
+        <p class="dn-player__mono mt-0.5 hidden sm:block">Track 1 of 12</p>
+        <div class="mt-1 hidden items-center gap-1.5 sm:flex">
+          <span class="inline-flex items-center -ml-1.5"><button aria-label="Remove from favourites" title="Remove from favourites" data-part="button" class="btn btn-ghost dn-btn-ghost text-error btn-xs btn-square [&_svg]:fill-current" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-3.5" aria-hidden="true"></svg></button><div role="group" aria-label="Track rating" class="inline-flex shrink-0 items-center hidden lg:inline-flex"><button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="1 star" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"></svg></button><button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="2 stars" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"></svg></button><button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="3 stars" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"></svg></button><button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="4 stars" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"></svg></button><button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="5 stars" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"></svg></button></div></span>
+          <span class="inline-flex flex-wrap items-center gap-1"><span class="inline-flex" title="Lossless"><span class="inline-flex gap-1 shrink-0 items-center whitespace-nowrap leading-none h-5 rounded-full px-1.5 border text-xs font-bold tracking-wide uppercase border-action-edge bg-action text-action-content">flac</span></span></span>
+        </div>
+      </div>
+    </div>
+    <div class="dn-player__transport" data-part="player-bar-controls">
+      <div class="flex items-center gap-1 sm:gap-2.5">
+        <div class="relative hidden sm:block">
+          <button aria-label="Skip by rating" title="Skip by rating" aria-expanded="false" aria-haspopup="dialog" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md rounded-full [&>svg]:size-5 btn-circle" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-filter size-4" aria-hidden="true"></svg></button>
+        </div>
+        <button aria-pressed="false" aria-label="Toggle shuffle" title="Toggle shuffle" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-shuffle size-5" aria-hidden="true"></svg></button>
+        <span class="inline-flex items-center sm:hidden"><button aria-label="Remove from favourites" title="Remove from favourites" data-part="button" class="btn btn-ghost dn-btn-ghost text-error btn-xs btn-square [&_svg]:fill-current" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-3.5" aria-hidden="true"></svg></button></span>
+        <button aria-label="Previous" title="Previous" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle [&_svg]:fill-current" type="button" disabled><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-skip-back size-5" aria-hidden="true"></svg></button>
+        <button aria-label="Play" title="Play" data-part="button" class="btn dn-btn-action btn-lg btn-circle [&_svg]:fill-current" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-play size-6" aria-hidden="true"></svg></button>
+        <button aria-label="Next" title="Next" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle [&_svg]:fill-current" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-skip-forward size-5" aria-hidden="true"></svg></button>
+        <button aria-pressed="false" aria-label="Repeat: off" title="Repeat: off" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-repeat size-5" aria-hidden="true"></svg></button>
+      </div>
+      <div class="hidden w-full items-center gap-2.5 sm:flex">
+        <span class="dn-player__time text-right">0:00</span>
+        <input type="range" class="dn-range min-w-0 flex-1" min="0" step="any" aria-label="Seek" max="1" aria-valuetext="0:00 of 0:00">
+        <span class="dn-player__time">0:00</span>
+      </div>
+    </div>
+    <div class="dn-player__tools">
+      <div class="flex items-center gap-2">
+        <span class="relative inline-flex"><button aria-pressed="false" aria-label="Toggle queue" title="Toggle queue" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square " type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-music size-5" aria-hidden="true"></svg></button><span class="dn-player__count" aria-label="11 upcoming">11</span></span>
+        <button aria-pressed="false" aria-label="Toggle lyrics" title="Toggle lyrics" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square " type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-file-text size-5" aria-hidden="true"></svg></button>
+        <span class="relative inline-flex"><button aria-pressed="false" aria-label="Toggle sound" title="Toggle sound" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square " type="button"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-sliders-horizontal size-5" aria-hidden="true"></svg></button></span>
+      </div>
+      <span class="dn-player__rule"></span>
+      <div class="flex flex-col gap-1">
+        <span class="hidden items-baseline justify-between lg:flex" aria-hidden="true"><span class="text-xs font-semibold">Volume</span> <span class="dn-player__mono">95</span></span>
+        <input type="range" class="dn-range w-20 lg:w-28" min="0" max="100" aria-label="Volume">
+      </div>
+      <span class="dn-player__rule"></span>
+      <span class="dn-player__source text-localfiles"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-music size-4" aria-hidden="true"></svg><span class="dn-player__source-name">Local</span><span class="dn-player__source-name" aria-hidden="true">·</span><span class="dn-player__source-name font-mono uppercase">flac</span></span>
+    </div>
+  </div>
+</div>

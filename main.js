@@ -921,7 +921,7 @@ function returnToLauncherSignIn(view) {
 // to the verified origin, except for an explicitly opened server login page.
 function createRemoteView(url, { serverLogin = false } = {}) {
   const view = { webContents: mainWindow.webContents };
-  const trackedEvents = ['will-navigate', 'will-redirect', 'did-navigate', 'did-navigate-in-page', 'did-fail-load'];
+  const trackedEvents = ['will-navigate', 'will-redirect', 'did-navigate', 'did-navigate-in-page', 'did-fail-load', 'did-finish-load'];
   const existingListeners = new Map(trackedEvents.map(name => [name, new Set(view.webContents.listeners(name))]));
 
   const remoteUrl = new URL(url);
@@ -1016,6 +1016,10 @@ function createRemoteView(url, { serverLogin = false } = {}) {
       return;
     }
     if (isMainFrame) completeServerLogin(navigationUrl);
+  });
+
+  view.webContents.on('did-finish-load', () => {
+    if (remoteView === view) sendStaticPlayerBarPreference();
   });
 
   view.webContents.setWindowOpenHandler(() => {
@@ -1372,6 +1376,12 @@ function sendSettingsState(open) {
   }
 }
 
+// The remote page receives only this boolean; preference storage stays in the main process.
+function sendStaticPlayerBarPreference() {
+  if (!remoteView || !mainWindow || mainWindow.webContents.isDestroyed()) return;
+  remoteView.webContents.send('primary-player-bar-preference', serverConfig.getStaticPlayerBarEnabled());
+}
+
 function sendServerState() {
   const state = getServerState();
 
@@ -1413,6 +1423,9 @@ function registerIpcHandlers() {
     event.returnValue = Boolean(remoteView && mainWindow &&
       event.sender === mainWindow.webContents &&
       event.senderFrame === mainWindow.webContents.mainFrame);
+  });
+  ipcMain.on('primary-player-bar-preference-sync', event => {
+    event.returnValue = Boolean(isRemoteMainFrameSender(event) && serverConfig.getStaticPlayerBarEnabled());
   });
   ipcMain.on('primary-shell-preload-authorized', event => {
     event.returnValue = Boolean(mainWindow && event.sender === mainWindow.webContents &&
@@ -1733,6 +1746,25 @@ function registerIpcHandlers() {
       await updateDiscordActivity(latestTrack);
     });
 
+    return isEnabled;
+  });
+
+  ipcMain.handle('get-static-player-bar', event => {
+    if (!isLocalContentSender(event)) {
+      throw new Error('Unauthorized player preference request.');
+    }
+
+    return serverConfig.getStaticPlayerBarEnabled();
+  });
+
+  ipcMain.handle('set-static-player-bar', (event, enabled) => {
+    if (!isLocalContentSender(event)) {
+      throw new Error('Unauthorized player preference update.');
+    }
+
+    const isEnabled = Boolean(enabled);
+    serverConfig.setStaticPlayerBarEnabled(isEnabled);
+    sendStaticPlayerBarPreference();
     return isEnabled;
   });
 

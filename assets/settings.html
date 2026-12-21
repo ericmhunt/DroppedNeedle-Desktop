@@ -52,6 +52,14 @@
               </svg>
               Server
             </button>
+            <button id="player-tab" class="nav-button" type="button" role="tab" aria-selected="false" aria-controls="player-panel" tabindex="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+              Player
+            </button>
             <button id="integrations-tab" class="nav-button" type="button" role="tab" aria-selected="false" aria-controls="integrations-panel" tabindex="-1">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path d="m8 12 4 4m-6-2 8-8 4 4-8 8H6v-4ZM14 6l3-3m1 7 3-3M3 21l3-3"></path>
@@ -112,6 +120,39 @@
               <button id="remove-button" class="remove-button" type="button" aria-describedby="remove-description">
                 Hold to remove
               </button>
+            </section>
+          </section>
+
+          <section id="player-panel" class="settings-panel" role="tabpanel" aria-labelledby="player-tab" tabindex="0" hidden>
+            <div class="section-banner-wrap">
+              <header class="section-banner">
+                <h2 class="dn-set-head__title">Player</h2>
+                <p class="dn-set-head__lede">Choose how playback appears in the desktop app.</p>
+              </header>
+            </div>
+            <section class="settings-section" aria-labelledby="static-player-title">
+              <div class="preference-row">
+                <div class="section-heading">
+                  <h3 id="static-player-title">Static player bar</h3>
+                  <p id="static-player-description">Keep the service's own player pinned to the bottom of the window while you are signed in.</p>
+                </div>
+                <label class="toggle-control">
+                  <input
+                    id="static-player-toggle"
+                    type="checkbox"
+                    role="switch"
+                    aria-labelledby="static-player-title"
+                    aria-describedby="static-player-description"
+                    disabled
+                  >
+                  <span class="toggle-track" aria-hidden="true">
+                    <span class="toggle-thumb"></span>
+                  </span>
+                </label>
+              </div>
+              <p class="save-hint">Changes save automatically.</p>
+              <p class="field-hint">Turn this off to return the player to its floating layout.</p>
+              <div id="static-player-status-message" class="status-message" role="status" aria-live="polite" hidden></div>
             </section>
           </section>
 

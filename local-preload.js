@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('serverAPI', {
   getDiscordRichPresenceEnabled: () => ipcRenderer.invoke('get-discord-rich-presence'),
   setDiscordRichPresenceEnabled: enabled => ipcRenderer.invoke('set-discord-rich-presence', enabled),
   getDiscordRpcStatus: () => ipcRenderer.invoke('get-discord-rpc-status'),
+  getStaticPlayerBarEnabled: () => ipcRenderer.invoke('get-static-player-bar'),
+  setStaticPlayerBarEnabled: enabled => ipcRenderer.invoke('set-static-player-bar', enabled),
   onDiscordRpcStatus: callback => {
     const listener = (_, status) => callback(status);
     ipcRenderer.on('discord-rpc-status', listener);

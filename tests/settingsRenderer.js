@@ -26,6 +26,8 @@ const handlers = {
   'get-app-package-kind': () => 'app',
   'get-server-url': () => 'https://music.example.com/',
   'get-discord-rich-presence': () => true,
+  'get-static-player-bar': () => true,
+  'set-static-player-bar': (_event, enabled) => enabled,
   'get-server-appearance-preferences': () => new Promise(resolve => { finishAppearance = resolve; }),
   'get-discord-rpc-status': () => new Promise(resolve => { finishDiscordStatus = resolve; }),
   'set-discord-rich-presence': (_event, enabled) => {

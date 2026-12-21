@@ -25,6 +25,8 @@ const aboutUpdateSymbol = document.getElementById('about-update-symbol');
 const discordStatusMessage = document.getElementById('discord-status-message');
 const discordConnectionState = document.getElementById('discord-connection-state');
 const discordConnectionDetail = document.getElementById('discord-connection-detail');
+const staticPlayerToggle = document.getElementById('static-player-toggle');
+const staticPlayerStatusMessage = document.getElementById('static-player-status-message');
 const releaseNotesCard = document.getElementById('release-notes-card');
 const releaseNotesMeta = document.getElementById('release-notes-meta');
 const releaseNotesMessage = document.getElementById('release-notes-message');
@@ -387,6 +389,24 @@ discordPresenceToggle.addEventListener('change', async () => {
   }
 });
 
+// Persist the static player preference immediately and roll it back if IPC fails.
+staticPlayerToggle.addEventListener('change', async () => {
+  const enabled = staticPlayerToggle.checked;
+  staticPlayerToggle.disabled = true;
+  staticPlayerStatusMessage.hidden = true;
+
+  try {
+    await window.serverAPI.setStaticPlayerBarEnabled(enabled);
+    showStatusMessage('Preference saved.', 'success', staticPlayerStatusMessage);
+  } catch (error) {
+    console.error('Unable to update the static player bar:', error);
+    staticPlayerToggle.checked = !enabled;
+    showStatusMessage('Unable to update the static player bar. Please try again.', 'error', staticPlayerStatusMessage);
+  } finally {
+    staticPlayerToggle.disabled = false;
+  }
+});
+
 // Pointer and keyboard handlers provide the same accessible two-second hold.
 removeButton.addEventListener('pointerdown', event => {
   if (event.button !== 0) return;
@@ -522,5 +542,13 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch (error) {
     showStatusMessage('Unable to load Discord Rich Presence. Close and reopen settings to try again.', 'error', discordStatusMessage);
     console.error('Unable to load Discord Rich Presence preference:', error);
+  }
+
+  try {
+    staticPlayerToggle.checked = await window.serverAPI.getStaticPlayerBarEnabled();
+    staticPlayerToggle.disabled = false;
+  } catch (error) {
+    showStatusMessage('Unable to load the static player bar setting. Close and reopen settings to try again.', 'error', staticPlayerStatusMessage);
+    console.error('Unable to load the static player bar preference:', error);
   }
 });
