@@ -86,6 +86,18 @@ function setDiscordRichPresenceEnabled(enabled) {
   });
 }
 
+// The static player bar is on by default; only an explicit false turns it off.
+function getStaticPlayerBarEnabled() {
+  return readConfig().staticPlayerBar !== false;
+}
+
+function setStaticPlayerBarEnabled(enabled) {
+  writeConfig({
+    ...readConfig(),
+    staticPlayerBar: Boolean(enabled)
+  });
+}
+
 function getServerTheme(serverIdentity) {
   const saved = readConfig().serverTheme;
   return serverIdentity && saved?.server === serverIdentity &&
@@ -108,6 +120,8 @@ module.exports = {
   clearServerUrl,
   getDiscordRichPresenceEnabled,
   setDiscordRichPresenceEnabled,
+  getStaticPlayerBarEnabled,
+  setStaticPlayerBarEnabled,
   getServerTheme,
   setServerTheme
 };

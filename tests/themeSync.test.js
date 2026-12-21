@@ -52,7 +52,6 @@ test('remote preloads install an overlay scrollbar below the desktop title bar',
     const source = read(file);
     assert.match(source, /id = 'dn-desktop-overlay-scrollbar'/);
     assert.match(source, /const topInset = 54/);
-    assert.match(source, /const bottomInset = 14/);
     assert.match(source, /width:4px/);
     assert.match(source, /right:3px/);
     assert.match(source, /cursor:default/);
@@ -63,6 +62,8 @@ test('remote preloads install an overlay scrollbar below the desktop title bar',
     assert.match(source, /setupOverlayScrollbar\(\)/);
   }
   const primary = read('primary-remote-preload.js');
+  assert.match(read('preload.js'), /const bottomInset = 14/);
+  assert.match(primary, /const bottomInset = \(\) => \{\s*if \(!playerBarVisible\) return 14;/);
   assert.match(primary, /scrollbar-width:\s*none\s*!important/);
   assert.match(primary, /html::-webkit-scrollbar/);
 });
