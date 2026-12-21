@@ -613,9 +613,10 @@ html[data-theme="light"] .dn-card-paper .btn.dn-btn-action {
   padding-block: 0;
 }
 
-#oidc-login {
+.server-login-action {
   width: 100%;
-  margin-top: 0.75rem;
+  align-self: center;
+  margin: 0.5rem 0 0;
 }
 
 .dn-btn-action:hover:not(:disabled) {

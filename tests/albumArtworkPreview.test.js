@@ -52,8 +52,18 @@ function createPage() {
       ]);
     }
     addEventListener(type, handler) { this.listeners[type] = handler; }
-    focus() { focused = this; }
-    showModal() { this.open = true; }
+    focus() {
+      focused = this;
+      this.listeners.focus?.();
+    }
+    blur() {
+      if (focused === this) focused = undefined;
+      this.listeners.blur?.();
+    }
+    showModal() {
+      this.open = true;
+      this.children[0]?.children[1]?.focus();
+    }
     close() {
       this.open = false;
       this.listeners.close?.();
@@ -66,6 +76,21 @@ function createPage() {
   const document = {
     documentElement: root,
     body,
+    addEventListener(type, handler) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(handler);
+    },
+    getElementById(id) {
+      const visit = node => {
+        if (node.id === id) return node;
+        for (const child of node.children) {
+          const match = visit(child);
+          if (match) return match;
+        }
+        return null;
+      };
+      return visit(root);
+    },
     createElement: tag => new Element(tag),
     createElementNS: (namespace, tag) => new Element(tag),
     querySelectorAll: selector => root.querySelectorAll(selector),
@@ -79,6 +104,9 @@ function createPage() {
     }
   };
   const window = {
+    innerHeight: 800,
+    scrollY: 0,
+    scrollTo() {},
     addEventListener(type, handler) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(handler);
@@ -163,7 +191,24 @@ test('opens only loaded album hero artwork and closes from the backdrop', () => 
   assert.equal(button.className, 'btn dn-btn-neutral dn-btn-md btn-circle');
   assert.equal(button.attributes['data-part'], 'button');
   assert.equal(button.attributes['aria-label'], 'Close enlarged artwork');
-  assert.equal(page.focused(), button);
+  assert.equal(page.focused(), undefined);
+  assert.equal(button.style.opacity, '0');
+  assert.equal(button.style.pointerEvents, 'none');
+  image.listeners.mouseenter();
+  assert.equal(button.style.opacity, '0');
+  assert.equal(button.style.pointerEvents, 'none');
+  image.listeners.mousemove();
+  assert.equal(button.style.opacity, '1');
+  assert.equal(button.style.pointerEvents, 'auto');
+  image.listeners.mouseleave();
+  assert.equal(button.style.opacity, '0');
+  assert.equal(button.style.pointerEvents, 'none');
+  image.listeners.mouseenter();
+  assert.equal(button.style.opacity, '1');
+  assert.equal(button.style.pointerEvents, 'auto');
+  image.listeners.mouseleave();
+  assert.equal(button.style.opacity, '0');
+  assert.equal(button.style.pointerEvents, 'none');
   dialog.listeners.click({ target: dialog.children[0] });
   assert.equal(page.dialog(), dialog);
   dialog.listeners.click({ target: dialog });
@@ -203,6 +248,9 @@ test('handles SPA navigation, keyboard activation, and the close button', () => 
   assert.equal(page.dispatch('keydown', cover, 'a').defaultPrevented, undefined);
   assert.equal(page.dispatch('keydown', cover, 'Enter').defaultPrevented, true);
   const dialog = page.dialog();
+  const button = dialog.children[0].children[1];
+  assert.equal(page.focused(), button);
+  assert.equal(button.style.opacity, '1');
   dialog.children[0].children[1].listeners.click();
   assert.equal(page.dialog(), undefined);
   assert.equal(page.focused(), cover);

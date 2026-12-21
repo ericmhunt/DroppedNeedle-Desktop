@@ -320,6 +320,7 @@ test('candidate test reports missing outputs and manual inspection without trust
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /cannot inspect final appimage artifact/);
   assert.match(result.stdout, /cannot inspect final deb artifact/);
+  assert.match(result.stdout, /cannot inspect final rpm artifact/);
   assert.doesNotMatch(result.stdout, /missing required output:.*DroppedNeedle-Desktop-1\.2\.3\.deb/);
   assert.doesNotMatch(result.stdout, /development intermediate app\.asar/);
   put(root, 'dist/linux-unpacked/resources/app.asar', asar(goodFiles));

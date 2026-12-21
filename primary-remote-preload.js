@@ -308,7 +308,7 @@ function setupAlbumArtworkPreview() {
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
 
-  const openPreview = cover => {
+  const openPreview = (cover, keyboardActivation = false) => {
     const src = cover.currentSrc || cover.src;
     if (preview || !src || !cover.naturalWidth) return false;
 
@@ -346,6 +346,47 @@ function setupAlbumArtworkPreview() {
       icon.append(line);
     }
     closeButton.append(icon);
+    closeButton.style.opacity = '0';
+    closeButton.style.pointerEvents = 'none';
+    closeButton.style.transition = 'opacity 120ms ease';
+
+    let artHovered = false;
+    let closeHovered = false;
+    let suppressInitialHover = !keyboardActivation;
+    const showClose = () => {
+      closeButton.style.opacity = '1';
+      closeButton.style.pointerEvents = 'auto';
+    };
+    const hideClose = () => {
+      if (artHovered || closeHovered || document.activeElement === closeButton) return;
+      closeButton.style.opacity = '0';
+      closeButton.style.pointerEvents = 'none';
+    };
+
+    image.addEventListener('mouseenter', () => {
+      artHovered = true;
+      if (!suppressInitialHover) showClose();
+    });
+    image.addEventListener('mousemove', () => {
+      if (!artHovered) return;
+      suppressInitialHover = false;
+      showClose();
+    });
+    image.addEventListener('mouseleave', () => {
+      suppressInitialHover = false;
+      artHovered = false;
+      hideClose();
+    });
+    closeButton.addEventListener('mouseenter', () => {
+      closeHovered = true;
+      showClose();
+    });
+    closeButton.addEventListener('mouseleave', () => {
+      closeHovered = false;
+      hideClose();
+    });
+    closeButton.addEventListener('focus', showClose);
+    closeButton.addEventListener('blur', hideClose);
     closeButton.addEventListener('click', () => dialog.close());
     content.append(image, closeButton);
     dialog.append(content);
@@ -361,7 +402,12 @@ function setupAlbumArtworkPreview() {
     document.body.append(dialog);
     preview = dialog;
     dialog.showModal();
-    closeButton.focus();
+    if (keyboardActivation) {
+      closeButton.focus();
+    } else {
+      closeButton.blur();
+      hideClose();
+    }
     return true;
   };
 
@@ -369,7 +415,7 @@ function setupAlbumArtworkPreview() {
     const cover = event.target?.closest?.(coverSelector);
     if (!cover || cover.parentElement?.closest('a, button, [role="button"]')) return;
     if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-    if (openPreview(cover)) {
+    if (openPreview(cover, event.type === 'keydown')) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }

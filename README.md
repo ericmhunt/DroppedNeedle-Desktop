@@ -4,7 +4,7 @@ An unofficial desktop app for connecting to an existing DroppedNeedle music serv
 
 ![DroppedNeedle Desktop launch screen](assets/screenshot.png)
 
-**Downloads:** [GitHub Releases](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases)
+**Releases:** [GitHub Releases](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases)
 
 ## Features
 
@@ -14,19 +14,20 @@ An unofficial desktop app for connecting to an existing DroppedNeedle music serv
 - Installers available for Windows and Linux.
 - External links open in your system browser.
 
-> DroppedNeedle Desktop does not include or install the DroppedNeedle server. You need a reachable server to use the app.
+> [!IMPORTANT]
+> **Server required:** DroppedNeedle Desktop connects to an existing DroppedNeedle music server. It does not include or install the server, so you need a reachable server URL before using the app.
 
 ## Installation
 
-Download the package for your operating system from [GitHub Releases](https://github.com/ericmhunt/DroppedNeedle-Desktop/releases).
+The commands below download and install the versioned `1.7.1` release directly from a terminal or PowerShell. Replace `1.7.1` with another released version if needed.
 
 ### Linux AppImage
 
-Make the file executable, then launch it:
-
 ```sh
-chmod +x DroppedNeedle-Desktop-1.7.0.AppImage
-./DroppedNeedle-Desktop-1.7.0.AppImage
+curl -fL -o DroppedNeedle-Desktop-1.7.1.AppImage \
+  https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/download/v1.7.1/DroppedNeedle-Desktop-1.7.1.AppImage
+chmod +x DroppedNeedle-Desktop-1.7.1.AppImage
+./DroppedNeedle-Desktop-1.7.1.AppImage
 ```
 
 The packaged Linux app prefers native Wayland in Wayland sessions and disables Chromium's `WaylandWpColorManagerV1` protocol to avoid washed-out SDR colors. If rendering problems occur, launch it with `--ozone-platform=x11` to use X11 or XWayland instead.
@@ -35,19 +36,59 @@ The first launch creates a per-user app-menu shortcut that points to the AppImag
 
 ### Debian and Ubuntu
 
-Install the downloaded package with `sudo apt install ./DroppedNeedle-Desktop-1.7.0.deb`.
+```sh
+curl -fL -o DroppedNeedle-Desktop-1.7.1.deb \
+  https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/download/v1.7.1/DroppedNeedle-Desktop-1.7.1.deb
+sudo apt install ./DroppedNeedle-Desktop-1.7.1.deb
+```
+
+### Fedora Workstation
+
+The 1.7.1 RPM is unsigned. Install the downloaded package with `dnf --nogpgcheck`:
+
+```sh
+curl -fL -o DroppedNeedle-Desktop-1.7.1.rpm \
+  https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/download/v1.7.1/DroppedNeedle-Desktop-1.7.1.rpm
+sudo dnf install --nogpgcheck ./DroppedNeedle-Desktop-1.7.1.rpm
+```
+
+### Immutable Fedora distributions
+
+Fedora Silverblue, Fedora Kinoite, Bazzite, and other immutable RPM-OSTree systems should not use the mutable `dnf` environment directly. Layer the unsigned RPM into the next OS deployment:
+
+```sh
+curl -fL -o DroppedNeedle-Desktop-1.7.1.rpm \
+  https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/download/v1.7.1/DroppedNeedle-Desktop-1.7.1.rpm
+sudo rpm-ostree install ./DroppedNeedle-Desktop-1.7.1.rpm
+```
+
+The package is unsigned, so RPM-OSTree may require confirmation while calculating the layered deployment. Reboot after installation so the package overlay becomes active. Removing it later is possible with `rpm-ostree uninstall droppedneedle-desktop`, followed by another reboot.
 
 ### Arch Linux
 
-Download the Arch package from GitHub Releases and install it with `sudo pacman -U droppedneedle-desktop-bin-1.7.0-1-x86_64.pkg.tar.zst`. An AUR account is not required.
+```sh
+curl -fL -o droppedneedle-desktop-bin-1.7.1-1-x86_64.pkg.tar.zst \
+  https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/download/v1.7.1/droppedneedle-desktop-bin-1.7.1-1-x86_64.pkg.tar.zst
+sudo pacman -U droppedneedle-desktop-bin-1.7.1-1-x86_64.pkg.tar.zst
+```
+
+An AUR account is not required.
 
 ### Windows
 
-Run `DroppedNeedle-Desktop-1.7.0.exe` and follow the installer prompts. The installer is unsigned, so Windows may show an Unknown Publisher warning.
+Run the following in PowerShell. The installer is unsigned, so Windows may show an Unknown Publisher warning:
+
+```powershell
+Invoke-WebRequest -Uri "https://github.com/ericmhunt/DroppedNeedle-Desktop/releases/download/v1.7.1/DroppedNeedle-Desktop-1.7.1.exe" -OutFile "$env:USERPROFILE\Downloads\DroppedNeedle-Desktop-1.7.1.exe"
+Start-Process "$env:USERPROFILE\Downloads\DroppedNeedle-Desktop-1.7.1.exe"
+```
+
+> [!NOTE]
+> **Store availability:** DroppedNeedle Desktop is not currently distributed through the Snap Store, Flathub, or the AUR repository. Publication through those channels requires separate store-specific packaging, review, ownership and registration requirements; AUR registration is also subject to availability limitations. The supported store-independent packages are provided on GitHub Releases and can be installed with the commands above. An Arch package is available directly from GitHub even though it is not published to an AUR repository.
 
 ## First launch and settings
 
-Enter a reachable `http://` or `https://` server URL and verify it. Sign in to your DroppedNeedle account with a local username and password, or with SSO when the server administrator has configured OIDC. **Forgot password?** accepts a one-time recovery code from a server administrator and resets the local password without signing you in. If all server administrators are locked out, a server owner with host access can use the owner recovery instructions shown in the launcher. Recovery and sign-in over HTTP require acknowledging that the connection is unencrypted. To change the server later, click the app name in the title bar. Settings' Integrations section shows Discord's local IPC connection status and lets you turn Rich Presence on or off; Discord must be running in the same desktop session.
+Enter a reachable `http://` or `https://` server URL and verify it. Sign in to your DroppedNeedle account with a local username and password. **Use server login page** opens the server's own sign-in page for supported alternative methods, and **Forgot password?** accepts a one-time recovery code from a server administrator and resets the local password without signing you in. If all server administrators are locked out, a server owner with host access can use the owner recovery instructions shown in the launcher. Recovery and sign-in over HTTP require acknowledging that the connection is unencrypted. To change the server later, click the app name in the title bar. Settings' Integrations section shows Discord's local IPC connection status and lets you turn Rich Presence on or off; Discord must be running in the same desktop session.
 
 Desktop Settings groups controls into **Server**, **Integrations**, and **About**. Server changes require verification; integration preferences save immediately. Switching sections keeps an unapplied server edit, while closing Settings discards it. These controls affect only the desktop app, not the server's settings. The title bar, launcher, outage screen, and Settings follow the signed-in service theme; the last observed theme is remembered for that server when offline, and defaults to Dark.
 
