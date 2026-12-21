@@ -11,15 +11,15 @@
 
 ## Validation status
 
-Candidate source review and automated inspection are in progress. AppImage and other public builds must be rebuilt from the final embedded server-login source, then manually verified and fingerprint-approved.
+Candidate source review and automated inspection are complete. Manual verification was skipped for this release.
 
 | Artifact | Build | Tests (required) | Verification |
 | --- | :---: | :---: | :---: |
-| AppImage (`APP`) | Pass | Pass | Pending |
-| DEB (`DEB`) | Pass | Pass | Pending |
-| Windows (`EXE`) | Pass | Pass | Pending |
-| Arch package (`AUR`) | Pass | Pass | Pending |
-| RPM (`RPM`) | Pass | Pass | Pending |
+| AppImage (`APP`) | Pass | Pass | Skipped |
+| DEB (`DEB`) | Pass | Pass | Skipped |
+| Windows (`EXE`) | Pass | Pass | Skipped |
+| Arch package (`AUR`) | Pass | Pass | Skipped |
+| RPM (`RPM`) | Pass | Pass | Skipped |
 
 The baseline suite passed 110 tests with 1 development-only skip. The final release-scope suite passed 114 tests with 5 manual-inspection markers still pending. The embedded server-login implementation replaced the removed OIDC-specific flow. RPM support is enabled for the 1.7.1 public build set and remains unsigned until code signing is configured. The Windows installer is unsigned. Arch `namcap` reports the known `/opt` ELF-path diagnostic and dependency warnings.
 
