@@ -95,27 +95,134 @@ const staticPlayerBarCss = `
     :root [data-part="player-bar"] button[aria-label="Close player"] {
       display: none !important;
     }
+    ${playerBarScope} .dn-player__now .flex-wrap {
+      display: none !important;
+    }
+    ${playerBarScope} [data-dn-scrobble-hidden] {
+      display: none !important;
+    }
+    :root [data-part="player-bar-now"] button[aria-label*="avourite" i],
+    :root [data-part="player-bar-controls"] button[aria-label*="avourite" i] {
+      display: none !important;
+    }
     ${playerBarScope} .dn-player__grid {
-      display: grid; height: 100%; grid-template-columns: minmax(0, 1fr) auto;
+      display: grid; height: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center; gap: .75rem; padding: 0 .5rem;
     }
-    ${playerBarScope} .dn-player__now { display: flex; min-width: 0; align-items: center; gap: .75rem; }
+    ${playerBarScope} .dn-player__now { grid-column: 1; display: flex; min-width: 0; align-items: center; gap: .75rem; visibility: visible !important; opacity: 1 !important; }
+    ${playerBarScope} .dn-player__now > .min-w-0 { display: block !important; visibility: visible !important; opacity: 1 !important; }
+    ${playerBarScope} .dn-player__now > .min-w-0 > p { display: block !important; visibility: visible !important; opacity: 1 !important; }
+    ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) { display: flex !important; flex-direction: column; }
+    ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a:first-of-type { order: 1; }
+    ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > span[aria-hidden="true"] { display: none; }
+    :root [data-part="player-bar-now"] .dn-player__mono {
+      display: none !important;
+    }
     ${playerBarScope} .dn-player__now .dn-player__cover { width: 3.25rem; height: 3.25rem; flex-shrink: 0; }
+    :root [data-dn-empty-player] .dn-player__cover { border: 1px solid var(--dn-edge); background: var(--color-base-300); }
+    :root [data-dn-empty-player] [data-testid="cover-placeholder"] { color: var(--color-base-content) !important; opacity: .72; }
     ${playerBarScope} .dn-player__mono {
       font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em;
       text-transform: uppercase; color: var(--dn-muted);
     }
-    ${playerBarScope} .dn-player__transport { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+    ${playerBarScope} .dn-player__transport { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+    ${playerBarScope} .dn-player__transport > div:first-child {
+      width: 100%; justify-content: center;
+    }
     ${playerBarScope} .dn-player__time {
       width: 2.75rem; flex-shrink: 0; font-family: var(--font-mono); font-size: .75rem;
       font-variant-numeric: tabular-nums; color: var(--dn-muted);
     }
-    ${playerBarScope} .dn-player__tools { display: none; }
+    ${playerBarScope} .dn-player__tools { grid-column: 3; display: none; }
+    ${playerBarScope} .dn-player__tools input[aria-label="Volume"] { width: 5rem; }
+    ${playerBarScope} .dn-player__volume-head { display: none; }
     ${playerBarScope} .dn-player__rule { width: 1px; height: 2.5rem; background: var(--dn-line); }
+    ${playerBarScope} .dn-player__tools .items-baseline.justify-between { gap: .5rem; }
     ${playerBarScope} .dn-player__source {
-      display: inline-flex; height: 2rem; align-items: center; gap: .375rem; padding: 0 .75rem;
-      border: 1px solid var(--dn-edge); border-radius: 999px;
-      font-size: .8125rem; font-weight: 600; white-space: nowrap;
+      display: none !important;
+    }
+    ${playerBarScope} :is([role="group"][aria-label^="Track rating"], :has(> button:is([aria-label="1 star"], [aria-label="2 stars"], [aria-label="3 stars"], [aria-label="4 stars"], [aria-label="5 stars"]))) {
+      display: none !important;
+    }
+    ${playerBarScope} [data-dn-static-menu] {
+      display: none;
+    }
+    ${playerBarScope} [data-dn-volume-divider-hidden] {
+      display: none !important;
+    }
+
+    [data-dn-static-menu-popover] {
+      position: fixed; z-index: 57; min-width: 10rem;
+      display: flex; flex-direction: column; gap: .125rem; padding: .25rem;
+      border: 1px solid var(--dn-edge); border-radius: .5rem;
+      background: var(--color-base-200); box-shadow: 0 .5rem 1.25rem rgba(0,0,0,.28);
+    }
+    [data-dn-static-menu-popover][hidden] { display: none !important; }
+    [data-dn-static-menu-item] {
+      display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 2.25rem;
+      padding: 0 .625rem; border-radius: .375rem;
+      font-size: .8125rem; font-weight: 600; text-align: left; white-space: nowrap;
+      color: var(--color-base-content);
+    }
+    [data-dn-static-menu-item]:hover:not(:disabled) { background: var(--color-base-300); }
+    [data-dn-static-menu-item]:disabled { opacity: .5; }
+    [data-dn-static-menu-item] svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+    [data-dn-static-menu-item][aria-checked="true"] { color: var(--color-primary); }
+    [data-dn-static-menu-item] [data-dn-menu-count] { margin-left: auto; font-family: var(--font-mono); font-size: .6875rem; color: var(--dn-muted); }
+
+    [data-dn-static-ratings-popover] {
+      position: fixed; z-index: 57;
+      display: flex; gap: .125rem; padding: .25rem;
+      border: 1px solid var(--dn-edge); border-radius: .5rem;
+      background: var(--color-base-200); box-shadow: 0 .5rem 1.25rem rgba(0,0,0,.28);
+    }
+    [data-dn-static-ratings-popover][hidden] { display: none !important; }
+    [data-dn-static-rating-item] {
+      display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem;
+      border-radius: .375rem; color: var(--color-base-content);
+    }
+    [data-dn-static-rating-item]:hover:not(:disabled) { background: var(--color-base-300); }
+    [data-dn-static-rating-item]:disabled { opacity: .5; }
+    [data-dn-static-rating-item] svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+    [data-dn-static-rating-item][aria-pressed="true"],
+    [data-dn-static-ratings][aria-label^="Ratings:"] { color: var(--color-warning, #f4bc65); }
+
+    [data-dn-static-ratings-count] {
+      position: absolute; top: -.25rem; right: -.25rem; pointer-events: none;
+      min-width: 1rem; height: 1rem; padding: 0 .25rem; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--color-primary); color: var(--color-primary-content);
+      font-size: .625rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+
+    [data-dn-static-details-popover] {
+      position: fixed; z-index: 57; width: max-content; min-width: 12rem; max-width: calc(100vw - 1rem);
+      white-space: nowrap;
+      font-size: .75rem; line-height: 1rem;
+      padding: .5rem .625rem; border: 1px solid var(--dn-edge); border-radius: .5rem;
+      background: var(--color-base-200); box-shadow: 0 .5rem 1.25rem rgba(0,0,0,.28);
+    }
+    [data-dn-static-details-popover][hidden] { display: none !important; }
+    [data-dn-static-details-popover] [data-dn-details-row] {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem;
+      min-height: 1.5rem;
+    }
+    [data-dn-static-details-popover] strong { font-size: .75rem; font-weight: 600; text-align: right; white-space: nowrap; }
+    [data-dn-details-source], [data-dn-details-tracking] {
+      display: inline-flex; align-items: center; justify-content: flex-end; gap: .375rem;
+    }
+    [data-dn-source-icon] { display: inline-flex; align-items: center; }
+    [data-dn-source-icon] svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+    [data-dn-source-icon] svg, [data-dn-scrobble-confirmed] svg, [data-dn-scrobble-tracked] svg {
+      width: 1rem; height: 1rem; flex-shrink: 0;
+    }
+    [data-dn-scrobble-confirmed], [data-dn-scrobble-tracked] {
+      display: inline-flex; align-items: center; justify-content: flex-end; gap: .375rem;
+    }
+    [data-dn-scrobble-tracked] { color: var(--color-success, #4ade80); }
+    [data-dn-static-details-popover] [data-dn-details-row] + [data-dn-details-row] {
+      margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--dn-line);
     }
     ${playerBarScope} .dn-player__source-name { color: var(--color-base-content); }
     ${playerBarScope} .dn-range {
@@ -149,29 +256,38 @@ const staticPlayerBarCss = `
       ${playerBarScope} .dn-player__transport { width: clamp(15rem, 34vw, 30rem); }
     }
     @media (min-width: 768px) {
-      ${playerBarScope} .dn-player__grid { grid-template-columns: minmax(0, 1fr) auto auto; padding: 0 1rem 0 .4375rem; }
+      ${playerBarScope} .dn-player__transport > div:first-child {
+        box-sizing: border-box; padding-right: 2.5rem;
+      }
       ${playerBarScope} .dn-player__now .dn-player__cover { width: 4.5rem; height: 4.5rem; }
       ${playerBarScope} .dn-player__transport { width: clamp(12rem, 26vw, 30rem); }
-      ${playerBarScope} .dn-player__tools { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; }
+      ${playerBarScope} .dn-player__tools { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: .75rem; }
     }
     @media (min-width: 768px) and (max-width: 1023.98px) {
-      ${playerBarScope} .dn-player__rule { display: none; }
+      ${playerBarScope} [data-dn-static-menu] { display: inline-flex; }
+      ${playerBarScope} .dn-player__tools > div > button:is([aria-label*="queue" i], [aria-label*="lyrics" i], [aria-label*="sound" i]),
+      ${playerBarScope} .dn-player__tools > div > span:has(> button:is([aria-label*="queue" i], [aria-label*="lyrics" i], [aria-label*="sound" i])) {
+        display: none !important;
+      }
       ${playerBarScope} .dn-player__source { padding: 0 .5rem; }
       ${playerBarScope} .dn-player__source-name {
         position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
       }
     }
+    @media (min-width: 768px) and (max-width: 1279.98px) {
+      ${playerBarScope} .dn-player__rule { display: none; }
+      ${playerBarScope} .dn-player__tool-buttons { gap: .25rem; }
+    }
     @media (min-width: 1024px) {
       ${playerBarScope} .dn-player__tools { gap: 1rem; }
+      ${playerBarScope} .dn-player__tools input[aria-label="Volume"] { width: 7rem; }
       ${playerBarScope} .dn-player__source { min-width: 8rem; }
     }
     @media (min-width: 1280px) {
-      ${playerBarScope} .dn-player__grid { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
       ${playerBarScope} .dn-player__tools { gap: 1.25rem; }
+      ${playerBarScope} .dn-player__volume-head { display: flex; }
     }
-    :root [data-dn-empty-player] .dn-player__now .flex-wrap > span:first-child > span:first-child {
-      min-width: 2.75rem; justify-content: center;
-    }
+
 `;
 let playerBarPreferenceEnabled = ipcRenderer.sendSync('primary-player-bar-preference-sync') === true;
 let staticPlayerBarCssKey = null;
@@ -204,7 +320,7 @@ ipcRenderer.on('primary-player-bar-preference', (_event, enabled) => {
 // and classes mirror the real player bar minus the tabs and phone-only pieces, so the scoped CSS
 // above reproduces the same layout. The service's own Svelte-scoped rules need a component hash
 // the stand-in lacks, which is why that CSS is repeated under [data-dn-empty-player]. Playback,
-// rating, favourite, Queue, Lyrics and Sound are native disabled, so the service dims them as it
+// rating stars, Ratings, favourite, Queue, Lyrics and Sound are native disabled, so the service dims them as it
 // does with no track. Shuffle, Repeat and Skip by rating are disabled too, since no live state is wired to them. Seek is
 // inert. Volume looks usable but is not wired to the service. Source and file type carry aria-disabled for
 // assistive tech only. The stand-in sits on body, outside the service's Svelte tree, so the service
@@ -213,7 +329,7 @@ const emptyPlayerBarHtml = `
   <div class="dn-player__grid">
     <div class="dn-player__now" data-part="player-bar-now">
       <div class="relative overflow-hidden shrink-0 bg-base-200 rounded-sm sleeve-shadow dn-player__cover">
-        <div aria-hidden="true" data-testid="cover-placeholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-(--color-cover-ink)" style="background-image: linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2));">
+        <div aria-hidden="true" data-testid="cover-placeholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-(--color-cover-ink)">
           <svg viewBox="0 0 100 100" class="h-1/2 w-1/2 opacity-80" fill="none" stroke="currentColor">
             <circle cx="50" cy="50" r="46" stroke-width="5"></circle>
             <circle cx="50" cy="50" r="36" stroke-width="1.5" opacity="0.6"></circle>
@@ -224,13 +340,9 @@ const emptyPlayerBarHtml = `
       </div>
       <div class="min-w-0">
         <p class="truncate text-[0.9375rem] leading-tight font-bold md:text-base">-</p>
-        <p class="truncate text-xs text-muted md:text-[0.8125rem]">-<span class="px-1" aria-hidden="true">·</span>-</p>
-        <p class="dn-player__mono mt-0.5 hidden sm:block">Track - of -</p>
+        <p class="truncate text-xs text-muted md:text-[0.8125rem]"><a class="dn-player__link">-</a><span class="px-1" aria-hidden="true">·</span><a class="dn-player__link">-</a></p>
         <div class="mt-1 hidden items-center gap-1.5 sm:flex">
           <span class="inline-flex items-center -ml-1.5">
-            <button type="button" aria-label="Favourite" title="Favourite" data-part="button" class="btn btn-ghost dn-btn-ghost text-error btn-xs btn-square" disabled>
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-3.5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg>
-            </button>
             <div role="group" aria-label="Track rating unavailable" class="inline-flex shrink-0 items-center hidden lg:inline-flex">
               <button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="1 star" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg></button>
               <button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="2 stars" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg></button>
@@ -239,11 +351,7 @@ const emptyPlayerBarHtml = `
               <button type="button" class="btn btn-ghost dn-btn-ghost btn-square btn-xs" aria-label="5 stars" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-3.5 text-[color:var(--dn-quiet-ink,var(--dn-line))]" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg></button>
             </div>
           </span>
-          <span class="inline-flex flex-wrap items-center gap-1">
-            <span class="inline-flex" title="No file">
-              <span class="inline-flex gap-1 shrink-0 items-center whitespace-nowrap leading-none h-5 rounded-full px-1.5 border text-xs font-bold tracking-wide uppercase border-base-300 text-muted" aria-disabled="true">-</span>
-            </span>
-          </span>
+
         </div>
       </div>
     </div>
@@ -257,15 +365,22 @@ const emptyPlayerBarHtml = `
         <button type="button" aria-label="Play" title="Play" data-part="button" class="btn dn-btn-action btn-lg btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-play size-6" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
         <button type="button" aria-label="Next" title="Next" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-skip-forward size-5" aria-hidden="true"><path d="M21 4v16"></path><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path></svg></button>
         <button type="button" aria-pressed="false" aria-label="Repeat: off" title="Repeat: off" data-dn-control="repeat" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-repeat size-5" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg></button>
+
       </div>
       <div class="hidden w-full items-center gap-2.5 sm:flex">
         <span class="dn-player__time text-right">0:00</span>
-        <input type="range" class="dn-range min-w-0 flex-1" min="0" max="1" value="0" step="any" aria-label="Seek" inert style="--fill: 0%;">
+        <input type="range" class="dn-range min-w-0 flex-1" min="0" max="1" value="0" step="any" aria-label="Seek" inert>
         <span class="dn-player__time">0:00</span>
       </div>
     </div>
     <div class="dn-player__tools">
-      <div class="flex items-center gap-2">
+      <div class="dn-player__tool-buttons flex items-center gap-2">
+        <button type="button" aria-label="Favourite" title="Favourite" data-dn-static-favourite data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg>
+        </button>
+        <span class="relative inline-flex">
+          <button type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Ratings" title="Ratings" data-dn-static-ratings data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-5" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg></button>
+        </span>
         <span class="relative inline-flex">
           <button type="button" aria-pressed="false" aria-label="Toggle queue" title="Toggle queue" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-music size-5" aria-hidden="true"><path d="M16 5H3"></path><path d="M11 12H3"></path><path d="M11 19H3"></path><path d="M21 16V5"></path><circle cx="18" cy="16" r="3"></circle></svg></button>
         </span>
@@ -273,17 +388,14 @@ const emptyPlayerBarHtml = `
         <span class="relative inline-flex">
           <button type="button" aria-pressed="false" aria-label="Toggle sound" title="Toggle sound" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-sliders-horizontal size-5" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg></button>
         </span>
+        <button type="button" aria-label="More player options" title="More player options" aria-haspopup="menu" aria-expanded="false" data-dn-static-menu data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon size-5" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button>
       </div>
       <span class="dn-player__rule"></span>
       <div class="flex flex-col gap-1">
-        <span class="hidden items-baseline justify-between lg:flex" aria-hidden="true"><span class="text-xs font-semibold">Volume</span> <span class="dn-player__mono">100</span></span>
-        <input type="range" class="dn-range w-20 lg:w-28" min="0" max="100" value="100" aria-label="Volume" style="--fill: 100%;">
+        <span class="dn-player__volume-head items-baseline justify-between" aria-hidden="true"><span class="text-xs font-semibold">Volume</span> <span class="dn-player__mono">100</span></span>
+        <input type="range" class="dn-range w-20 lg:w-28" min="0" max="100" value="100" aria-label="Volume">
       </div>
       <span class="dn-player__rule"></span>
-      <span class="dn-player__source" aria-disabled="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-music size-4" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-        <span class="dn-player__source-name">-</span>
-        <span class="dn-player__source-name" aria-hidden="true">·</span>
-        <span class="dn-player__source-name font-mono uppercase">-</span></span>
     </div>
   </div>
 `;
@@ -295,6 +407,10 @@ function syncEmptyPlayerBar(show) {
     bar.setAttribute('data-dn-empty-player', '');
     bar.setAttribute('aria-label', 'Player, nothing playing');
     bar.innerHTML = emptyPlayerBarHtml;
+    // The service's CSP blocks style attributes in HTML, so the stand-in's inline values are set through CSSOM.
+    bar.querySelector('[data-testid="cover-placeholder"]').style.backgroundImage = 'linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2))';
+    bar.querySelector('input[aria-label="Seek"]').style.setProperty('--fill', '0%');
+    bar.querySelector('input[aria-label="Volume"]').style.setProperty('--fill', '100%');
 
     document.body.append(bar);
   } else if (!show && standIn) {
@@ -302,9 +418,649 @@ function syncEmptyPlayerBar(show) {
   }
 }
 
+// These sync functions run from a MutationObserver that watches childList and attributes of the
+// whole document. Any write they make re-triggers the observer, so every write must be skipped when
+// the value is already current; otherwise the renderer spins in a microtask loop and freezes.
+function setAttrIfChanged(element, name, value) {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
+function setClassIfChanged(element, value) {
+  if (element.className !== value) element.className = value;
+}
+
+function setHtmlIfChanged(element, value) {
+  if (element._dnHtml !== value) {
+    element._dnHtml = value;
+    element.innerHTML = value;
+  }
+}
+
+function setTextIfChanged(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+function setStyleIfChanged(element, name, value) {
+  if (element.style[name] !== value) element.style[name] = value;
+}
+
+const staticFavouriteSelector = '[data-part="player-bar-now"] button[aria-label*="favour" i], [data-part="player-bar-now"] button[aria-label*="favorite" i], [data-part="player-bar-controls"] button[aria-label*="favour" i], [data-part="player-bar-controls"] button[aria-label*="favorite" i]';
+const staticFavouriteHeartHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg>';
+const staticDetailsMusicHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-music size-5" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
+
+function syncStaticFavouriteButton() {
+  const player = document.querySelector('[data-part="player-bar"]');
+  if (!player) return;
+
+  const tools = player.querySelector('.dn-player__tools');
+  const cluster = tools && tools.firstElementChild;
+  if (!cluster) return;
+
+  const original = player.querySelector(staticFavouriteSelector);
+  let button = player.querySelector('[data-dn-static-favourite]');
+  if (!button) {
+    button = document.createElement('button');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-dn-static-favourite', '');
+    button.setAttribute('data-part', 'button');
+  }
+
+  const label = original ? (original.getAttribute('aria-label') || 'Toggle favourite') : 'Favourite';
+  const isActive = Boolean(original && (/remove|unfavourite/i.test(label) || (typeof original.className === 'string' && original.className.includes('text-error'))));
+  setAttrIfChanged(button, 'aria-label', label);
+  setAttrIfChanged(button, 'title', label);
+  setAttrIfChanged(button, 'aria-pressed', original ? (original.getAttribute('aria-pressed') || (isActive ? 'true' : 'false')) : 'false');
+  const disabled = !original || Boolean(original.disabled);
+  if (button.disabled !== disabled) button.disabled = disabled;
+  setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square' + (isActive ? ' text-error [&_svg]:fill-current' : ''));
+  setHtmlIfChanged(button, staticFavouriteHeartHtml);
+
+  if (!button._dnStaticFavouriteBound) {
+    button._dnStaticFavouriteBound = true;
+    button.addEventListener('click', () => {
+      if (button.disabled) return;
+      const current = player.querySelector(staticFavouriteSelector);
+      if (current && typeof current.click === 'function') {
+        current.click();
+        setTimeout(syncStaticFavouriteButton, 0);
+      }
+    });
+  }
+
+  if (button.parentElement !== cluster) {
+    cluster.prepend(button);
+  }
+}
+
+function removeStaticDetails() {
+  const button = document.querySelector('[data-dn-static-details-live]');
+  const panel = document.querySelector('[data-dn-static-details-popover]');
+  if (button) button.remove();
+  if (panel) panel.remove();
+}
+
+function positionStaticDetailsOverlays() {
+  const player = document.querySelector('[data-part="player-bar"]') || document.querySelector('[data-dn-empty-player]');
+  const controls = player && player.querySelector('[data-part="player-bar-controls"]');
+  const repeat = controls && controls.querySelector('button[aria-label*="Repeat" i]');
+  const button = document.querySelector('[data-dn-static-details-live]');
+  const panel = document.querySelector('[data-dn-static-details-popover]');
+  if (!repeat || !button) return;
+
+  const repeatRect = repeat.getBoundingClientRect();
+  setStyleIfChanged(button, 'position', 'fixed');
+  setStyleIfChanged(button, 'zIndex', '57');
+  setStyleIfChanged(button, 'left', `${Math.round(Math.max(8, repeatRect.right + 8))}px`);
+  setStyleIfChanged(button, 'top', `${Math.round(Math.max(8, repeatRect.top))}px`);
+  setStyleIfChanged(button, 'display', repeatRect.width > 0 && repeatRect.height > 0 ? 'inline-flex' : 'none');
+
+  if (panel && !panel.hidden) {
+    const rect = button.getBoundingClientRect();
+    const panelWidth = panel.offsetWidth || 160;
+    const left = Math.round(rect.left + (rect.width / 2) - (panelWidth / 2));
+    setStyleIfChanged(panel, 'left', `${Math.max(8, Math.min(window.innerWidth - panelWidth - 8, left))}px`);
+    setStyleIfChanged(panel, 'right', 'auto');
+    setStyleIfChanged(panel, 'bottom', `${Math.round(Math.max(8, window.innerHeight - rect.top + 8))}px`);
+  }
+}
+
+function syncStaticDetailsButton() {
+  const livePlayer = document.querySelector('[data-part="player-bar"]');
+  const player = livePlayer || document.querySelector('[data-dn-empty-player]');
+  if (!player) {
+    removeStaticDetails();
+    return;
+  }
+
+  const controls = player.querySelector('[data-part="player-bar-controls"]');
+  if (!controls) return;
+
+  const repeat = controls.querySelector('button[aria-label*="Repeat" i]');
+  if (!repeat) {
+    removeStaticDetails();
+    return;
+  }
+
+  let button = document.querySelector('[data-dn-static-details-live]');
+  if (!button) {
+    button = document.createElement('button');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-dn-static-details-live', '');
+    button.setAttribute('data-part', 'button');
+    button.setAttribute('aria-expanded', 'false');
+  }
+
+  setAttrIfChanged(button, 'aria-label', 'Track details');
+  setAttrIfChanged(button, 'title', 'Track details');
+  setAttrIfChanged(button, 'aria-haspopup', 'dialog');
+  setClassIfChanged(button, 'btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex');
+  setHtmlIfChanged(button, staticDetailsMusicHtml);
+
+  let panel = document.querySelector('[data-dn-static-details-popover]');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.setAttribute('data-dn-static-details-popover', '');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Track details');
+    panel.hidden = true;
+    panel.innerHTML = '<div data-dn-details-row><span>Source</span><strong data-dn-details-source>-</strong></div><div data-dn-details-row><span>Format</span><strong data-dn-details-format>-</strong></div><div data-dn-details-row><span>Details</span><strong data-dn-details-file>-</strong></div><div data-dn-details-row><span>Scrobble</span><strong data-dn-details-tracking>-</strong></div>';
+  }
+
+  if (button.parentElement !== document.body) document.body.append(button);
+  if (panel.parentElement !== document.body) document.body.append(panel);
+
+  // The empty-queue stand-in keeps the icon visible, but there is no track to describe, so it stays disabled and closed.
+  const idle = !livePlayer;
+  if (button.disabled !== idle) button.disabled = idle;
+  if (idle && !panel.hidden) {
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+  }
+
+  positionStaticDetailsOverlays();
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window._dnStaticDetailsResizeBound) {
+    window._dnStaticDetailsResizeBound = true;
+    window.addEventListener('resize', positionStaticDetailsOverlays);
+  }
+
+  if (typeof ResizeObserver === 'function') {
+    if (!button._dnStaticDetailsResizeObserver || button._dnStaticDetailsObservedRepeat !== repeat) {
+      if (button._dnStaticDetailsResizeObserver) button._dnStaticDetailsResizeObserver.disconnect();
+      button._dnStaticDetailsResizeObserver = new ResizeObserver(positionStaticDetailsOverlays);
+      button._dnStaticDetailsResizeObserver.observe(repeat);
+      button._dnStaticDetailsResizeObserver.observe(controls);
+      button._dnStaticDetailsObservedRepeat = repeat;
+    }
+  }
+
+  const source = player.querySelector('.dn-player__source');
+  const sourceText = source ? source.textContent.replace(/\s+/g, ' ').trim() : '-';
+  const sourceParts = sourceText === '-'
+    ? ['-', '-']
+    : sourceText.split(/\s*[·|]\s*/).map(part => part.trim()).filter(Boolean);
+  const sourceName = sourceParts[0] || '-';
+  const sourceFormat = (sourceParts[1] || '-').toUpperCase();
+  const sourceSvg = source?.querySelector?.('svg');
+  const sourceIcon = sourceSvg?.outerHTML || '';
+  const sourceStyle = sourceSvg && typeof getComputedStyle === 'function' ? getComputedStyle(sourceSvg) : null;
+  const escapedSourceName = String(sourceName).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+  const sourceLabel = panel.querySelector('[data-dn-details-source]');
+  if (sourceLabel) {
+    setHtmlIfChanged(sourceLabel, sourceName === '-'
+      ? '-'
+      : `<span data-dn-source-icon>${sourceIcon}</span><span>${escapedSourceName}</span>`);
+    // The pill's colour is inherited from the service's wrapper, which the popup lacks, so it is pinned on the copy through CSSOM.
+    const copiedIcon = sourceLabel.querySelector('[data-dn-source-icon] svg');
+    if (copiedIcon && sourceStyle) {
+      setStyleIfChanged(copiedIcon, 'color', sourceStyle.color);
+      setStyleIfChanged(copiedIcon, 'stroke', sourceStyle.stroke);
+    }
+  }
+  let fileDetails = '-';
+  let losslessLabel = '';
+  const now = player.querySelector('[data-part="player-bar-now"]');
+  if (now && typeof now.querySelectorAll === 'function') {
+    const badges = Array.from(now.querySelectorAll('[title]')).slice(0, 32);
+    const badge = badges.find(element => {
+      const title = element.getAttribute('title') || '';
+      return /Lossless|Mbps|kHz|Stereo/i.test(title);
+    });
+    if (badge) {
+      const badgeTitle = (badge.getAttribute('title') || '').trim();
+      const titleParts = badgeTitle.split(/\s*[·|]\s*/).map(part => part.trim()).filter(Boolean);
+      losslessLabel = titleParts.find(part => /^lossless$/i.test(part)) || titleParts.find(part => /lossless/i.test(part)) || '';
+      const remainingParts = titleParts.filter(part => part !== losslessLabel);
+      fileDetails = remainingParts.join(' · ') || '-';
+    }
+  }
+
+  const formatText = [sourceFormat !== '-' ? sourceFormat : '', losslessLabel].filter(Boolean).join(' · ') || '-';
+  const formatLabel = panel.querySelector('[data-dn-details-format]');
+  if (formatLabel) setTextIfChanged(formatLabel, formatText);
+  const fileLabel = panel.querySelector('[data-dn-details-file]');
+  if (fileLabel) setTextIfChanged(fileLabel, fileDetails);
+
+  let trackingText = 'TRACKING';
+
+  const trackingNow = player.querySelector('[data-part="player-bar-now"]');
+  if (trackingNow && typeof trackingNow.querySelectorAll === 'function') {
+    const candidates = Array.from(trackingNow.querySelectorAll('span[data-tip], span, p, div, button')).slice(0, 128);
+    const statusText = element => [
+      element.getAttribute?.('data-tip'),
+      element.textContent,
+      element.getAttribute?.('aria-label'),
+      element.getAttribute?.('title'),
+      element.dataset?.scrobble,
+      element.dataset?.tracking
+    ].filter(Boolean).join(' ').trim().toUpperCase();
+
+    // Ancestors contain their descendants' text, so only the innermost element supplies text; a
+    // tooltip wrapper is read from its data-tip instead.
+    const isInnermost = element => !element.querySelector?.('span[data-tip], span, p, div, button');
+    const statusOf = element => (element.getAttribute?.('data-tip') || '').trim().toUpperCase() || (isInnermost(element) ? statusText(element) : '');
+
+    // A completed badge reads 'Scrobbling to ListenBrainz' in its data-tip; the pending badge reads 'Tracking'.
+    const trackedMatch = candidates.find(element => /\b(?:TRACKED|SCROBBLED|SENT|CONFIRMED)\b|^SCROBBLING TO\b/.test(statusOf(element)));
+    const trackingMatch = trackedMatch ? null : candidates.find(element => /\b(?:TRACKING|PENDING|WAITING)\b/.test(statusOf(element)));
+
+    const match = trackedMatch || trackingMatch;
+    if (trackedMatch) {
+      trackingText = 'TRACKED';
+    } else if (trackingMatch) {
+      trackingText = 'TRACKING';
+    }
+
+    if (match) {
+      // Climb only through wrappers that hold nothing but the badge, so the title, artist and
+      // rating row are never hidden with it. The hide is a scoped CSS rule rather than an inline
+      // style, so it lifts automatically when the static player bar is turned off.
+      let badge = match;
+      const badgeText = match.textContent.trim();
+      while (badgeText && badge.parentElement && badge.parentElement !== trackingNow && badge.parentElement.textContent.trim() === badgeText) {
+        badge = badge.parentElement;
+      }
+      setAttrIfChanged(badge, 'data-dn-scrobble-hidden', '');
+    }
+  }
+  const trackingLabel = panel.querySelector('[data-dn-details-tracking]');
+  if (trackingLabel) {
+    if (trackingText === 'TRACKING') {
+      setHtmlIfChanged(trackingLabel, '<span data-dn-scrobble-confirmed><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span>TRACKING</span></span>');
+    } else if (trackingText === 'TRACKED') {
+      setHtmlIfChanged(trackingLabel, '<span data-dn-scrobble-tracked><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span>TRACKED</span></span>');
+    } else {
+      setHtmlIfChanged(trackingLabel, '-');
+    }
+  }
+
+  if (!button._dnStaticDetailsBound) {
+    button._dnStaticDetailsBound = true;
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const opening = panel.hidden;
+      panel.hidden = !opening;
+      button.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) positionStaticDetailsOverlays();
+    });
+  }
+}
+
+function syncStaticVolumeDivider() {
+  const root = document.querySelector('[data-part="player-bar"], [data-dn-empty-player]');
+  const tools = root && root.querySelector('.dn-player__tools');
+  const volume = tools && tools.querySelector('input[aria-label="Volume"]');
+  if (!volume) return;
+
+  // The first rule after Volume in document order is the divider to its right, however the service nests the control.
+  const divider = Array.from(tools.querySelectorAll('.dn-player__rule'))
+    .find(rule => volume.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING);
+  if (divider) setAttrIfChanged(divider, 'data-dn-volume-divider-hidden', '');
+}
+
+const staticMenuItems = [
+  { key: 'queue', label: 'Playlist', selector: 'button[aria-label*="queue" i]' },
+  { key: 'lyrics', label: 'Lyrics', selector: 'button[aria-label*="lyrics" i]' },
+  { key: 'sound', label: 'Sound', selector: 'button[aria-label*="sound" i]' }
+];
+const staticMenuDotsHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon size-5" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>';
+
+function staticMenuOriginal(item) {
+  const player = document.querySelector('[data-part="player-bar"]');
+  const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
+  return cluster ? cluster.querySelector(item.selector) : null;
+}
+
+function setStaticMenuOpen(open) {
+  const panel = document.querySelector('[data-dn-static-menu-popover]');
+  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-menu]');
+  if (panel) panel.hidden = !open;
+  if (button) setAttrIfChanged(button, 'aria-expanded', open ? 'true' : 'false');
+}
+
+function refreshStaticMenuItems() {
+  const panel = document.querySelector('[data-dn-static-menu-popover]');
+  if (!panel) return;
+
+  for (const item of staticMenuItems) {
+    const entry = panel.querySelector(`[data-dn-static-menu-item="${item.key}"]`);
+    if (!entry) continue;
+    const original = staticMenuOriginal(item);
+    const icon = original?.querySelector?.('svg')?.outerHTML || '';
+    const badge = original?.nextElementSibling;
+    const count = badge?.classList?.contains('dn-player__count') ? badge.textContent.trim() : '';
+    setHtmlIfChanged(entry, `${icon}<span>${item.label}</span>${count ? `<span data-dn-menu-count>${count}</span>` : ''}`);
+    const disabled = !original || Boolean(original.disabled);
+    if (entry.disabled !== disabled) entry.disabled = disabled;
+    setAttrIfChanged(entry, 'aria-checked', original && original.getAttribute('aria-pressed') === 'true' ? 'true' : 'false');
+  }
+}
+
+function positionStaticMenu() {
+  const panel = document.querySelector('[data-dn-static-menu-popover]');
+  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-menu]');
+  if (!panel || panel.hidden) return;
+
+  const rect = button ? button.getBoundingClientRect() : null;
+  if (!rect || rect.width === 0 || rect.height === 0) {
+    setStaticMenuOpen(false);
+    return;
+  }
+  setStyleIfChanged(panel, 'left', 'auto');
+  setStyleIfChanged(panel, 'right', `${Math.round(Math.max(8, window.innerWidth - rect.right))}px`);
+  setStyleIfChanged(panel, 'bottom', `${Math.round(Math.max(8, window.innerHeight - rect.top + 8))}px`);
+}
+
+function syncStaticMenu() {
+  const player = document.querySelector('[data-part="player-bar"]');
+  const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
+  if (!cluster) {
+    removeStaticMenu();
+    return;
+  }
+
+  let button = cluster.querySelector('[data-dn-static-menu]');
+  if (!button) {
+    button = document.createElement('button');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-dn-static-menu', '');
+    button.setAttribute('data-part', 'button');
+    button.setAttribute('aria-expanded', 'false');
+  }
+  setAttrIfChanged(button, 'aria-label', 'More player options');
+  setAttrIfChanged(button, 'title', 'More player options');
+  setAttrIfChanged(button, 'aria-haspopup', 'menu');
+  setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square');
+  setHtmlIfChanged(button, staticMenuDotsHtml);
+  if (button.parentElement !== cluster) cluster.append(button);
+
+  let panel = document.querySelector('[data-dn-static-menu-popover]');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.setAttribute('data-dn-static-menu-popover', '');
+    panel.setAttribute('role', 'menu');
+    panel.setAttribute('aria-label', 'Player options');
+    panel.hidden = true;
+    for (const item of staticMenuItems) {
+      const entry = document.createElement('button');
+      entry.setAttribute('type', 'button');
+      entry.setAttribute('role', 'menuitemcheckbox');
+      entry.setAttribute('data-dn-static-menu-item', item.key);
+      entry.setAttribute('data-part', 'button');
+      entry.addEventListener('click', () => {
+        const original = staticMenuOriginal(item);
+        if (original && !original.disabled) original.click();
+        setStaticMenuOpen(false);
+      });
+      panel.append(entry);
+    }
+  }
+  if (panel.parentElement !== document.body) document.body.append(panel);
+
+  refreshStaticMenuItems();
+  positionStaticMenu();
+
+  if (!button._dnStaticMenuBound) {
+    button._dnStaticMenuBound = true;
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const current = document.querySelector('[data-dn-static-menu-popover]');
+      if (!current) return;
+      const opening = current.hidden;
+      setStaticMenuOpen(opening);
+      if (opening) {
+        refreshStaticMenuItems();
+        positionStaticMenu();
+      }
+    });
+  }
+
+  if (!document._dnStaticMenuDismissBound) {
+    document._dnStaticMenuDismissBound = true;
+    document.addEventListener('click', event => {
+      const open = document.querySelector('[data-dn-static-menu-popover]');
+      if (open && !open.hidden && !open.contains(event.target)) setStaticMenuOpen(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') setStaticMenuOpen(false);
+    });
+  }
+  if (!window._dnStaticMenuResizeBound) {
+    window._dnStaticMenuResizeBound = true;
+    window.addEventListener('resize', positionStaticMenu);
+  }
+}
+
+function removeStaticMenu() {
+  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-menu]');
+  if (button && button.parentElement) button.remove();
+  const panel = document.querySelector('[data-dn-static-menu-popover]');
+  if (panel) panel.remove();
+}
+
+const staticRatingStarPath = 'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z';
+const staticRatingLabel = stars => (stars === 1 ? '1 star' : `${stars} stars`);
+
+function staticRatingStarHtml(filled) {
+  return `<svg viewBox="0 0 24 24" width="24" height="24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-5" aria-hidden="true"><path d="${staticRatingStarPath}"></path></svg>`;
+}
+
+// The service's own rating stars stay in the track metadata, hidden in static mode. They are the
+// source of truth: the current rating is the highest pressed star, and each choice clicks its star.
+// They are found by their star labels, not the group around them, which the service may label differently.
+function staticRatingOriginal(stars) {
+  const player = document.querySelector('[data-part="player-bar"]');
+  return player ? player.querySelector(`button[aria-label="${staticRatingLabel(stars)}"]`) : null;
+}
+
+function staticRatingValue() {
+  let value = 0;
+  for (let stars = 1; stars <= 5; stars += 1) {
+    const original = staticRatingOriginal(stars);
+    if (original && original.getAttribute('aria-pressed') === 'true') value = stars;
+  }
+  return value;
+}
+
+function staticRatingsEnabled() {
+  for (let stars = 1; stars <= 5; stars += 1) {
+    const original = staticRatingOriginal(stars);
+    if (original && !original.disabled) return true;
+  }
+  return false;
+}
+
+function setStaticRatingsOpen(open) {
+  const panel = document.querySelector('[data-dn-static-ratings-popover]');
+  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  if (panel && panel.hidden !== !open) panel.hidden = !open;
+  if (button) setAttrIfChanged(button, 'aria-expanded', open ? 'true' : 'false');
+}
+
+function positionStaticRatings() {
+  const panel = document.querySelector('[data-dn-static-ratings-popover]');
+  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  if (!panel || panel.hidden) return;
+
+  const rect = button ? button.getBoundingClientRect() : null;
+  if (!rect || rect.width === 0 || rect.height === 0) {
+    setStaticRatingsOpen(false);
+    return;
+  }
+  const panelWidth = panel.offsetWidth || 180;
+  const left = Math.round(rect.left + (rect.width / 2) - (panelWidth / 2));
+  setStyleIfChanged(panel, 'left', `${Math.max(8, Math.min(window.innerWidth - panelWidth - 8, left))}px`);
+  setStyleIfChanged(panel, 'bottom', `${Math.round(Math.max(8, window.innerHeight - rect.top + 8))}px`);
+}
+
+function refreshStaticRatings() {
+  const panel = document.querySelector('[data-dn-static-ratings-popover]');
+  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  if (!panel || !button) return;
+
+  const value = staticRatingValue();
+  const enabled = staticRatingsEnabled();
+  if (button.disabled !== !enabled) button.disabled = !enabled;
+  setAttrIfChanged(button, 'aria-label', value ? `Ratings: ${value} of 5 stars` : 'Ratings');
+  setAttrIfChanged(button, 'title', 'Ratings');
+  setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square');
+  setHtmlIfChanged(button, staticRatingStarHtml(value > 0));
+
+  const wrap = button.parentElement;
+  let badge = wrap.querySelector('[data-dn-static-ratings-count]');
+  if (value > 0) {
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.setAttribute('data-dn-static-ratings-count', '');
+      wrap.append(badge);
+    }
+    setAttrIfChanged(badge, 'aria-hidden', 'true');
+    setTextIfChanged(badge, String(value));
+  } else if (badge) {
+    badge.remove();
+  }
+
+  for (let stars = 1; stars <= 5; stars += 1) {
+    const item = panel.querySelector(`[data-dn-static-rating-item="${stars}"]`);
+    if (!item) continue;
+    const filled = stars <= value;
+    setAttrIfChanged(item, 'aria-label', staticRatingLabel(stars));
+    setAttrIfChanged(item, 'aria-pressed', filled ? 'true' : 'false');
+    setHtmlIfChanged(item, staticRatingStarHtml(filled));
+    if (item.disabled !== !enabled) item.disabled = !enabled;
+  }
+}
+
+function syncStaticRatingsButton() {
+  const player = document.querySelector('[data-part="player-bar"]');
+  const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
+  const favourite = cluster && cluster.querySelector('[data-dn-static-favourite]');
+  if (!favourite) {
+    removeStaticRatings();
+    return;
+  }
+
+  let button = cluster.querySelector('[data-dn-static-ratings]');
+  let wrap = button ? button.parentElement : null;
+  if (!button) {
+    button = document.createElement('button');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-dn-static-ratings', '');
+    button.setAttribute('data-part', 'button');
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-expanded', 'false');
+    wrap = document.createElement('span');
+    wrap.append(button);
+  }
+  setClassIfChanged(wrap, 'relative inline-flex');
+  if (favourite.nextElementSibling !== wrap) favourite.after(wrap);
+
+  let panel = document.querySelector('[data-dn-static-ratings-popover]');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.setAttribute('data-dn-static-ratings-popover', '');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Track rating');
+    panel.hidden = true;
+    for (let stars = 1; stars <= 5; stars += 1) {
+      const item = document.createElement('button');
+      item.setAttribute('type', 'button');
+      item.setAttribute('data-dn-static-rating-item', String(stars));
+      item.setAttribute('data-part', 'button');
+      item.addEventListener('click', () => {
+        const original = staticRatingOriginal(stars);
+        if (original && !original.disabled) original.click();
+        setStaticRatingsOpen(false);
+      });
+      panel.append(item);
+    }
+  }
+  if (panel.parentElement !== document.body) document.body.append(panel);
+
+  refreshStaticRatings();
+  positionStaticRatings();
+
+  if (!button._dnStaticRatingsBound) {
+    button._dnStaticRatingsBound = true;
+    button.addEventListener('click', () => {
+      const current = document.querySelector('[data-dn-static-ratings-popover]');
+      if (!current) return;
+      const opening = current.hidden;
+      setStaticRatingsOpen(opening);
+      if (opening) {
+        refreshStaticRatings();
+        positionStaticRatings();
+      }
+    });
+  }
+
+  if (!document._dnStaticRatingsDismissBound) {
+    document._dnStaticRatingsDismissBound = true;
+    // Capture phase, so a click on another player control closes this popup even when that control stops propagation.
+    document.addEventListener('click', event => {
+      const open = document.querySelector('[data-dn-static-ratings-popover]');
+      const trigger = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+      if (open && !open.hidden && !open.contains(event.target) && !(trigger && trigger.contains(event.target))) setStaticRatingsOpen(false);
+    }, true);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') setStaticRatingsOpen(false);
+    });
+  }
+  if (!window._dnStaticRatingsResizeBound) {
+    window._dnStaticRatingsResizeBound = true;
+    window.addEventListener('resize', positionStaticRatings);
+  }
+}
+
+function removeStaticRatings() {
+  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  if (button && button.parentElement) button.parentElement.remove();
+  const panel = document.querySelector('[data-dn-static-ratings-popover]');
+  if (panel) panel.remove();
+}
+
+function removeStaticFavouriteButton() {
+  const button = document.querySelector('[data-dn-static-favourite]');
+  if (button && button.parentElement) button.remove();
+}
+
 function syncPlayerBar() {
   const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
   syncEmptyPlayerBar(visible && !document.querySelector('[data-part="player-bar"]'));
+  if (visible) {
+    syncStaticFavouriteButton();
+    syncStaticRatingsButton();
+    syncStaticDetailsButton();
+    syncStaticVolumeDivider();
+    syncStaticMenu();
+  } else {
+    removeStaticFavouriteButton();
+    removeStaticDetails();
+    removeStaticMenu();
+    removeStaticRatings();
+  }
   if (visible === playerBarVisible) return;
   playerBarVisible = visible;
   refreshOverlayScrollbar();
@@ -318,7 +1074,7 @@ function setupOverlayScrollbar() {
   thumb.setAttribute('aria-hidden', 'true');
   thumb.style.cssText =
     'position:fixed;z-index:2147483646;right:3px;width:4px;' +
-    'border-radius:4px;background:rgba(183,193,182,.62);opacity:0;'
+    'border-radius:4px;background:rgba(183,193,182,.62);opacity:0;' +
     'pointer-events:none;cursor:default;touch-action:none;' +
     'transition:opacity 180ms ease';
   document.documentElement.append(thumb);

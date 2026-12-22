@@ -39,6 +39,10 @@ function playerBarBlock(source) {
   return source.slice(start, end);
 }
 
+function styledNode() {
+  return { style: { setProperty(name, value) { this[name] = value; } } };
+}
+
 function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => true, onRefresh = () => {} }) {
   const listeners = {};
   const insertions = new Map();
@@ -69,6 +73,16 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
       createElement: () => ({
         attributes: {},
         handlers: {},
+        children: {},
+        // The browser parses the stand-in markup; the fake only models the nodes that are styled through CSSOM.
+        set innerHTML(_html) {
+          this.children = {
+            '[data-testid="cover-placeholder"]': styledNode(),
+            'input[aria-label="Seek"]': styledNode(),
+            'input[aria-label="Volume"]': styledNode()
+          };
+        },
+        querySelector(selector) { return this.children[selector] || null; },
         setAttribute(name, value) { this.attributes[name] = value; },
         addEventListener(type, handler) { this.handlers[type] = handler; },
         remove() { if (emptyPlayer === this) emptyPlayer = null; }
@@ -76,7 +90,9 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
       querySelector: selector => {
         if (selector === '[data-dn-empty-player]') return emptyPlayer;
         if (selector === '[data-part="sidebar"]') return signedIn() ? {} : null;
-        if (selector === '[data-part="player-bar"]') return hasPlayer() ? {} : null;
+        if (selector === '[data-part="player-bar"]') return hasPlayer() ? {
+          querySelector: () => null
+        } : null;
         return null;
       }
     },
@@ -114,6 +130,13 @@ test('static player bar CSS is inserted during preload, before any document root
   const [css] = bar.insertions.values();
   assert.match(css, /:root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\]\) \{/);
   assert.equal(bar.context.document.documentElement, null, 'no DOM was needed for the first paint');
+});
+
+test('static player bar removes its standalone controls when the preference is off', () => {
+  const block = playerBarBlock(read('primary-remote-preload.js'));
+  assert.match(block, /function removeStaticFavouriteButton\(\)/, 'turning static mode off removes the standalone Favourite overlay');
+  assert.match(block, /removeStaticFavouriteButton\(\)/, 'the player sync removes the standalone Favourite in floating mode');
+  assert.match(block, /button && button\.parentElement\) button\.remove\(\)/, 'only the injected standalone Favourite is removed');
 });
 
 test('static player bar CSS is not inserted when the preference is off at startup', () => {
@@ -197,6 +220,9 @@ test('empty player stand-in mirrors the real player bar with dashes, placeholder
   assert.ok(stand, 'the stand-in is added to the service shell');
   assert.equal(stand.attributes['data-dn-empty-player'], '');
   assert.equal(stand.attributes['aria-label'], 'Player, nothing playing');
+  assert.equal(stand.querySelector('[data-testid="cover-placeholder"]').style.backgroundImage, 'linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2))', 'placeholder art is set through CSSOM');
+  assert.equal(stand.querySelector('input[aria-label="Seek"]').style['--fill'], '0%', 'Seek fill is set through CSSOM');
+  assert.equal(stand.querySelector('input[aria-label="Volume"]').style['--fill'], '100%', 'Volume fill is set through CSSOM');
 
   const html = bar.run('emptyPlayerBarHtml');
   const tags = [...html.matchAll(/<(?:button|input|span)\b(?:[^>"]|"[^"]*")*>/g)].map(match => match[0]);
@@ -204,15 +230,16 @@ test('empty player stand-in mirrors the real player bar with dashes, placeholder
   const isInert = label => /\sinert(\s|>)/.test(tagFor(label) || '');
 
   assert.match(html, /data-testid="cover-placeholder"[\s\S]*<circle cx="50" cy="50" r="46"/, 'missing artwork uses the service record icon');
+  assert.doesNotMatch(html, /\sstyle=/, 'inline style attributes in HTML are blocked by the service CSP; the stand-in sets them through CSSOM');
   assert.match(html, /<p class="truncate text-\[0\.9375rem\][^"]*">-<\/p>/, 'title shows a dash');
-  assert.match(html, />-<span class="px-1" aria-hidden="true">\u00b7<\/span>-</, 'artist and album show dashes');
-  assert.match(html, />Track - of -</, 'track position shows dashes');
+  assert.match(html, /<a class="dn-player__link">-<\/a><span class="px-1" aria-hidden="true">\u00b7<\/span><a class="dn-player__link">-<\/a>/, 'album and artist show dashes as placeholder links, in the live element order');
+  assert.doesNotMatch(html, />Track - of -</, 'track position is removed');
   assert.match(html, /dn-player__grid[\s\S]*dn-player__transport[\s\S]*dn-player__tools/, 'uses the real player layout');
   assert.equal((html.match(/class="[^"]*dn-player__rule/g) || []).length, 2, 'both rules are kept');
   assert.equal((html.match(/>0:00</g) || []).length, 2, 'both times read 0:00');
   assert.doesNotMatch(html, /dn-empty-player__|dn-player__tabs|Close player/, 'no stand-in-only classes and no tabs above the bar');
 
-  for (const label of ['Previous', 'Play', 'Next', 'Favourite', '1 star', '5 stars', 'Toggle queue', 'Toggle lyrics', 'Toggle sound', 'Toggle shuffle', 'Repeat: off', 'Skip by rating']) {
+  for (const label of ['Previous', 'Play', 'Next', 'Favourite', 'Ratings', '1 star', '5 stars', 'Toggle queue', 'Toggle lyrics', 'Toggle sound', 'Toggle shuffle', 'Repeat: off', 'Skip by rating', 'More player options']) {
     assert.ok(tagFor(label), `${label} is rendered`);
     assert.match(tagFor(label), /\sdisabled[\s>]/, `${label} is disabled, so the service dims it`);
   }
@@ -221,27 +248,385 @@ test('empty player stand-in mirrors the real player bar with dashes, placeholder
   assert.ok(tagFor('Volume'), 'Volume is rendered');
   assert.ok(!isInert('Volume') && !/\sdisabled[\s>]/.test(tagFor('Volume')), 'Volume keeps its normal appearance');
   assert.doesNotMatch(html, /data-dn-toggle/, 'settings buttons keep no local state');
-  assert.equal((html.match(/aria-disabled="true"/g) || []).length, 2, 'source and file type are marked aria-disabled');
-  assert.equal((html.match(/\sdisabled[\s>]/g) || []).length, 15, 'playback, favourite, stars, Queue, Lyrics, Sound, Shuffle, Repeat and Skip by rating are native disabled; the service dims them');
+  assert.equal((html.match(/data-dn-static-favourite/g) || []).length, 1, 'one standalone Favourite button is rendered');
+  assert.match(html, /data-dn-static-favourite[\s\S]*?Toggle queue/, 'the standalone Favourite button is placed before the Playlist button');
+  const trackMetadata = html.slice(html.indexOf('data-part="player-bar-now"'), html.indexOf('data-part="player-bar-controls"'));
+  assert.doesNotMatch(trackMetadata, /aria-label="Favourite"/, 'the Favourite button is removed from under the track metadata');
+  assert.equal((html.match(/aria-disabled="true"/g) || []).length, 0, 'source details live only in the popup');
+  assert.doesNotMatch(html, /Track details|data-dn-static-details/, 'the stand-in has no duplicate Track details control');
+  assert.equal((html.match(/\sdisabled[\s>]/g) || []).length, 17, 'playback, favourite, stars, Ratings, Queue, Lyrics, Sound, Shuffle, Repeat, Skip by rating and the three-dot menu are native disabled; the service dims them');
+});
+
+test('volume reads label and value over its slider, with the same markup in the live bar and the stand-in', () => {
+  const bar = playerBarContext({ enabled: true });
+  const volumeBlock = markup => markup.match(/<div class="flex flex-col gap-1">[\s\S]*?<\/div>/)[0];
+  const shape = markup => volumeBlock(markup).replace(/\svalue="[^"]*"/g, '').replace(/>[^<]+</g, '>_<');
+
+  assert.equal(shape(bar.run('emptyPlayerBarHtml')), shape(read('tests/fixtures/service-player-bar.html')), 'the stand-in volume block uses the same elements and classes as the live bar');
+  assert.ok(playerBarBlock(read('primary-remote-preload.js')).includes('.dn-player__tools .items-baseline.justify-between { gap: .5rem; }'), 'the Volume label and value are spaced in both bars by the shared CSS');
+});
+
+test('volume slider width and divider follow the live bar breakpoints in both states', () => {
+  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const bar = playerBarContext({ enabled: true });
+  const standIn = bar.run('emptyPlayerBarHtml');
+  const service = read('tests/fixtures/service-player-bar.html');
+  assert.match(standIn, /<input type="range" class="dn-range w-20 lg:w-28" min="0" max="100" value="100" aria-label="Volume">/, 'the stand-in slider uses the live width classes');
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__tools input\[aria-label="Volume"\] \{ width: 5rem; \}/, 'the Volume slider is 5rem below lg in both bars');
+  assert.match(block, /@media \(min-width: 1024px\) \{[\s\S]*?\$\{playerBarScope\} \.dn-player__tools input\[aria-label="Volume"\] \{ width: 7rem; \}/, 'the Volume slider is 7rem from lg up in both bars');
+  assert.match(standIn, /<span class="dn-player__volume-head items-baseline justify-between" aria-hidden="true">/, 'the stand-in Volume label carries the live class, so the shared CSS shows it at 80rem like the live bar');
+  assert.match(service, /<span class="dn-player__volume-head items-baseline justify-between" aria-hidden="true">/, 'the active fixture Volume label uses the live class');
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__volume-head \{ display: none; \}/, 'the Volume label is hidden below 80rem in both states, as in the live bar');
+  assert.match(block, /@media \(min-width: 1280px\) \{\n\s*\$\{playerBarScope\} \.dn-player__tools \{ gap: 1\.25rem; \}\n\s*\$\{playerBarScope\} \.dn-player__volume-head \{ display: flex; \}/, 'the Volume label shows at 80rem and up in both states');
+  assert.match(block, /@media \(min-width: 768px\) and \(max-width: 1279\.98px\) \{\n\s*\$\{playerBarScope\} \.dn-player__rule \{ display: none; \}\n\s*\$\{playerBarScope\} \.dn-player__tool-buttons \{ gap: \.25rem; \}/, 'between 48rem and 80rem the live bar hides every rule and tightens the tool buttons, and the stand-in does the same');
+  assert.match(standIn, /<div class="dn-player__tool-buttons flex items-center gap-2">/, 'the stand-in tool buttons carry the live class the shared CSS targets');
+  assert.match(service, /<div class="dn-player__tool-buttons flex items-center gap-2">/, 'the active fixture tool buttons carry the live class');
+});
+
+test('the divider after Volume is the only rule marked, found by document order', () => {
+  const bar = playerBarContext({ enabled: true });
+  const rule = position => ({
+    position,
+    attrs: {},
+    getAttribute(name) { return this.attrs[name] ?? null; },
+    setAttribute(name, value) { this.attrs[name] = value; }
+  });
+  const left = rule(2);
+  const right = rule(4);
+  const volume = { compareDocumentPosition: node => node.position };
+  const tools = {
+    querySelector: selector => (selector === 'input[aria-label="Volume"]' ? volume : null),
+    querySelectorAll: selector => (selector === '.dn-player__rule' ? [left, right] : [])
+  };
+  const player = { querySelector: selector => (selector === '.dn-player__tools' ? tools : null) };
+  bar.context.Node = { DOCUMENT_POSITION_FOLLOWING: 4 };
+  bar.context.document.querySelector = selector => (selector === '[data-part="player-bar"], [data-dn-empty-player]' ? player : null);
+
+  bar.run('syncStaticVolumeDivider()');
+  assert.equal(right.attrs['data-dn-volume-divider-hidden'], '');
+  assert.equal(left.attrs['data-dn-volume-divider-hidden'], undefined, 'the divider left of Volume stays visible');
 });
 
 test('empty player stand-in styles reuse the real player breakpoints under its own scope', () => {
   const bar = playerBarContext({ enabled: true });
   const [css] = bar.insertions.values();
-  assert.match(css, /:root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\]\) \.dn-player__tools \{ display: none; \}/, 'tools are hidden below 768px');
+  assert.match(css, /:root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\]\) \.dn-player__tools \{[^}]*display: none; \}/, 'tools are hidden below 768px');
   assert.match(css, /@media \(min-width: 768px\) \{[\s\S]*?\[data-dn-empty-player\]\) \.dn-player__tools \{ display: flex;/);
-  assert.match(css, /@media \(min-width: 1280px\) \{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
+  assert.match(css, /dn-empty-player\]\) \.dn-player__grid \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/, 'the base grid keeps three columns at every width so the transport stays centered');
+  assert.doesNotMatch(css.slice(css.indexOf('@media (min-width: 1280px)')), /grid-template-columns/, 'no breakpoint overrides the grid columns');
   assert.match(css, /\[data-dn-empty-player\]\) \.dn-range::-webkit-slider-thumb \{/, 'the seek and volume thumbs match the real player');
   assert.doesNotMatch(css, /dn-empty-player__/);
   assert.doesNotMatch(read('primary-remote-preload.js'), /dn-empty-player__/, 'the old stand-in class names are gone');
 });
 
-test('empty player stand-in keeps the playing bar tools in the same slots', () => {
+test('the track metadata reads song, artist, then album, with the separator hidden', () => {
   const block = playerBarBlock(read('primary-remote-preload.js'));
+  assert.match(read('tests/fixtures/service-player-bar.html'), /<p class="truncate[^"]*"><a class="dn-player__link" href="\/album\/id">Album<\/a><span class="px-1" aria-hidden="true">·<\/span><a class="dn-player__link" href="\/artist\/id">Artist<\/a><\/p>/, 'the service metadata line is album link, separator, then artist link');
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__now > \.min-w-0 > p:nth-of-type\(2\) \{ display: flex !important; flex-direction: column; \}/, 'the metadata line stacks its children');
+  assert.match(block, /> p:nth-of-type\(2\) > a:first-of-type \{ order: 1; \}/, 'the album link is ordered after the artist link, so the artist sits on the second line');
+  assert.match(block, /> p:nth-of-type\(2\) > span\[aria-hidden="true"\] \{ display: none; \}/, 'the middle dot separator is hidden');
+});
+
+test('empty player stand-in metadata mirrors the live metadata structure without a link target', () => {
+  const bar = playerBarContext({ enabled: true });
+  const metadataLine = markup => markup.match(/<p class="truncate text-xs[^"]*">[\s\S]*?<\/p>/)[0];
+  const shape = markup => metadataLine(markup).replace(/\shref="[^"]*"/g, '').replace(/>[^<]+</g, '>_<');
+  const live = read('tests/fixtures/service-player-bar.html');
+  const standIn = bar.run('emptyPlayerBarHtml');
+
+  assert.equal(shape(standIn), shape(live), 'the stand-in uses the same elements and order as the live bar, so the shared CSS stacks them alike');
+  assert.doesNotMatch(metadataLine(standIn), /href/, 'the album and artist placeholders are not navigable links');
+});
+
+test('static player bar removes the file-format badge and keeps the playing bar tools in place', () => {
+  const block = playerBarBlock(read('primary-remote-preload.js'));
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__now \.flex-wrap \{\n\s*display: none !important;/, 'the real and stand-in file-format badge is hidden in static mode');
+  assert.match(block, /:root \[data-part="player-bar-now"\] \.dn-player__mono \{\n\s*display: none !important;/, 'the live track-position line is hidden under the track metadata');
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__now > \.min-w-0 \{ display: block !important; visibility: visible !important; opacity: 1 !important; \}/, 'live track metadata remains visible after playback starts');
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__now > \.min-w-0 > p \{ display: block !important;/, 'artist, album and track title paragraphs stay visible');
+  assert.match(block, /:root \[data-dn-empty-player\] \[data-testid="cover-placeholder"\] \{ color: var\(--color-base-content\) !important; opacity: \.72; \}/, 'empty artwork remains visible in dark and midnight themes');
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__transport > div:first-child \{\n\s*width: 100%; justify-content: center;/, 'the media controls are centered over the scrubber');
+  assert.match(block, /@media \(min-width: 768px\) \{[\s\S]*?\.dn-player__transport > div:first-child \{\n\s*box-sizing: border-box; padding-right: 2\.5rem;/, 'desktop controls reserve the details-icon width so the combined cluster stays centered over the scrubber');
+  assert.match(block, /button\[aria-label\*="avourite" i\][^}]*display: none !important;/, 'the real metadata and mobile Favourite buttons are hidden');
+  assert.match(block, /function syncStaticFavouriteButton\(\)/, 'a live standalone Favourite control is synchronized');
+  assert.match(block, /cluster\.prepend\(button\)/, 'the live standalone Favourite control is placed at the start of the tools cluster');
+  assert.match(block, /current\.click\(\)/, 'the live standalone Favourite control activates the service Favourite button');
   assert.doesNotMatch(block, /dn-player__tools > div > span:first-child/, 'the queue slot has no reserved width, so the count pill cannot push the Lyrics and Sound buttons; the service positions the pill absolutely, so the gaps stay 0.5rem in both states');
-  assert.match(block, /\$\{playerBarScope\} \.dn-player__source \{ min-width: 8rem; \}/, 'the source pill keeps its playing width from 1024px');
-  assert.match(block, /:root \[data-dn-empty-player\] \.dn-player__now \.flex-wrap > span:first-child > span:first-child \{\n\s*min-width: 2\.75rem;/, 'the stand-in format pill holds the playing pill width, since its dash is narrower');
-  assert.doesNotMatch(block, /\$\{playerBarScope\} \.dn-player__now \.flex-wrap/, 'the format pill width stays out of the shared rules, which would change the playing bar');
+  assert.match(block, /\$\{playerBarScope\} \.dn-player__source \{\n\s*display: none !important;/, 'Local and FLAC move out of the bar and into the details popup');
+  assert.match(block, /\$\{playerBarScope\} \[data-dn-volume-divider-hidden\] \{\n\s*display: none !important;/, 'the divider to the right of volume is hidden through a marker, not a sibling selector that depends on the service nesting');
+  assert.match(block, /function syncStaticDetailsButton\(\)/, 'a live Track details control and popup are synchronized');
+  assert.match(block, /if \(!player\) \{\n\s*removeStaticDetails\(\);\n\s*return;/, 'a missing player bar and stand-in removes the fixed details overlays');
+  assert.match(block, /data-dn-static-details-live/, 'the live details control is identified as the static music control');
+  assert.match(block, /panel\.offsetWidth \|\| 160/, 'the popup is measured to center it over the music icon');
+  assert.match(block, /rect\.left \+ \(rect\.width \/ 2\)/, 'popup horizontal position is derived from the music icon center');
+  assert.match(block, /repeatRect\.right \+ 8/, 'the live details control is positioned next to Repeat without mutating the service player DOM');
+  assert.match(block, /window\.addEventListener\('resize', positionStaticDetailsOverlays\)/, 'the details icon follows window resizing');
+  assert.match(block, /button\._dnStaticDetailsResizeObserver\.observe\(repeat\)/, 'the details icon follows the Repeat control layout');
+  assert.match(block, /button\._dnStaticDetailsResizeObserver\.observe\(controls\)/, 'the details icon follows the media controls layout');
+  assert.doesNotMatch(block, /insertAdjacentElement\('afterend', button\)/, 'details never mutate the service player control row');
+  assert.match(block, /\[data-dn-details-source\]/, 'the popup consolidates the Local and FLAC source');
+  assert.match(block, /<span>Format<\/span><strong data-dn-details-format>-<\/strong>/, 'Format is shown on a separate row below Source');
+  assert.match(block, /sourceFormat = \(sourceParts\[1\] \|\| '-'\)\.toUpperCase\(\)/, 'Format values are uppercase');
+  assert.match(block, /<span>Details<\/span><strong data-dn-details-file>-<\/strong>/, 'file details are shown on a row below Format');
+  assert.match(block, /Lossless\|Mbps\|kHz\|Stereo/, 'Details use the remaining format badge tooltip values');
+  assert.match(block, /formatText = \[sourceFormat !== '-' \? sourceFormat : '', losslessLabel\]/, 'Format combines the uppercase file format with Lossless');
+  assert.match(block, /width: max-content; min-width: 12rem; max-width: calc\(100vw - 1rem\)/, 'popup grows horizontally without wrapping');
+  assert.match(block, /grid-template-columns: auto minmax\(0, 1fr\)/, 'popup rows use a compact label/value grid');
+  assert.match(block, /<span>Scrobble<\/span><strong data-dn-details-tracking>-<\/strong>/, 'Scrobble is shown below Details');
+  assert.match(block, /data-dn-source-icon/, 'the popup renders the service source-specific icon next to the source name');
+  assert.match(block, /const sourceSvg = source\?\.querySelector\?\.\('svg'\);\n\s*const sourceIcon = sourceSvg\?\.outerHTML/, 'the popup copies the original source SVG instead of replacing it');
+  assert.match(block, /getComputedStyle\(sourceSvg\)/, 'the popup colours the icon from its own computed colour, not the label');
+  assert.match(block, /setStyleIfChanged\(copiedIcon, 'color', sourceStyle\.color\);\n\s*setStyleIfChanged\(copiedIcon, 'stroke', sourceStyle\.stroke\);/, 'the copied SVG gets the resolved pill colour through CSSOM, since the service CSP blocks style attributes in HTML');
+  assert.doesNotMatch(block, /sourceIconMarkup/, 'the colour is no longer applied through a wrapper span');
+  assert.doesNotMatch(block, /setStyleIfChanged\(sourceLabel, 'color', sourceColor\)/, 'the source name keeps the popup text color');
+  assert.match(block, /data-dn-scrobble-confirmed/, 'TRACKING uses a checkmark icon');
+  assert.match(block, /data-dn-scrobble-tracked/, 'fully scrobbled state uses a separate green checkmark state');
+  assert.match(block, /color: var\(--color-success, #4ade80\)/, 'fully scrobbled state is green');
+  assert.match(block, /trackingText = 'TRACKED'/, 'tracked state is TRACKED');
+  assert.match(block, /trackingText = 'TRACKING'/, 'pending state is TRACKING');
+  assert.match(block, /d="M20 6 9 17l-5-5"/, 'the scrobble confirmation uses a visible checkmark path');
+  assert.match(block, /trackingNow\.querySelectorAll\('span\[data-tip\], span, p, div, button'\)/, 'tracking lookup includes the tooltip badge and is bounded to track metadata');
+  assert.match(block, /TRACKED\|SCROBBLED\|SENT\|CONFIRMED/, 'completed Scrobble states are recognized');
+  assert.match(block, /data-tip/, 'the service Scrobble tooltip wrapper is recognized');
+  assert.match(block, /getAttribute\?\.\('data-tip'\)/, 'the service data-tip state is read directly');
+  assert.match(block, /TRACKING\|PENDING\|WAITING/, 'pending Scrobble states are recognized');
+  assert.match(block, /\^SCROBBLING TO/, 'the completed ListenBrainz badge is recognized');
+  assert.match(block, /let trackingText = 'TRACKING'/, 'unknown state defaults to TRACKING rather than a dash');
+  assert.match(block, /setAttrIfChanged\(badge, 'data-dn-scrobble-hidden', ''\)/, 'the bottom Tracking badge is marked for hiding only after moving into the popup');
+  assert.match(block, /\$\{playerBarScope\} \[data-dn-scrobble-hidden\] \{\s*display: none !important;/, 'the badge hide is a scoped CSS rule that lifts when the static bar is turned off');
+  assert.doesNotMatch(block, /setStyleIfChanged\((?:match|parent|badge)/, 'the sync never writes inline display styles onto the service player DOM');
+  assert.doesNotMatch(block, /player\.querySelectorAll\('\*'\)/, 'the details sync does not scan the entire player DOM');
+
+  const bar = playerBarContext({ enabled: true });
+  const html = bar.run('emptyPlayerBarHtml');
+  assert.doesNotMatch(html, /title="No file"|No file|border-base-300/, 'the stand-in has no file-format badge');
+});
+
+// The remote preload runs these syncs from a document-wide MutationObserver. Any write they make
+// re-triggers the observer, so a second pass over an unchanged page must write nothing.
+function countingDom(favouriteSelector, scrobbleTip = 'Tracking', emptyQueue = false) {
+  const counter = { writes: 0 };
+  class El {
+    constructor(tag) {
+      this.tag = tag;
+      this.attrs = {};
+      this.children = [];
+      this.parentElement = null;
+      this._class = '';
+      this._html = '';
+      this._text = '';
+      this._disabled = false;
+      this._hidden = false;
+      this.found = {};
+      this.style = new Proxy({}, { set(target, key, value) { counter.writes += 1; target[key] = value; return true; } });
+    }
+    getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
+    setAttribute(name, value) { counter.writes += 1; this.attrs[name] = String(value); }
+    get className() { return this._class; }
+    set className(value) { counter.writes += 1; this._class = value; }
+    get innerHTML() { return this._html; }
+    set innerHTML(value) { counter.writes += 1; this._html = value; }
+    get textContent() { return this._text; }
+    set textContent(value) { counter.writes += 1; this._text = value; }
+    get disabled() { return this._disabled; }
+    set disabled(value) { counter.writes += 1; this._disabled = value; }
+    get hidden() { return this._hidden; }
+    set hidden(value) { counter.writes += 1; this._hidden = value; }
+    get firstElementChild() { return this.children[0] || null; }
+    append(child) { counter.writes += 1; child.parentElement = this; this.children.push(child); }
+    prepend(child) { counter.writes += 1; child.parentElement = this; this.children.unshift(child); }
+    insertAdjacentElement(position, child) { counter.writes += 1; child.parentElement = this.parentElement; const index = this.parentElement ? this.parentElement.children.indexOf(this) : -1; if (index >= 0) this.parentElement.children.splice(index + 1, 0, child); return child; }
+    remove() { counter.writes += 1; }
+    addEventListener() {}
+    click() {}
+    getBoundingClientRect() { return { left: 0, right: 100, top: 10, width: 40, height: 40 }; }
+    querySelectorAll(selector) { return this.found[selector] || this.found['*'] || []; }
+    querySelector(selector) {
+      if (selector in this.found) return this.found[selector];
+      const attribute = /^\[([\w-]+)\]$/.exec(selector);
+      if (attribute) {
+        const search = element => {
+          for (const child of element.children) {
+            if (attribute[1] in child.attrs) return child;
+            const nested = search(child);
+            if (nested) return nested;
+          }
+          return null;
+        };
+        return search(this);
+      }
+      if (selector.includes('data-dn-details-source') || selector.includes('data-dn-details-format') || selector.includes('data-dn-details-file') || selector.includes('data-dn-details-tracking')) {
+        this.found[selector] = this.found[selector] || new El('strong');
+        return this.found[selector];
+      }
+      return null;
+    }
+  }
+
+  const cluster = new El('div');
+  const tools = new El('div');
+  tools.children.push(cluster);
+  const repeat = new El('button');
+  repeat.attrs['aria-label'] = 'Repeat: off';
+  const controls = new El('div');
+  repeat.parentElement = controls;
+  controls.children.push(repeat);
+  controls.found['button[aria-label*="Repeat" i]'] = repeat;
+  const original = new El('button');
+  original.attrs['aria-label'] = 'Remove from favourites';
+  original._class = 'btn text-error';
+  const source = new El('span');
+  source._text = 'Local \u00b7 FLAC';
+  // The service's Scrobble tooltip sits in the metadata row, beside the rating stars.
+  const pill = new El('span');
+  pill.attrs['data-tip'] = scrobbleTip;
+  pill._text = scrobbleTip;
+  const pillRow = new El('div');
+  pillRow._text = `flac ${scrobbleTip}`;
+  pillRow.children.push(pill);
+  pill.parentElement = pillRow;
+  pillRow.found['span[data-tip], span, p, div, button'] = pill;
+  const formatBadge = new El('span');
+  formatBadge.attrs.title = 'Lossless · 3.1 Mbps · 96 kHz · Stereo';
+  const now = new El('div');
+  now.found['*'] = [pillRow, pill, formatBadge];
+  now.found['[title]'] = [formatBadge];
+  const player = new El('div');
+  player.children.push(tools);
+  player.found = {
+    '.dn-player__tools': tools,
+    '[data-part="player-bar-controls"]': controls,
+    '[data-part="player-bar-now"]': now,
+    '.dn-player__source': source,
+    [favouriteSelector]: original
+  };
+  const body = new El('body');
+  let liveButton = null;
+  let detailsPanel = null;
+  const document = {
+    body,
+    createElement: tag => new El(tag),
+    querySelector: selector => {
+      if (selector === '[data-part="player-bar"]') return emptyQueue ? null : player;
+      if (selector === '[data-dn-static-details-live]') {
+        if (!liveButton) {
+          liveButton = new El('button');
+          liveButton.attrs['data-dn-static-details-live'] = '';
+        }
+        return liveButton;
+      }
+      if (selector === '[data-dn-static-details-popover]') {
+        if (!detailsPanel) {
+          detailsPanel = new El('section');
+          detailsPanel.attrs['data-dn-static-details-popover'] = '';
+          detailsPanel.found['[data-dn-details-source]'] = new El('strong');
+          detailsPanel.found['[data-dn-details-format]'] = new El('strong');
+          detailsPanel.found['[data-dn-details-file]'] = new El('strong');
+          detailsPanel.found['[data-dn-details-tracking]'] = new El('strong');
+        }
+        return detailsPanel;
+      }
+      return body.querySelector(selector);
+    }
+  };
+  if (emptyQueue) {
+    const standIn = new El('section');
+    standIn.attrs['data-dn-empty-player'] = '';
+    standIn.found['[data-part="player-bar-controls"]'] = controls;
+    body.children.push(standIn);
+  }
+  return { counter, document, cluster, body, pill, pillRow };
+}
+
+test('the service Scrobble badge is hidden by a scoped CSS hook, never by inline styles on its ancestors', () => {
+  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
+  assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
+  const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'));
+  const context = {
+    ipcRenderer: { sendSync: () => true, on() {} },
+    webFrame: { insertCSS: () => 'key', removeInsertedCSS() {} },
+    document: dom.document,
+    window: { innerWidth: 1200, innerHeight: 800 }
+  };
+  vm.createContext(context);
+  vm.runInContext(block, context);
+  vm.runInContext('syncStaticFavouriteButton(); syncStaticDetailsButton();', context);
+
+  assert.equal(dom.pill.attrs['data-dn-scrobble-hidden'], '', 'the Scrobble badge itself is marked for hiding');
+  assert.equal(dom.pillRow.attrs['data-dn-scrobble-hidden'], undefined, 'the metadata row holding the badge is not marked');
+  assert.equal(dom.pillRow.style.display, undefined, 'no inline display:none is written onto the metadata row, so title and artist survive turning the static bar off');
+  assert.equal(dom.pill.style.display, undefined, 'the badge is hidden by the CSS hook rather than an inline style');
+});
+
+test('a completed ListenBrainz Scrobble badge reads as TRACKED and is removed from the metadata row', () => {
+  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
+  assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
+  const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'), 'Scrobbling to ListenBrainz');
+  const context = {
+    ipcRenderer: { sendSync: () => true, on() {} },
+    webFrame: { insertCSS: () => 'key', removeInsertedCSS() {} },
+    document: dom.document,
+    window: { innerWidth: 1200, innerHeight: 800 }
+  };
+  vm.createContext(context);
+  vm.runInContext(block, context);
+  vm.runInContext('syncStaticFavouriteButton(); syncStaticDetailsButton();', context);
+
+  assert.equal(dom.pill.attrs['data-dn-scrobble-hidden'], '', 'the completed badge is hidden from the metadata row');
+  const tracking = dom.document.querySelector('[data-dn-static-details-popover]').found['[data-dn-details-tracking]'];
+  assert.match(tracking.innerHTML, /data-dn-scrobble-tracked/, 'the popup shows the green TRACKED state');
+  assert.doesNotMatch(tracking.innerHTML, /data-dn-scrobble-confirmed/, 'the popup does not show the pending TRACKING state');
+});
+
+test('static player bar syncs are idempotent so the document MutationObserver cannot loop', () => {
+  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
+  assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
+  const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'));
+  const context = {
+    ipcRenderer: { sendSync: () => true, on() {} },
+    webFrame: { insertCSS: () => 'key', removeInsertedCSS() {} },
+    document: dom.document,
+    window: { innerWidth: 1200, innerHeight: 800 }
+  };
+  vm.createContext(context);
+  vm.runInContext(block, context);
+
+  vm.runInContext('syncStaticFavouriteButton(); syncStaticDetailsButton();', context);
+  assert.ok(dom.counter.writes > 0, 'the first pass builds the controls');
+  assert.equal(dom.cluster.children.length, 1, 'one standalone Favourite button is created');
+  assert.equal(dom.body.children.length, 2, 'one details button and one popup are created as fixed overlays');
+
+  dom.counter.writes = 0;
+  vm.runInContext('syncStaticFavouriteButton(); syncStaticDetailsButton();', context);
+  vm.runInContext('syncStaticFavouriteButton(); syncStaticDetailsButton();', context);
+  assert.equal(dom.counter.writes, 0, 'repeat passes over an unchanged page write nothing, so the observer settles');
+  assert.equal(dom.cluster.children.length, 1, 'repeat passes do not duplicate the Favourite button');
+  assert.equal(dom.body.children.length, 2, 'repeat passes do not duplicate the fixed details overlays');
+});
+
+test('the Track details icon stays on an empty queue as a disabled control that stays closed', () => {
+  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
+  assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
+  const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'), 'Tracking', true);
+  const context = {
+    ipcRenderer: { sendSync: () => true, on() {} },
+    webFrame: { insertCSS: () => 'key', removeInsertedCSS() {} },
+    document: dom.document,
+    window: { innerWidth: 1200, innerHeight: 800 }
+  };
+  vm.createContext(context);
+  vm.runInContext(block, context);
+
+  vm.runInContext('syncStaticDetailsButton();', context);
+  const button = dom.body.children.find(child => 'data-dn-static-details-live' in child.attrs);
+  const panel = dom.body.children.find(child => 'data-dn-static-details-popover' in child.attrs);
+  assert.ok(button, 'the details icon is kept on the empty-queue stand-in');
+  assert.equal(button.disabled, true, 'the details icon is disabled while nothing plays');
+  assert.equal(panel.hidden, true, 'the details popup stays closed while nothing plays');
 });
 
 function classNames(markup) {
@@ -254,9 +639,7 @@ test('empty player stand-in and its CSS only use classes the service player mark
   const [css] = bar.insertions.values();
   const standIn = classNames(bar.run('emptyPlayerBarHtml'));
   const styled = new Set([...css.matchAll(/\.(dn-[\w-]+)/g)].map(([, name]) => name));
-  // The "No file" badge state is not in the playing snapshot; its class exists in the service bundle.
-  const unsnapshotted = new Set(['border-base-300']);
-  const missing = [...new Set([...standIn, ...styled])].filter(name => !service.has(name) && !unsnapshotted.has(name));
+  const missing = [...new Set([...standIn, ...styled])].filter(name => !service.has(name));
   assert.deepEqual(missing, [], 'classes the service player markup no longer has; refresh tests/fixtures/service-player-bar.html or update the stand-in');
 });
 
@@ -301,7 +684,7 @@ test('primary preload wires the preference channel and keeps the scrollbar thumb
   const primary = read('primary-remote-preload.js');
   assert.match(primary, /ipcRenderer\.on\('primary-player-bar-preference'/);
   assert.match(primary, /refreshOverlayScrollbar = setupOverlayScrollbar\(\)/);
-  assert.match(primary, /opacity:0;'\n\s*'pointer-events:none;cursor:default;touch-action:none;' \+/);
+  assert.match(primary, /opacity:0;' \+\n\s*'pointer-events:none;cursor:default;touch-action:none;' \+/);
   assert.match(read('main.js'), /send\('primary-player-bar-preference'/);
 });
 
