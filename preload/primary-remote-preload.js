@@ -151,6 +151,9 @@ const staticPlayerBarCss = `
     ${playerBarScope} [data-dn-volume-divider-hidden] {
       display: none !important;
     }
+    ${playerBarScope} [data-dn-skip-rating] > :not(button) {
+      left: 50% !important; right: auto !important; translate: -50% 0 !important;
+    }
 
     [data-dn-static-menu-popover] {
       position: fixed; z-index: 57; min-width: 10rem;
@@ -277,6 +280,7 @@ const staticPlayerBarCss = `
     @media (min-width: 768px) and (max-width: 1279.98px) {
       ${playerBarScope} .dn-player__rule { display: none; }
       ${playerBarScope} .dn-player__tool-buttons { gap: .25rem; }
+      ${playerBarScope} [data-dn-empty-buttons] { gap: .125rem; }
     }
     @media (min-width: 1024px) {
       ${playerBarScope} .dn-player__tools { gap: 1rem; }
@@ -284,6 +288,7 @@ const staticPlayerBarCss = `
       ${playerBarScope} .dn-player__source { min-width: 8rem; }
     }
     @media (min-width: 1280px) {
+      ${playerBarScope} [data-dn-empty-buttons] { gap: clamp(.25rem, -2.75rem + 3.75vw, .625rem); }
       ${playerBarScope} .dn-player__tools { gap: 1.25rem; }
       ${playerBarScope} .dn-player__volume-head { display: flex; }
     }
@@ -356,7 +361,7 @@ const emptyPlayerBarHtml = `
       </div>
     </div>
     <div class="dn-player__transport" data-part="player-bar-controls">
-      <div class="flex items-center gap-1 sm:gap-2.5">
+      <div data-dn-empty-buttons class="flex items-center gap-1">
         <div class="relative hidden sm:block">
           <button type="button" aria-label="Skip by rating" title="Skip by rating" aria-pressed="false" data-dn-control="skip" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md rounded-full [&>svg]:size-5 btn-circle" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-filter size-4" aria-hidden="true"><path d="M2 5h20"></path><path d="M6 12h12"></path><path d="M9 19h6"></path></svg></button>
         </div>
@@ -415,6 +420,32 @@ function syncEmptyPlayerBar(show) {
     document.body.append(bar);
   } else if (!show && standIn) {
     standIn.remove();
+  }
+}
+
+// The service pads its page and sidebar footer for the player only while its own player is mounted
+// (the droppedneedle-player-visible and dn-rail__footer--player classes), so the stand-in claims both
+// to keep content clear of it. Once the live player takes over, the service owns the classes again and
+// they are left in place.
+const emptyPlayerClearance = [
+  { selector: '.droppedneedle-main-content', className: 'droppedneedle-player-visible' },
+  { selector: '.dn-rail__footer', className: 'dn-rail__footer--player' }
+];
+const emptyPlayerClaims = new Map();
+function syncEmptyPlayerContent(visible, standIn) {
+  if (visible && standIn) {
+    for (const { selector, className } of emptyPlayerClearance) {
+      const element = document.querySelector(selector);
+      if (element && !element.classList.contains(className)) {
+        element.classList.add(className);
+        emptyPlayerClaims.set(className, element);
+      }
+    }
+  } else {
+    if (!visible) {
+      for (const [className, element] of emptyPlayerClaims) element.classList.remove(className);
+    }
+    emptyPlayerClaims.clear();
   }
 }
 
@@ -717,6 +748,14 @@ function syncStaticVolumeDivider() {
   const divider = Array.from(tools.querySelectorAll('.dn-player__rule'))
     .find(rule => volume.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING);
   if (divider) setAttrIfChanged(divider, 'data-dn-volume-divider-hidden', '');
+}
+
+// The popover opens as a sibling of the Skip button. Centring it with a :has() selector made Chromium re-match
+// across the bar on every DOM change, so the wrapper is tagged here instead.
+function syncStaticSkipRating() {
+  const root = document.querySelector('[data-part="player-bar"], [data-dn-empty-player]');
+  const skip = root && root.querySelector('button[aria-label="Skip by rating"]');
+  if (skip && skip.parentElement) setAttrIfChanged(skip.parentElement, 'data-dn-skip-rating', '');
 }
 
 const staticMenuItems = [
@@ -1048,12 +1087,15 @@ function removeStaticFavouriteButton() {
 
 function syncPlayerBar() {
   const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
-  syncEmptyPlayerBar(visible && !document.querySelector('[data-part="player-bar"]'));
+  const standIn = visible && !document.querySelector('[data-part="player-bar"]');
+  syncEmptyPlayerBar(standIn);
+  syncEmptyPlayerContent(visible, standIn);
   if (visible) {
     syncStaticFavouriteButton();
     syncStaticRatingsButton();
     syncStaticDetailsButton();
     syncStaticVolumeDivider();
+    syncStaticSkipRating();
     syncStaticMenu();
   } else {
     removeStaticFavouriteButton();
@@ -1154,7 +1196,8 @@ function setupOverlayScrollbar() {
   };
 
   window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  document.addEventListener('scroll', scheduleUpdate, { passive: true, capture: true });
+  // Element scrolls, such as the album carousel's arrow paging, must not reveal the thumb, so no
+  // capture-phase listener is registered on document. Page scrolls still reach the window listener.
   window.addEventListener('resize', scheduleUpdate);
   window.addEventListener('wheel', show, { passive: true });
 
@@ -1445,7 +1488,16 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('auxclick', handleExternalLink, true);
   setupAlbumArtworkPreview();
   refreshOverlayScrollbar = setupOverlayScrollbar();
-  new MutationObserver(syncPlayerBar).observe(document.documentElement, {
+  // Render bursts can produce many mutation batches per frame. Syncing once per frame, before paint,
+  // keeps the sync's layout reads from forcing a style/layout pass after every batch.
+  let playerBarFrame = 0;
+  new MutationObserver(() => {
+    if (playerBarFrame) return;
+    playerBarFrame = requestAnimationFrame(() => {
+      playerBarFrame = 0;
+      syncPlayerBar();
+    });
+  }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
