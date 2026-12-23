@@ -22,7 +22,7 @@ function configFixture(initial = {}) {
   };
   function load() {
     const module = { exports: {} };
-    vm.runInNewContext(read('serverConfig.js'), {
+    vm.runInNewContext(read('lib/serverConfig.js'), {
       module,
       require: name => name === 'electron' ? { app: { getPath: () => '/data' } }
         : name === 'fs' ? fakeFs : require(name)
@@ -47,31 +47,27 @@ test('cached theme survives restart, is server-scoped and is removed with the se
   assert.equal(config.getServerTheme('https://one.test/'), 'dark');
 });
 
-test('remote preloads install an overlay scrollbar below the desktop title bar', () => {
-  for (const file of ['preload.js', 'primary-remote-preload.js']) {
-    const source = read(file);
-    assert.match(source, /id = 'dn-desktop-overlay-scrollbar'/);
-    assert.match(source, /const topInset = 54/);
-    assert.match(source, /width:4px/);
-    assert.match(source, /right:3px/);
-    assert.match(source, /cursor:default/);
-    assert.match(source, /pointerenter/);
-    assert.match(source, /rgba\(255,255,255,\.82\)/);
-    assert.match(source, /window\.addEventListener\('scroll'/);
-    assert.match(source, /thumb\.addEventListener\('pointerdown'/);
-    assert.match(source, /setupOverlayScrollbar\(\)/);
-  }
-  const primary = read('primary-remote-preload.js');
-  assert.match(read('preload.js'), /const bottomInset = 14/);
-  assert.match(primary, /const bottomInset = \(\) => \{\s*if \(!playerBarVisible\) return 14;/);
-  assert.match(primary, /scrollbar-width:\s*none\s*!important/);
-  assert.match(primary, /html::-webkit-scrollbar/);
+test('the remote preload installs an overlay scrollbar below the desktop title bar', () => {
+  const source = read('preload/primary-remote-preload.js');
+  assert.match(source, /id = 'dn-desktop-overlay-scrollbar'/);
+  assert.match(source, /const topInset = 54/);
+  assert.match(source, /width:4px/);
+  assert.match(source, /right:3px/);
+  assert.match(source, /cursor:default/);
+  assert.match(source, /pointerenter/);
+  assert.match(source, /rgba\(255,255,255,\.82\)/);
+  assert.match(source, /window\.addEventListener\('scroll'/);
+  assert.match(source, /thumb\.addEventListener\('pointerdown'/);
+  assert.match(source, /setupOverlayScrollbar\(\)/);
+  assert.match(source, /const bottomInset = \(\) => \{\s*if \(!playerBarVisible\) return 14;/);
+  assert.match(source, /scrollbar-width:\s*none\s*!important/);
+  assert.match(source, /html::-webkit-scrollbar/);
 });
 
 test('remote appearance reports only a supported root theme from the service shell', () => {
-  const source = read('preload.js');
+  const source = read('preload/primary-remote-preload.js');
   const begin = source.indexOf('function readRemoteAppearancePreferences(');
-  const end = source.indexOf("\nwindow.addEventListener('DOMContentLoaded'", begin);
+  const end = source.indexOf('\n}\n', begin) + 2;
   const rootElement = { dataset: { theme: 'light' } };
   let signedInShell = false;
   const context = {
@@ -95,10 +91,11 @@ test('remote appearance reports only a supported root theme from the service she
 });
 
 test('root theme changes are reported without waiting for the polling interval', () => {
-  const source = read('preload.js');
+  const source = read('preload/primary-remote-preload.js');
   const readStart = source.indexOf('function readRemoteAppearancePreferences(');
-  const readEnd = source.indexOf('\nfunction setupOverlayScrollbar()', readStart);
+  const readEnd = source.indexOf('\n}\n', readStart) + 2;
   const setupStart = source.lastIndexOf("window.addEventListener('DOMContentLoaded'");
+  const setupEnd = source.lastIndexOf('\n}');
   const rootElement = {
     dataset: { theme: 'dark' },
     append() {}
@@ -128,11 +125,12 @@ test('root theme changes are reported without waiting for the polling interval',
     getComputedStyle: () => ({ getPropertyValue: () => '', fontSize: '16px' }),
     setupAlbumArtworkPreview() {},
     setupOverlayScrollbar() {},
+    syncPlayerBar() {},
     handleExternalLink() {},
     navigator: {},
     setInterval: callback => { poll = callback; }
   };
-  vm.runInNewContext(source.slice(readStart, readEnd) + source.slice(setupStart), context);
+  vm.runInNewContext(source.slice(readStart, readEnd) + source.slice(setupStart, setupEnd), context);
   assert.equal(observed.target, rootElement);
   assert.deepEqual(Array.from(observed.options.attributeFilter), ['data-theme']);
   assert.deepEqual(reports.map(report => report.theme), ['dark']);

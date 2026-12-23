@@ -172,7 +172,7 @@ function staticMenuContext(dom) {
     window: { innerWidth: 1200, innerHeight: 800, addEventListener() {} }
   };
   vm.createContext(context);
-  vm.runInContext(playerBarBlock(read('primary-remote-preload.js')), context);
+  vm.runInContext(playerBarBlock(read('preload/primary-remote-preload.js')), context);
   return context;
 }
 
@@ -233,7 +233,7 @@ test('the three-dot menu opens from its button and closes on item click, outside
 });
 
 test('turning the static bar off removes the dots button and popover; turning it back on adds one of each', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(block, /\} else \{\s*removeStaticFavouriteButton\(\);\s*removeStaticDetails\(\);\s*removeStaticMenu\(\);/, 'the player sync removes the menu when the static bar is off');
 
   const dom = menuDom();

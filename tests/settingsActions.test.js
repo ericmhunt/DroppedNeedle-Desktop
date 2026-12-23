@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
-const { createSenderGuards } = require('../ipcSenders');
+const { createSenderGuards } = require('../lib/ipcSenders');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
 const start = source.indexOf('function registerIpcHandlers() {');

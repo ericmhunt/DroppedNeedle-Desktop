@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createServerUrlVerifications } = require('../serverUrlVerifications');
+const { createServerUrlVerifications } = require('../lib/serverUrlVerifications');
 
 test('a verification result is bound to its requesting sender and URL', () => {
   const verifications = createServerUrlVerifications();

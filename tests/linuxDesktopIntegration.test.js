@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { registerLinuxDesktopEntry } = require('../linuxDesktopIntegration');
+const { registerLinuxDesktopEntry } = require('../lib/linuxDesktopIntegration');
 
 const RUNTIME_ICON = path.join(__dirname, '..', 'assets', 'icon-square.png');
 const ENTRY_ID = 'io.github.ericmhunt.droppedneedle-desktop';

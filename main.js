@@ -18,17 +18,17 @@ if (!hasSingleInstanceLock) app.quit();
 
 const { Client } = require('@xhayper/discord-rpc');
 const axios = require('axios');
-const serverConfig = require('./serverConfig');
-const { registerLinuxDesktopEntry } = require('./linuxDesktopIntegration');
-const { detectPackageKind } = require('./packageKind');
-const { createServerUrlVerifications } = require('./serverUrlVerifications');
-const { getServerLoginUrl, inspectServerLoginNavigation } = require('./serverLogin');
+const serverConfig = require('./lib/serverConfig');
+const { registerLinuxDesktopEntry } = require('./lib/linuxDesktopIntegration');
+const { detectPackageKind } = require('./lib/packageKind');
+const { createServerUrlVerifications } = require('./lib/serverUrlVerifications');
+const { getServerLoginUrl, inspectServerLoginNavigation } = require('./lib/serverLogin');
 const {
   inspectServerResponse,
   describeRequestError,
   getSameOriginRedirectUrl
-} = require('./serverVerification');
-const { createSenderGuards, isMainFrameFromOrigin } = require('./ipcSenders');
+} = require('./lib/serverVerification');
+const { createSenderGuards, isMainFrameFromOrigin } = require('./lib/ipcSenders');
 
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
@@ -887,7 +887,7 @@ function ensureShellView() {
       backgroundThrottling: false,
       contextIsolation: true,
       nodeIntegration: false,
-      preload: path.join(__dirname, 'shell-preload.js')
+      preload: path.join(__dirname, 'preload', 'shell-preload.js')
     }
   });
   shellView.setBackgroundColor('#00000000');
@@ -1947,11 +1947,11 @@ let isQuitting = false;
 
 function registerPrimaryPreloads() {
   electronSession.defaultSession.registerPreloadScript({
-    id: 'primary-remote', type: 'frame', filePath: path.join(__dirname, 'primary-remote-preload.js'),
+    id: 'primary-remote', type: 'frame', filePath: path.join(__dirname, 'preload', 'primary-remote-preload.js'),
     includeGlobs: ['http://*', 'https://*']
   });
   electronSession.defaultSession.registerPreloadScript({
-    id: 'primary-shell', type: 'frame', filePath: path.join(__dirname, 'primary-shell-preload.js'),
+    id: 'primary-shell', type: 'frame', filePath: path.join(__dirname, 'preload', 'primary-shell-preload.js'),
     includeGlobs: ['http://*', 'https://*', ...[trustedLocalDocuments.launch,
       trustedLocalDocuments.settings, trustedLocalDocuments.serverError].map(url => `${url}*`)]
   });
@@ -1961,7 +1961,7 @@ if (hasSingleInstanceLock) {
   app.whenReady().then(() => {
     registerIpcHandlers();
     electronSession.defaultSession.registerPreloadScript({
-      id: 'primary-local', type: 'frame', filePath: path.join(__dirname, 'local-preload.js'),
+      id: 'primary-local', type: 'frame', filePath: path.join(__dirname, 'preload', 'local-preload.js'),
       includeGlobs: [trustedLocalDocuments.launch, trustedLocalDocuments.settings,
         trustedLocalDocuments.serverError].map(url => `${url}*`)
     });

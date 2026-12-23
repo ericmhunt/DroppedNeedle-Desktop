@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createSenderGuards, isMainFrameFromOrigin } = require('../ipcSenders');
+const { createSenderGuards, isMainFrameFromOrigin } = require('../lib/ipcSenders');
 
 const expectedDocuments = {
   shell: 'file:///app/shell.html',

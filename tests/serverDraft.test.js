@@ -24,7 +24,7 @@ function loadServerConfig(t) {
     exports: moduleObject.exports
   };
 
-  const source = fs.readFileSync(path.join(__dirname, '..', 'serverConfig.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'serverConfig.js'), 'utf8');
   vm.runInNewContext(source, context);
   return moduleObject.exports;
 }

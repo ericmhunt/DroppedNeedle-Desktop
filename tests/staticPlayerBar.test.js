@@ -22,7 +22,7 @@ function configFixture(initial = {}) {
   };
   function load() {
     const module = { exports: {} };
-    vm.runInNewContext(read('serverConfig.js'), {
+    vm.runInNewContext(read('lib/serverConfig.js'), {
       module,
       require: name => name === 'electron' ? { app: { getPath: () => '/data' } }
         : name === 'fs' ? fakeFs : require(name)
@@ -99,7 +99,7 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
     onRefresh
   };
   vm.createContext(context);
-  vm.runInContext(playerBarBlock(read('primary-remote-preload.js')), context);
+  vm.runInContext(playerBarBlock(read('preload/primary-remote-preload.js')), context);
   return {
     run: code => vm.runInContext(code, context),
     context,
@@ -133,7 +133,7 @@ test('static player bar CSS is inserted during preload, before any document root
 });
 
 test('static player bar removes its standalone controls when the preference is off', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(block, /function removeStaticFavouriteButton\(\)/, 'turning static mode off removes the standalone Favourite overlay');
   assert.match(block, /removeStaticFavouriteButton\(\)/, 'the player sync removes the standalone Favourite in floating mode');
   assert.match(block, /button && button\.parentElement\) button\.remove\(\)/, 'only the injected standalone Favourite is removed');
@@ -263,11 +263,11 @@ test('volume reads label and value over its slider, with the same markup in the 
   const shape = markup => volumeBlock(markup).replace(/\svalue="[^"]*"/g, '').replace(/>[^<]+</g, '>_<');
 
   assert.equal(shape(bar.run('emptyPlayerBarHtml')), shape(read('tests/fixtures/service-player-bar.html')), 'the stand-in volume block uses the same elements and classes as the live bar');
-  assert.ok(playerBarBlock(read('primary-remote-preload.js')).includes('.dn-player__tools .items-baseline.justify-between { gap: .5rem; }'), 'the Volume label and value are spaced in both bars by the shared CSS');
+  assert.ok(playerBarBlock(read('preload/primary-remote-preload.js')).includes('.dn-player__tools .items-baseline.justify-between { gap: .5rem; }'), 'the Volume label and value are spaced in both bars by the shared CSS');
 });
 
 test('volume slider width and divider follow the live bar breakpoints in both states', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   const bar = playerBarContext({ enabled: true });
   const standIn = bar.run('emptyPlayerBarHtml');
   const service = read('tests/fixtures/service-player-bar.html');
@@ -316,11 +316,11 @@ test('empty player stand-in styles reuse the real player breakpoints under its o
   assert.doesNotMatch(css.slice(css.indexOf('@media (min-width: 1280px)')), /grid-template-columns/, 'no breakpoint overrides the grid columns');
   assert.match(css, /\[data-dn-empty-player\]\) \.dn-range::-webkit-slider-thumb \{/, 'the seek and volume thumbs match the real player');
   assert.doesNotMatch(css, /dn-empty-player__/);
-  assert.doesNotMatch(read('primary-remote-preload.js'), /dn-empty-player__/, 'the old stand-in class names are gone');
+  assert.doesNotMatch(read('preload/primary-remote-preload.js'), /dn-empty-player__/, 'the old stand-in class names are gone');
 });
 
 test('the track metadata reads song, artist, then album, with the separator hidden', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(read('tests/fixtures/service-player-bar.html'), /<p class="truncate[^"]*"><a class="dn-player__link" href="\/album\/id">Album<\/a><span class="px-1" aria-hidden="true">·<\/span><a class="dn-player__link" href="\/artist\/id">Artist<\/a><\/p>/, 'the service metadata line is album link, separator, then artist link');
   assert.match(block, /\$\{playerBarScope\} \.dn-player__now > \.min-w-0 > p:nth-of-type\(2\) \{ display: flex !important; flex-direction: column; \}/, 'the metadata line stacks its children');
   assert.match(block, /> p:nth-of-type\(2\) > a:first-of-type \{ order: 1; \}/, 'the album link is ordered after the artist link, so the artist sits on the second line');
@@ -339,7 +339,7 @@ test('empty player stand-in metadata mirrors the live metadata structure without
 });
 
 test('static player bar removes the file-format badge and keeps the playing bar tools in place', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(block, /\$\{playerBarScope\} \.dn-player__now \.flex-wrap \{\n\s*display: none !important;/, 'the real and stand-in file-format badge is hidden in static mode');
   assert.match(block, /:root \[data-part="player-bar-now"\] \.dn-player__mono \{\n\s*display: none !important;/, 'the live track-position line is hidden under the track metadata');
   assert.match(block, /\$\{playerBarScope\} \.dn-player__now > \.min-w-0 \{ display: block !important; visibility: visible !important; opacity: 1 !important; \}/, 'live track metadata remains visible after playback starts');
@@ -539,7 +539,7 @@ function countingDom(favouriteSelector, scrobbleTip = 'Tracking', emptyQueue = f
 }
 
 test('the service Scrobble badge is hidden by a scoped CSS hook, never by inline styles on its ancestors', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
   assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
   const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'));
@@ -560,7 +560,7 @@ test('the service Scrobble badge is hidden by a scoped CSS hook, never by inline
 });
 
 test('a completed ListenBrainz Scrobble badge reads as TRACKED and is removed from the metadata row', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
   assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
   const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'), 'Scrobbling to ListenBrainz');
@@ -581,7 +581,7 @@ test('a completed ListenBrainz Scrobble badge reads as TRACKED and is removed fr
 });
 
 test('static player bar syncs are idempotent so the document MutationObserver cannot loop', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
   assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
   const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'));
@@ -608,7 +608,7 @@ test('static player bar syncs are idempotent so the document MutationObserver ca
 });
 
 test('the Track details icon stays on an empty queue as a disabled control that stays closed', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
   assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
   const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'), 'Tracking', true);
@@ -644,14 +644,14 @@ test('empty player stand-in and its CSS only use classes the service player mark
 });
 
 test('static player bar CSS is injected through webFrame, not a style element the remote CSP can block', () => {
-  const primary = read('primary-remote-preload.js');
+  const primary = read('preload/primary-remote-preload.js');
   assert.doesNotMatch(primary, /createElement\('style'\)/);
   assert.match(primary, /webFrame\.insertCSS\(staticPlayerBarCss\)/);
   assert.match(primary, /webFrame\.removeInsertedCSS\(staticPlayerBarCssKey\)/);
 });
 
 test('static player bar CSS pins the service player and hands page clearance to the service', () => {
-  const primary = read('primary-remote-preload.js');
+  const primary = read('preload/primary-remote-preload.js');
   const block = playerBarBlock(primary);
   assert.match(block, /:root \{\s*--dn-static-bar-height: calc\(var\(--ms-player-height\) - 1\.5rem\);\s*--ms-player-clearance: calc\(var\(--dn-static-bar-height\) \+ var\(--ms-player-tabs-height\)\) !important;\s*\}/);
   assert.match(block, /const playerBarScope = ':root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\]\)';/, 'the service player and the stand-in share one selector scope');
@@ -662,18 +662,18 @@ test('static player bar CSS pins the service player and hands page clearance to 
 });
 
 test('static player bar follows the service breakpoints above and below the bottom nav', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(block, /@media \(max-width: 767\.98px\) \{\s*:root \{ --dn-static-bar-height: calc\(var\(--ms-player-height\) - \.75rem\); \}\s*\}/);
   assert.doesNotMatch(block, /[\s;{]bottom: 0 !important/);
 });
 
 test('static player bar hides the native Close player button only in static mode', () => {
-  const primary = read('primary-remote-preload.js');
+  const primary = read('preload/primary-remote-preload.js');
   assert.match(primary, /:root \[data-part="player-bar"\] button\[aria-label="Close player"\] \{\s*display: none !important;\s*\}/);
 });
 
 test('static player bar no longer builds a duplicate player or hides the service player inline', () => {
-  const primary = read('primary-remote-preload.js');
+  const primary = read('preload/primary-remote-preload.js');
   for (const removed of ['createPlayerBar', 'renderPlayerBarTrack', 'setServiceFloatingPlayerHidden', 'hiddenServicePlayers']) {
     assert.doesNotMatch(primary, new RegExp(removed));
   }
@@ -681,7 +681,7 @@ test('static player bar no longer builds a duplicate player or hides the service
 });
 
 test('primary preload wires the preference channel and keeps the scrollbar thumb styles intact', () => {
-  const primary = read('primary-remote-preload.js');
+  const primary = read('preload/primary-remote-preload.js');
   assert.match(primary, /ipcRenderer\.on\('primary-player-bar-preference'/);
   assert.match(primary, /refreshOverlayScrollbar = setupOverlayScrollbar\(\)/);
   assert.match(primary, /opacity:0;' \+\n\s*'pointer-events:none;cursor:default;touch-action:none;' \+/);
@@ -691,7 +691,7 @@ test('primary preload wires the preference channel and keeps the scrollbar thumb
 test('Settings exposes the Player toggle through the local preload and persists with rollback', () => {
   const html = read('assets/settings.html');
   const settings = read('assets/settings.js');
-  const localPreload = read('local-preload.js');
+  const localPreload = read('preload/local-preload.js');
 
   assert.match(html, /id="player-tab"[^>]*aria-controls="player-panel"/);
   assert.match(html, /id="player-panel"[^>]*aria-labelledby="player-tab"/);

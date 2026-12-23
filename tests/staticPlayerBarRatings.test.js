@@ -170,7 +170,7 @@ function ratingsContext(dom) {
     window: { innerWidth: 1200, innerHeight: 800, addEventListener() {} }
   };
   vm.createContext(context);
-  vm.runInContext(playerBarBlock(read('primary-remote-preload.js')), context);
+  vm.runInContext(playerBarBlock(read('preload/primary-remote-preload.js')), context);
   return context;
 }
 
@@ -247,7 +247,7 @@ test('repeat syncs write nothing, rating changes follow the service, and removal
   assert.equal(button.getAttribute('aria-label'), 'Ratings: 4 of 5 stars', 'the highest pressed native star is the rating');
   assert.equal(button.parentElement.querySelector('[data-dn-static-ratings-count]').textContent, '4', 'the count follows the service');
 
-  const source = read('primary-remote-preload.js');
+  const source = read('preload/primary-remote-preload.js');
   assert.match(playerBarBlock(source), /removeStaticFavouriteButton\(\);\s*removeStaticDetails\(\);\s*removeStaticMenu\(\);\s*removeStaticRatings\(\);/, 'the player sync removes Ratings when the static bar is off');
 
   vm.runInContext('removeStaticRatings()', context);
@@ -276,6 +276,6 @@ test('the native stars are found by their labels, so Ratings stays enabled whate
 });
 
 test('static mode hides the native star row by the star buttons it holds, not only by a Track rating group label', () => {
-  const block = playerBarBlock(read('primary-remote-preload.js'));
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.ok(block.includes(':is([role="group"][aria-label^="Track rating"], :has(> button:is([aria-label="1 star"], [aria-label="2 stars"], [aria-label="3 stars"], [aria-label="4 stars"], [aria-label="5 stars"]))) {\n      display: none !important;'), 'the native star row is hidden in static mode');
 });
