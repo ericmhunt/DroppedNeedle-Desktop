@@ -43,11 +43,29 @@ function styledNode() {
   return { style: { setProperty(name, value) { this[name] = value; } } };
 }
 
+function contentNode(initialClasses = []) {
+  const classes = new Set(initialClasses);
+  const node = {
+    adds: 0,
+    classList: {
+      contains: name => classes.has(name),
+      add: name => {
+        if (!classes.has(name)) node.adds += 1;
+        classes.add(name);
+      },
+      remove: name => { classes.delete(name); }
+    }
+  };
+  return node;
+}
+
 function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => true, onRefresh = () => {} }) {
   const listeners = {};
   const insertions = new Map();
   const removals = [];
   let emptyPlayer = null;
+  let mainContent = null;
+  let sidebarFooter = null;
   const context = {
     ipcRenderer: {
       sendSync: () => enabled,
@@ -93,6 +111,8 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
         if (selector === '[data-part="player-bar"]') return hasPlayer() ? {
           querySelector: () => null
         } : null;
+        if (selector === '.droppedneedle-main-content') return mainContent;
+        if (selector === '.dn-rail__footer') return sidebarFooter;
         return null;
       }
     },
@@ -106,6 +126,8 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
     insertions,
     removals,
     emptyPlayer: () => emptyPlayer,
+    setMainContent: node => { mainContent = node; },
+    setSidebarFooter: node => { sidebarFooter = node; },
     send: (channel, value) => listeners[channel](null, value)
   };
 }
@@ -257,6 +279,105 @@ test('empty player stand-in mirrors the real player bar with dashes, placeholder
   assert.equal((html.match(/\sdisabled[\s>]/g) || []).length, 17, 'playback, favourite, stars, Ratings, Queue, Lyrics, Sound, Shuffle, Repeat, Skip by rating and the three-dot menu are native disabled; the service dims them');
 });
 
+test('the empty-player stand-in pads the service content only while it owns the padding class', () => {
+  let signedIn = true;
+  let hasPlayer = false;
+  const bar = playerBarContext({
+    enabled: true,
+    signedIn: () => signedIn,
+    hasPlayer: () => hasPlayer
+  });
+  bar.context.document.documentElement = { dataset: { theme: 'dark' } };
+  const padded = node => node.classList.contains('droppedneedle-player-visible');
+
+  const content = contentNode();
+  bar.setMainContent(content);
+  bar.run('syncPlayerBar()');
+  assert.equal(padded(content), true, 'the stand-in claims the padding class so rows clear the bar');
+  assert.equal(content.adds, 1);
+
+  bar.run('syncPlayerBar()');
+  assert.equal(content.adds, 1, 're-syncing while the stand-in is shown does not write the class again');
+
+  bar.send('primary-player-bar-preference', false);
+  assert.equal(padded(content), false, 'turning the bar off releases the class the stand-in added');
+
+  bar.send('primary-player-bar-preference', true);
+  assert.equal(padded(content), true, 'turning the bar back on claims the class again');
+
+  const replaced = contentNode();
+  bar.setMainContent(replaced);
+  bar.run('syncPlayerBar()');
+  assert.equal(padded(replaced), true, 'a re-rendered content element is claimed by the stand-in');
+
+  hasPlayer = true;
+  bar.run('syncPlayerBar()');
+  assert.equal(bar.emptyPlayer(), null, 'the live player replaces the stand-in');
+  assert.equal(padded(replaced), true, 'the live player keeps the class, which the service owns');
+
+  bar.send('primary-player-bar-preference', false);
+  assert.equal(padded(replaced), true, 'a claim released to the live player is not removed by the stand-in path');
+
+  const serviceOwned = contentNode(['droppedneedle-player-visible']);
+  bar.setMainContent(serviceOwned);
+  bar.send('primary-player-bar-preference', true);
+  hasPlayer = false;
+  bar.run('syncPlayerBar()');
+  assert.equal(serviceOwned.adds, 0, 'a class the service already set is not claimed again');
+  assert.notEqual(bar.emptyPlayer(), null, 'the stand-in still appears');
+  signedIn = false;
+  bar.run('syncPlayerBar()');
+  assert.equal(bar.emptyPlayer(), null, 'leaving the service shell removes the stand-in');
+  assert.equal(padded(serviceOwned), true, 'the class the service set is not removed when the stand-in did not add it');
+});
+
+test('the empty-player stand-in clears the sidebar footer with the same ownership as the content', () => {
+  let signedIn = true;
+  let hasPlayer = false;
+  const bar = playerBarContext({
+    enabled: true,
+    signedIn: () => signedIn,
+    hasPlayer: () => hasPlayer
+  });
+  bar.context.document.documentElement = { dataset: { theme: 'dark' } };
+  const padded = node => node.classList.contains('dn-rail__footer--player');
+
+  const footer = contentNode();
+  bar.setSidebarFooter(footer);
+  bar.run('syncPlayerBar()');
+  assert.equal(padded(footer), true, 'the stand-in claims the footer padding so sidebar links clear the bar');
+  assert.equal(footer.adds, 1);
+
+  bar.run('syncPlayerBar()');
+  assert.equal(footer.adds, 1, 're-syncing while the stand-in is shown does not write the class again');
+
+  bar.send('primary-player-bar-preference', false);
+  assert.equal(padded(footer), false, 'turning the bar off releases the footer class the stand-in added');
+
+  bar.send('primary-player-bar-preference', true);
+  assert.equal(padded(footer), true, 'turning the bar back on claims the footer class again');
+
+  hasPlayer = true;
+  bar.run('syncPlayerBar()');
+  assert.equal(bar.emptyPlayer(), null, 'the live player replaces the stand-in');
+  assert.equal(padded(footer), true, 'the live player keeps the footer class, which the service owns');
+
+  bar.send('primary-player-bar-preference', false);
+  assert.equal(padded(footer), true, 'a claim released to the live player is not removed by the stand-in path');
+
+  const serviceOwned = contentNode(['dn-rail__footer--player']);
+  bar.setSidebarFooter(serviceOwned);
+  bar.send('primary-player-bar-preference', true);
+  hasPlayer = false;
+  bar.run('syncPlayerBar()');
+  assert.equal(serviceOwned.adds, 0, 'a footer class the service already set is not claimed again');
+  assert.notEqual(bar.emptyPlayer(), null, 'the stand-in still appears');
+  signedIn = false;
+  bar.run('syncPlayerBar()');
+  assert.equal(bar.emptyPlayer(), null, 'leaving the service shell removes the stand-in');
+  assert.equal(padded(serviceOwned), true, 'the footer class the service set is not removed by the stand-in path');
+});
+
 test('volume reads label and value over its slider, with the same markup in the live bar and the stand-in', () => {
   const bar = playerBarContext({ enabled: true });
   const volumeBlock = markup => markup.match(/<div class="flex flex-col gap-1">[\s\S]*?<\/div>/)[0];
@@ -277,7 +398,7 @@ test('volume slider width and divider follow the live bar breakpoints in both st
   assert.match(standIn, /<span class="dn-player__volume-head items-baseline justify-between" aria-hidden="true">/, 'the stand-in Volume label carries the live class, so the shared CSS shows it at 80rem like the live bar');
   assert.match(service, /<span class="dn-player__volume-head items-baseline justify-between" aria-hidden="true">/, 'the active fixture Volume label uses the live class');
   assert.match(block, /\$\{playerBarScope\} \.dn-player__volume-head \{ display: none; \}/, 'the Volume label is hidden below 80rem in both states, as in the live bar');
-  assert.match(block, /@media \(min-width: 1280px\) \{\n\s*\$\{playerBarScope\} \.dn-player__tools \{ gap: 1\.25rem; \}\n\s*\$\{playerBarScope\} \.dn-player__volume-head \{ display: flex; \}/, 'the Volume label shows at 80rem and up in both states');
+  assert.match(block, /@media \(min-width: 1280px\) \{[\s\S]*?\$\{playerBarScope\} \.dn-player__tools \{ gap: 1\.25rem; \}\n\s*\$\{playerBarScope\} \.dn-player__volume-head \{ display: flex; \}/, 'the Volume label shows at 80rem and up in both states');
   assert.match(block, /@media \(min-width: 768px\) and \(max-width: 1279\.98px\) \{\n\s*\$\{playerBarScope\} \.dn-player__rule \{ display: none; \}\n\s*\$\{playerBarScope\} \.dn-player__tool-buttons \{ gap: \.25rem; \}/, 'between 48rem and 80rem the live bar hides every rule and tightens the tool buttons, and the stand-in does the same');
   assert.match(standIn, /<div class="dn-player__tool-buttons flex items-center gap-2">/, 'the stand-in tool buttons carry the live class the shared CSS targets');
   assert.match(service, /<div class="dn-player__tool-buttons flex items-center gap-2">/, 'the active fixture tool buttons carry the live class');
@@ -305,6 +426,24 @@ test('the divider after Volume is the only rule marked, found by document order'
   bar.run('syncStaticVolumeDivider()');
   assert.equal(right.attrs['data-dn-volume-divider-hidden'], '');
   assert.equal(left.attrs['data-dn-volume-divider-hidden'], undefined, 'the divider left of Volume stays visible');
+});
+
+test('the Skip by rating wrapper is tagged once, so its popover centring rule matches without :has()', () => {
+  const bar = playerBarContext({ enabled: true });
+  let sets = 0;
+  const wrapper = {
+    attrs: {},
+    getAttribute(name) { return this.attrs[name] ?? null; },
+    setAttribute(name, value) { sets += 1; this.attrs[name] = value; }
+  };
+  const skip = { parentElement: wrapper };
+  const player = { querySelector: selector => (selector === 'button[aria-label="Skip by rating"]' ? skip : null) };
+  bar.context.document.querySelector = selector => (selector === '[data-part="player-bar"], [data-dn-empty-player]' ? player : null);
+
+  bar.run('syncStaticSkipRating()');
+  bar.run('syncStaticSkipRating()');
+  assert.equal(wrapper.attrs['data-dn-skip-rating'], '');
+  assert.equal(sets, 1, 'repeat passes leave the tag alone, so the document observer settles');
 });
 
 test('empty player stand-in styles reuse the real player breakpoints under its own scope', () => {
@@ -578,6 +717,12 @@ test('a completed ListenBrainz Scrobble badge reads as TRACKED and is removed fr
   const tracking = dom.document.querySelector('[data-dn-static-details-popover]').found['[data-dn-details-tracking]'];
   assert.match(tracking.innerHTML, /data-dn-scrobble-tracked/, 'the popup shows the green TRACKED state');
   assert.doesNotMatch(tracking.innerHTML, /data-dn-scrobble-confirmed/, 'the popup does not show the pending TRACKING state');
+});
+
+test('static player bar centers the Skip by rating popup over its button', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /\[data-dn-skip-rating\] > :not\(button\) \{\s*left: 50% !important; right: auto !important; translate: -50% 0 !important;/);
+  assert.doesNotMatch(block, /div:has\(> button\[aria-label="Skip by rating"\]\)/, 'the popover is centred by a tagged wrapper, not a :has() selector');
 });
 
 test('static player bar syncs are idempotent so the document MutationObserver cannot loop', () => {

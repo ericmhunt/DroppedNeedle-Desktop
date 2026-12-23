@@ -7,6 +7,16 @@ if (ipcRenderer.sendSync('primary-shell-preload-authorized')) {
     settingsOpen = state?.open === true;
     if (backdrop) backdrop.hidden = !settingsOpen;
   });
+  const markMainDrawer = () => {
+    const drawer = document.getElementById('main-drawer')?.parentElement;
+    if (drawer?.matches('.drawer') && !drawer.classList.contains('dn-main-drawer')) {
+      drawer.classList.add('dn-main-drawer');
+    }
+  };
+  // Tagging the drawer here instead of matching it with a structural pseudo-class avoids work Chromium
+  // repeats on every DOM change under the drawer, which made the album carousel's arrow paging jitter.
+  new MutationObserver(markMainDrawer).observe(document, { childList: true, subtree: true });
+  markMainDrawer();
   window.addEventListener('DOMContentLoaded', async () => {
     const backgroundPage = location.protocol === 'file:' &&
       /\/(?:launch|server-error)\.html$/.test(location.pathname);
@@ -42,27 +52,27 @@ if (ipcRenderer.sendSync('primary-shell-preload-authorized')) {
       .dn-side-drawer {
         top: calc(40px + 0.75rem) !important;
       }
-      .drawer:has(> #main-drawer) {
+      .dn-main-drawer {
         padding-top: 40px !important;
       }
-      .drawer:has(> #main-drawer) > .drawer-side {
+      .dn-main-drawer > .drawer-side {
         top: 40px !important;
         height: calc(100dvh - 40px) !important;
       }
-      .drawer:has(> #main-drawer) > .drawer-side > [data-part="sidebar"] {
+      .dn-main-drawer > .drawer-side > [data-part="sidebar"] {
         height: calc(100dvh - 40px) !important;
       }
-      .drawer:has(> #main-drawer) > .drawer-content > .droppedneedle-topbar {
+      .dn-main-drawer > .drawer-content > .droppedneedle-topbar {
         top: 40px !important;
       }
-      .drawer:has(> #main-drawer) > .drawer-content:not(.droppedneedle-pane-mode) > .droppedneedle-main-content {
+      .dn-main-drawer > .drawer-content:not(.droppedneedle-pane-mode) > .droppedneedle-main-content {
         min-height: calc(100dvh - 4rem - var(--ms-safe-top, 0px) - 40px);
       }
       @media (min-width: 1024px) {
-        .drawer:has(> #main-drawer) > .drawer-content.droppedneedle-pane-mode {
+        .dn-main-drawer > .drawer-content.droppedneedle-pane-mode {
           height: calc(100dvh - 40px) !important;
         }
-        .drawer:has(> #main-drawer) > .drawer-content.droppedneedle-pane-mode > .droppedneedle-topbar {
+        .dn-main-drawer > .drawer-content.droppedneedle-pane-mode > .droppedneedle-topbar {
           top: 0 !important;
         }
       }

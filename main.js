@@ -11,7 +11,8 @@ const {
 } = require('electron');
 
 app.setName('DroppedNeedle Primary Prototype');
-app.setPath('userData', path.join(app.getPath('appData'), 'DroppedNeedle-Primary-Prototype'));
+// Pin the profile folder so the display name above does not move cookies, settings, and cache.
+app.setPath('userData', path.join(app.getPath('appData'), 'droppedneedle-desktop'));
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) app.quit();

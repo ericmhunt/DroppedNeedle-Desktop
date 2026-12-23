@@ -401,7 +401,7 @@ staticPlayerToggle.addEventListener('change', async () => {
   } catch (error) {
     console.error('Unable to update the static player bar:', error);
     staticPlayerToggle.checked = !enabled;
-    showStatusMessage('Unable to update the static player bar. Please try again.', 'error', staticPlayerStatusMessage);
+    showStatusMessage('Unable to update the Enhanced Media Player. Please try again.', 'error', staticPlayerStatusMessage);
   } finally {
     staticPlayerToggle.disabled = false;
   }
@@ -548,7 +548,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     staticPlayerToggle.checked = await window.serverAPI.getStaticPlayerBarEnabled();
     staticPlayerToggle.disabled = false;
   } catch (error) {
-    showStatusMessage('Unable to load the static player bar setting. Close and reopen settings to try again.', 'error', staticPlayerStatusMessage);
+    showStatusMessage('Unable to load the Enhanced Media Player setting. Close and reopen settings to try again.', 'error', staticPlayerStatusMessage);
     console.error('Unable to load the static player bar preference:', error);
   }
 });
