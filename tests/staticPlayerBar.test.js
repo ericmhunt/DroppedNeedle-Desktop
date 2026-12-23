@@ -560,7 +560,9 @@ function countingDom(favouriteSelector, scrobbleTip = 'Tracking', emptyQueue = f
       this.style = new Proxy({}, { set(target, key, value) { counter.writes += 1; target[key] = value; return true; } });
     }
     getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
+    hasAttribute(name) { return name in this.attrs; }
     setAttribute(name, value) { counter.writes += 1; this.attrs[name] = String(value); }
+    removeAttribute(name) { counter.writes += 1; delete this.attrs[name]; }
     get className() { return this._class; }
     set className(value) { counter.writes += 1; this._class = value; }
     get innerHTML() { return this._html; }
@@ -750,6 +752,27 @@ test('static player bar syncs are idempotent so the document MutationObserver ca
   assert.equal(dom.counter.writes, 0, 'repeat passes over an unchanged page write nothing, so the observer settles');
   assert.equal(dom.cluster.children.length, 1, 'repeat passes do not duplicate the Favourite button');
   assert.equal(dom.body.children.length, 2, 'repeat passes do not duplicate the fixed details overlays');
+});
+
+test('an active Favourite keeps the neutral button background and shows only a red filled heart', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  const favouriteSelector = (/const staticFavouriteSelector = '([^\n]*)';/.exec(block) || [])[1];
+  assert.ok(favouriteSelector, 'the Favourite selector is a shared constant');
+  const dom = countingDom(favouriteSelector.replace(/\\"/g, '"'));
+  const context = {
+    ipcRenderer: { sendSync: () => true, on() {} },
+    webFrame: { insertCSS: () => 'key', removeInsertedCSS() {} },
+    document: dom.document,
+    window: { innerWidth: 1200, innerHeight: 800 }
+  };
+  vm.createContext(context);
+  vm.runInContext(block, context);
+  vm.runInContext('syncStaticFavouriteButton();', context);
+
+  const favourite = dom.cluster.children[0];
+  assert.equal(favourite.className, 'btn dn-btn-neutral dn-btn-md btn-square', 'the active button keeps the neutral class used by the other player buttons');
+  assert.equal(favourite.attrs['aria-pressed'], undefined, 'aria-pressed is omitted so daisyUI does not tint the active button background');
+  assert.match(favourite.innerHTML, /fill="currentColor"[^>]*text-error|text-error[^>]*fill="currentColor"/, 'the heart is filled and red when active');
 });
 
 test('the Track details icon stays on an empty queue as a disabled control that stays closed', () => {

@@ -476,7 +476,9 @@ function setStyleIfChanged(element, name, value) {
 }
 
 const staticFavouriteSelector = '[data-part="player-bar-now"] button[aria-label*="favour" i], [data-part="player-bar-now"] button[aria-label*="favorite" i], [data-part="player-bar-controls"] button[aria-label*="favour" i], [data-part="player-bar-controls"] button[aria-label*="favorite" i]';
-const staticFavouriteHeartHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg>';
+function staticFavouriteHeartHtml(filled) {
+  return `<svg viewBox="0 0 24 24" width="24" height="24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-5${filled ? ' text-error' : ''}" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg>`;
+}
 const staticDetailsMusicHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-music size-5" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
 
 function syncStaticFavouriteButton() {
@@ -500,11 +502,11 @@ function syncStaticFavouriteButton() {
   const isActive = Boolean(original && (/remove|unfavourite/i.test(label) || (typeof original.className === 'string' && original.className.includes('text-error'))));
   setAttrIfChanged(button, 'aria-label', label);
   setAttrIfChanged(button, 'title', label);
-  setAttrIfChanged(button, 'aria-pressed', original ? (original.getAttribute('aria-pressed') || (isActive ? 'true' : 'false')) : 'false');
+  if (button.hasAttribute('aria-pressed')) button.removeAttribute('aria-pressed');
   const disabled = !original || Boolean(original.disabled);
   if (button.disabled !== disabled) button.disabled = disabled;
-  setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square' + (isActive ? ' text-error [&_svg]:fill-current' : ''));
-  setHtmlIfChanged(button, staticFavouriteHeartHtml);
+  setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square');
+  setHtmlIfChanged(button, staticFavouriteHeartHtml(isActive));
 
   if (!button._dnStaticFavouriteBound) {
     button._dnStaticFavouriteBound = true;
