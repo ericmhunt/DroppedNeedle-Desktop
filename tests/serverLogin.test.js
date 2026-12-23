@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { getServerLoginUrl, inspectServerLoginNavigation } = require('../serverLogin');
+const { getServerLoginUrl, inspectServerLoginNavigation } = require('../lib/serverLogin');
 
 test('server login URLs preserve deployment base paths and reject unsafe addresses', () => {
   assert.equal(

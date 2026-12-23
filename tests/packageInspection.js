@@ -16,8 +16,9 @@ const DEB_ASAR_PATH = `${DEB_APP_DIR}/resources/app.asar`;
 const DEB_DESKTOP_PATH = 'usr/share/applications/io.github.ericmhunt.droppedneedle-desktop.desktop';
 const RPM_ASAR_PATH = DEB_ASAR_PATH;
 const REQUIRED_APP_FILES = [
-  'ipcSenders.js', 'linuxDesktopIntegration.js', 'local-preload.js', 'serverLogin.js', 'packageKind.js', 'preload.js',
-  'serverConfig.js', 'serverVerification.js', 'shell-preload.js',
+  'lib/ipcSenders.js', 'lib/linuxDesktopIntegration.js', 'lib/serverLogin.js', 'lib/packageKind.js',
+  'lib/serverConfig.js', 'lib/serverUrlVerifications.js', 'lib/serverVerification.js',
+  'preload/local-preload.js', 'preload/primary-remote-preload.js', 'preload/primary-shell-preload.js', 'preload/shell-preload.js',
   'assets/launch.html', 'assets/launch.css', 'assets/launch.js', 'assets/launch-flair.js', 'assets/icon-launch.png',
   'assets/server-error.html', 'assets/server-error.css', 'assets/server-error.js',
   'assets/settings.html', 'assets/settings.css', 'assets/settings.js',

@@ -10,7 +10,6 @@
     "!docs/**",
     "!distribution/**",
     "!packaging/**",
-    "!tests/**",
-    "!assets/settings-vinyl.png"
+    "!tests/**"
   ]
 }

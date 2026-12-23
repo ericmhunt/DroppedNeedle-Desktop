@@ -4,7 +4,7 @@ const {
   inspectServerResponse,
   describeRequestError,
   getSameOriginRedirectUrl
-} = require('../serverVerification');
+} = require('../lib/serverVerification');
 
 const URL_UNDER_TEST = 'https://music.example.com/';
 const HTML_OK = '<html><head><title>DroppedNeedle</title></head><body><div id="app-root"></div></body></html>';

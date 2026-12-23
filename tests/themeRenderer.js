@@ -56,13 +56,13 @@ async function run() {
     width: 1100,
     height: 760,
     webPreferences: {
-      preload: path.join(root, 'local-preload.js'),
+      preload: path.join(root, 'preload', 'local-preload.js'),
       contextIsolation: true,
       nodeIntegration: false
     }
   });
 
-  const preload = fs.readFileSync(path.join(root, 'primary-remote-preload.js'), 'utf8');
+  const preload = fs.readFileSync(path.join(root, 'preload', 'primary-remote-preload.js'), 'utf8');
   const remoteStyles = preload.match(/webFrame\.insertCSS\(`([\s\S]*?)`\)/);
   assert.ok(remoteStyles);
   await window.loadURL(`data:text/html,${encodeURIComponent(
@@ -244,7 +244,7 @@ async function run() {
     width: 1100,
     height: 760,
     webPreferences: {
-      preload: path.join(root, 'shell-preload.js'),
+      preload: path.join(root, 'preload', 'shell-preload.js'),
       contextIsolation: true,
       nodeIntegration: false
     }

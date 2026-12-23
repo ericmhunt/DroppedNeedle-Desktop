@@ -334,10 +334,13 @@ test('packaged ASAR and format metadata require the expected identity and versio
   assert.deepEqual(checkAsarBuffer(packagedAsar(), 'fixture', ['tests'], version), []);
   assert.match(checkAsarBuffer(packagedAsar({ name: 'wrong', version: '0', main: 'other' }), 'fixture', ['tests'], version).join('\n'), /name mismatch/);
   assert.match(checkAsarBuffer(packagedAsar(undefined, { tests: { files: {} } }), 'fixture', ['tests'], version).join('\n'), /tests leaked/);
-  assert.match(checkAsarBuffer(packagedAsar(undefined, { 'serverConfig.js': { link: 'elsewhere' } }), 'fixture', ['tests'], version).join('\n'), /required app file.*serverConfig\.js/);
-  for (const name of ['main.js', 'serverConfig.js']) {
-    const result = checkAsarBuffer(packagedAsar(undefined, { [name]: { size: 0, offset: '0' } }), 'fixture', ['tests'], version);
-    assert.match(result.join('\n'), name === 'main.js' ? /main\.js missing or not a regular file/ : /required app file.*serverConfig\.js/);
+  assert.match(checkAsarBuffer(packagedAsar(undefined, { lib: { files: { 'serverConfig.js': { link: 'elsewhere' } } } }), 'fixture', ['tests'], version).join('\n'), /required app file.*lib\/serverConfig\.js/);
+  for (const [extras, expected] of [
+    [{ 'main.js': { size: 0, offset: '0' } }, /main\.js missing or not a regular file/],
+    [{ lib: { files: { 'serverConfig.js': { size: 0, offset: '0' } } } }, /required app file.*lib\/serverConfig\.js/]
+  ]) {
+    const result = checkAsarBuffer(packagedAsar(undefined, extras), 'fixture', ['tests'], version);
+    assert.match(result.join('\n'), expected);
   }
   for (const name of ['node_modules/axios/package.json', 'node_modules/axios/index.js', 'node_modules/@xhayper/discord-rpc/package.json', 'node_modules/@xhayper/discord-rpc/dist/index.js']) {
     assert.match(checkAsarBuffer(packagedAsar(undefined, {}, [name]), 'fixture', ['tests'], version).join('\n'), /required (?:app file|dependency entry)/);

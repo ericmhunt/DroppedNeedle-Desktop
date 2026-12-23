@@ -98,7 +98,7 @@ async function run() {
     height: 760,
     useContentSize: true,
     webPreferences: {
-      preload: path.join(root, 'local-preload.js'),
+      preload: path.join(root, 'preload', 'local-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

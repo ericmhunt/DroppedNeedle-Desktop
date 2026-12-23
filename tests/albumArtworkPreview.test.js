@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'preload', 'primary-remote-preload.js'), 'utf8');
 
 function createPage() {
   const listeners = new Map();
@@ -113,7 +113,15 @@ function createPage() {
     }
   };
   const context = {
-    require: () => ({ ipcRenderer: { send() {} }, webFrame: { insertCSS() {} } }),
+    // The primary preload runs only when the main process authorizes its sender; the static player bar stays off.
+    require: () => ({
+      ipcRenderer: {
+        send() {},
+        on() {},
+        sendSync: channel => channel === 'primary-remote-preload-authorized'
+      },
+      webFrame: { insertCSS() {} }
+    }),
     document,
     window,
     navigator: {},

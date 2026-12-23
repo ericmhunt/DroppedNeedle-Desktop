@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { detectPackageKind } = require('../packageKind');
+const { detectPackageKind } = require('../lib/packageKind');
 
 // Injected fakes keep the tests independent of the host.
 const NO_FILES = () => false;
@@ -43,7 +43,7 @@ test('RPM installs return the rpm label when the package query succeeds', () => 
 });
 
 test('RPM package query failures fall back to no label', () => {
-  const { hasRpmPackage } = require('../packageKind');
+  const { hasRpmPackage } = require('../lib/packageKind');
   assert.equal(hasRpmPackage(() => ({ status: 1 })), false);
   assert.equal(hasRpmPackage(() => { throw new Error('rpm unavailable'); }), false);
 });
