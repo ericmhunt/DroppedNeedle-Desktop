@@ -32,6 +32,10 @@ const releaseNotesMeta = document.getElementById('release-notes-meta');
 const releaseNotesMessage = document.getElementById('release-notes-message');
 const releaseNotesContent = document.getElementById('release-notes-content');
 const releaseNotesRetryButton = document.getElementById('release-notes-retry-button');
+const appUpdateProgress = document.getElementById('app-update-progress');
+const appUpdateDownloadButton = document.getElementById('app-update-download-button');
+const appUpdateInstallButton = document.getElementById('app-update-install-button');
+const appUpdateError = document.getElementById('app-update-error');
 const settingsTabs = [...document.querySelectorAll('[role="tab"]')];
 const settingsPanels = [...document.querySelectorAll('[role="tabpanel"]')];
 const settingsDialog = document.querySelector('[role="dialog"]');
@@ -222,7 +226,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     console.error('Unable to load application version:', error);
   }
 
-  checkLatestVersion();
+  await loadAppUpdateState();
+  checkForUpdates();
 });
 
 function setVersionStatus(state, message) {
@@ -240,28 +245,97 @@ function setVersionStatus(state, message) {
 
 let isCheckingVersion = false;
 
-async function checkLatestVersion() {
+// AppImage builds check the feed their updater installs from, so the status and the update actions agree.
+// Other formats compare against the latest GitHub release.
+async function checkForUpdates() {
   if (isCheckingVersion) return;
   isCheckingVersion = true;
   checkUpdatesButton.disabled = true;
-  setVersionStatus('checking', 'Checking for updates...');
   try {
-    const result = await window.serverAPI.checkLatestVersion();
-    if (result.updateAvailable) {
-      setVersionStatus('update-available', `Version ${result.latestVersion} is available`);
+    if (isAppUpdateSupported) {
+      renderAppUpdateState(await window.serverAPI.checkAppUpdate());
     } else {
-      setVersionStatus('up-to-date', "You're on the latest version.");
+      setVersionStatus('checking', 'Checking for updates...');
+      const result = await window.serverAPI.checkLatestVersion();
+      if (result.updateAvailable) {
+        setVersionStatus('update-available', `DroppedNeedle Desktop ${result.latestVersion} is available`);
+      } else {
+        setVersionStatus('up-to-date', "You're on the latest version.");
+      }
     }
   } catch (error) {
     setVersionStatus('error', 'Unable to check for updates');
-    console.error('Unable to check latest version:', error);
+    console.error('Unable to check for updates:', error);
   } finally {
     isCheckingVersion = false;
     checkUpdatesButton.disabled = false;
   }
 }
 
-checkUpdatesButton.addEventListener('click', checkLatestVersion);
+checkUpdatesButton.addEventListener('click', checkForUpdates);
+
+let isAppUpdateSupported = false;
+let lastAppUpdateStatus = null;
+
+function renderAppUpdateState(state) {
+  isAppUpdateSupported = state?.supported === true;
+  lastAppUpdateStatus = isAppUpdateSupported ? state.status : null;
+  appUpdateError.hidden = true;
+  appUpdateError.textContent = '';
+  appUpdateDownloadButton.hidden = lastAppUpdateStatus !== 'available';
+  appUpdateInstallButton.hidden = lastAppUpdateStatus !== 'downloaded';
+  appUpdateInstallButton.disabled = lastAppUpdateStatus === 'installing';
+  appUpdateProgress.hidden = lastAppUpdateStatus !== 'downloading';
+  if (!isAppUpdateSupported) return;
+
+  if (typeof state.percent === 'number') appUpdateProgress.value = state.percent;
+  else appUpdateProgress.removeAttribute('value');
+
+  const version = state.version ? `DroppedNeedle Desktop ${state.version}` : 'DroppedNeedle Desktop';
+  const percent = typeof state.percent === 'number' ? ` (${state.percent}%)` : '';
+  const statuses = {
+    checking: ['checking', 'Checking for updates...'],
+    'up-to-date': ['up-to-date', "You're on the latest version."],
+    available: ['update-available', `${version} is available`],
+    downloading: ['update-available', `Downloading ${version}${percent}...`],
+    downloaded: ['update-available', `${version} is ready to install`],
+    installing: ['update-available', `Installing ${version}...`],
+    error: ['error', state.error || 'Unable to check for updates']
+  };
+  if (!statuses[state.status]) return;
+
+  const [className, message] = statuses[state.status];
+  setVersionStatus(className, message);
+  if (state.status !== 'error' && state.error) showStatusMessage(state.error, 'error', appUpdateError);
+}
+
+async function loadAppUpdateState() {
+  window.serverAPI.onAppUpdateState(renderAppUpdateState);
+  try {
+    renderAppUpdateState(await window.serverAPI.getAppUpdateState());
+  } catch (error) {
+    console.error('Unable to load application update state:', error);
+  }
+}
+
+async function runAppUpdateAction(action, failureMessage) {
+  appUpdateDownloadButton.disabled = true;
+  appUpdateInstallButton.disabled = true;
+  try {
+    renderAppUpdateState(await action());
+  } catch (error) {
+    showStatusMessage(failureMessage, 'error', appUpdateError);
+    console.error(failureMessage, error);
+  } finally {
+    appUpdateDownloadButton.disabled = false;
+    appUpdateInstallButton.disabled = lastAppUpdateStatus === 'installing';
+  }
+}
+
+appUpdateDownloadButton.addEventListener('click', () =>
+  runAppUpdateAction(() => window.serverAPI.downloadAppUpdate(), 'Unable to download the update. Please try again.'));
+appUpdateInstallButton.addEventListener('click', () =>
+  runAppUpdateAction(() => window.serverAPI.installAppUpdate(), 'Unable to install the update. The current version is unchanged.'));
 
 // Deletion is intentionally a hold action to prevent accidental removal.
 const DELETE_HOLD_DURATION = 2000;

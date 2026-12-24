@@ -20,6 +20,9 @@ let finishVerification;
 let finishAppearance;
 let finishDiscordStatus;
 let window;
+let appUpdateState = { supported: false, status: 'unsupported', version: null, percent: null, error: null };
+let failAppUpdateDownload = false;
+let failAppUpdateInstall = false;
 
 const handlers = {
   'get-app-version': () => '1.6.1',
@@ -40,6 +43,26 @@ const handlers = {
     return { updateAvailable, latestVersion: '1.6.2' };
   },
   'open-release-notes': () => { calls.push(['release']); },
+  'get-app-update-state': () => appUpdateState,
+  'check-app-update': () => {
+    calls.push(['app-update', 'check']);
+    return appUpdateState;
+  },
+  'download-app-update': () => {
+    calls.push(['app-update', 'download']);
+    if (failAppUpdateDownload) throw new Error('Simulated download transport failure');
+    appUpdateState = { ...appUpdateState, status: 'downloaded', percent: 100, error: null };
+    return appUpdateState;
+  },
+  'install-app-update': () => {
+    calls.push(['app-update', 'install']);
+    if (failAppUpdateInstall) {
+      appUpdateState = { ...appUpdateState, error: 'Unable to install the update. The current version is unchanged.' };
+    } else {
+      appUpdateState = { ...appUpdateState, status: 'installing', error: null };
+    }
+    return appUpdateState;
+  },
   'get-current-release-notes': () => {
     releaseNotesRequests += 1;
     return new Promise((resolve, reject) => { pendingReleaseNotes = { resolve, reject }; });
@@ -88,6 +111,16 @@ async function setViewport(width, height) {
   await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
     width, height, deviceScaleFactor: 1, mobile: false
   });
+}
+
+// Mirrors the state object the main process publishes for AppImage builds.
+function appImageUpdateState(status, changes = {}) {
+  return { supported: true, status, version: '1.6.2', percent: null, error: null, ...changes };
+}
+
+async function setAppUpdateState(state) {
+  appUpdateState = state;
+  window.webContents.send('app-update-state', state);
 }
 
 async function run() {
@@ -374,7 +407,7 @@ async function run() {
   updateAvailable = true;
   await click('check-updates-button');
   await waitFor(() => document.getElementById('about-update-status').classList.contains('update-available'));
-  assert.equal(await evaluate(() => document.getElementById('about-update-message').textContent), 'Version 1.6.2 is available');
+  assert.equal(await evaluate(() => document.getElementById('about-update-message').textContent), 'DroppedNeedle Desktop 1.6.2 is available');
   assert.equal(await evaluate(() => getComputedStyle(document.querySelector('#version-status svg')).color),
     await evaluate(() => getComputedStyle(document.querySelector('#about-update-status svg')).color));
   assert.notEqual(await evaluate(() => getComputedStyle(document.querySelector('#version-status svg')).color),
@@ -383,7 +416,7 @@ async function run() {
     footerStatus.iconPath);
   assert.equal(await evaluate(() => document.getElementById('version-status-symbol').getAttribute('d')),
     await evaluate(() => document.getElementById('about-update-symbol').getAttribute('d')));
-  assert.equal(await evaluate(() => document.getElementById('version-status-message').textContent), 'Version 1.6.2 is available');
+  assert.equal(await evaluate(() => document.getElementById('version-status-message').textContent), 'DroppedNeedle Desktop 1.6.2 is available');
   for (const theme of ['dark', 'light', 'midnight']) {
     window.webContents.send('server-appearance-preferences', { theme });
     await waitFor(expected => document.documentElement.dataset.theme === expected, theme);
@@ -436,6 +469,75 @@ async function run() {
   assert.equal(calls.filter(([type]) => type === 'repository').length, 2);
   assert.equal(calls.filter(([type]) => type === 'release').length, 2);
   console.log('PASS: About update states/retry, GitHub failure/retry, and footer release notes');
+
+  const appUpdateCalls = () => calls.filter(([type]) => type === 'app-update').map(([, action]) => action);
+  const flushIpc = () => evaluate(() => window.serverAPI.getAppVersion());
+  const appUpdateMessageText = () => evaluate(() => document.getElementById('about-update-message').textContent);
+  const appUpdateButtonHidden = id => evaluate(id => document.getElementById(id).hidden, id);
+  const appUpdateErrorText = () => evaluate(() => document.getElementById('app-update-error').textContent);
+
+  await click('check-updates-button');
+  await flushIpc();
+  assert.deepEqual(appUpdateCalls(), [], 'builds that cannot self-update never call the updater');
+
+  await setAppUpdateState(appImageUpdateState('available'));
+  await waitFor(() => !document.getElementById('app-update-download-button').hidden);
+  assert.equal(await appUpdateMessageText(), 'DroppedNeedle Desktop 1.6.2 is available');
+  assert.equal(await appUpdateButtonHidden('app-update-install-button'), true);
+  assert.equal(await evaluate(() => document.getElementById('app-update-progress').hidden), true);
+  assert.equal(await evaluate(() => document.body.textContent.includes('Update inside DroppedNeedle')), false);
+
+  await click('check-updates-button');
+  await flushIpc();
+  assert.deepEqual(appUpdateCalls(), ['check']);
+
+  await setAppUpdateState(appImageUpdateState('downloading', { percent: 42 }));
+  await waitFor(() => document.getElementById('app-update-progress').value === 42);
+  assert.equal(await appUpdateMessageText(), 'Downloading DroppedNeedle Desktop 1.6.2 (42%)...');
+  assert.equal(await evaluate(() => document.getElementById('app-update-progress').hidden), false);
+  assert.equal(await appUpdateButtonHidden('app-update-download-button'), true);
+
+  failAppUpdateDownload = true;
+  await setAppUpdateState(appImageUpdateState('available'));
+  await click('app-update-download-button');
+  await waitFor(() => !document.getElementById('app-update-error').hidden);
+  assert.equal(await appUpdateErrorText(), 'Unable to download the update. Please try again.');
+  assert.equal(await evaluate(() => document.getElementById('app-update-download-button').disabled), false);
+  failAppUpdateDownload = false;
+
+  await click('app-update-download-button');
+  await waitFor(() => !document.getElementById('app-update-install-button').hidden);
+  assert.equal(await appUpdateMessageText(), 'DroppedNeedle Desktop 1.6.2 is ready to install');
+  assert.equal(await appUpdateButtonHidden('app-update-download-button'), true);
+  assert.equal(await evaluate(() => document.getElementById('app-update-error').hidden), true);
+  assert.deepEqual(appUpdateCalls(), ['check', 'download', 'download']);
+  failAppUpdateInstall = true;
+  await click('app-update-install-button');
+  await waitFor(() => !document.getElementById('app-update-error').hidden);
+  assert.equal(await appUpdateErrorText(), 'Unable to install the update. The current version is unchanged.');
+  assert.equal(await evaluate(() => document.getElementById('app-update-install-button').disabled), false);
+  failAppUpdateInstall = false;
+
+  await click('app-update-install-button');
+  await waitFor(() => document.getElementById('about-update-message').textContent.startsWith('Installing'));
+  assert.equal(await appUpdateMessageText(), 'Installing DroppedNeedle Desktop 1.6.2...');
+  assert.equal(await evaluate(() => document.getElementById('app-update-install-button').disabled), true);
+  assert.deepEqual(appUpdateCalls(), ['check', 'download', 'download', 'install', 'install']);
+
+  await setAppUpdateState({ ...appImageUpdateState('error'), error: 'Unable to check for updates' });
+  await waitFor(() => document.getElementById('about-update-message').textContent === 'Unable to check for updates');
+  assert.equal(await appUpdateButtonHidden('app-update-download-button'), true);
+  assert.equal(await appUpdateButtonHidden('app-update-install-button'), true);
+
+  await setAppUpdateState({ supported: false, status: 'unsupported', version: null, percent: null, error: null });
+  await flushIpc();
+  await click('check-updates-button');
+  await waitFor(() => document.getElementById('about-update-message').textContent === "You're on the latest version.");
+  assert.deepEqual(appUpdateCalls(), ['check', 'download', 'download', 'install', 'install'], 'unsupported builds fall back to GitHub without calling the updater');
+  assert.equal(await appUpdateButtonHidden('app-update-download-button'), true);
+  assert.equal(await appUpdateButtonHidden('app-update-install-button'), true);
+  assert.equal(await evaluate(() => document.getElementById('app-update-progress').hidden), true);
+  console.log('PASS: AppImage status bar states, progress, download/install actions, and unsupported GitHub fallback');
 
   await evaluate(() => {
     document.getElementById('app-version').focus();

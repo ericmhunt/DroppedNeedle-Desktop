@@ -30,6 +30,7 @@ const {
   getSameOriginRedirectUrl
 } = require('./lib/serverVerification');
 const { createSenderGuards, isMainFrameFromOrigin } = require('./lib/ipcSenders');
+const { createAppImageUpdateService, resolveAppImagePath } = require('./lib/appImageUpdate');
 
 // Main-process responsibilities are grouped below: Discord, verification,
 // view lifecycle, IPC authorization, and application shutdown.
@@ -1039,7 +1040,7 @@ function createRemoteView(url, { serverLogin = false } = {}) {
     showServerErrorView({ statusCode: null });
   });
 
-  view.listeners = trackedEvents.flatMap(name =>
+  view.trackedListeners = trackedEvents.flatMap(name =>
     view.webContents.listeners(name)
       .filter(listener => !existingListeners.get(name).has(listener))
       .map(listener => [name, listener])
@@ -1049,7 +1050,7 @@ function createRemoteView(url, { serverLogin = false } = {}) {
 
 function removeContentView(view) {
   if (!mainWindow || !view) return;
-  for (const [name, listener] of view.listeners || []) {
+  for (const [name, listener] of view.trackedListeners || []) {
     view.webContents.removeListener(name, listener);
   }
 }
@@ -1415,6 +1416,31 @@ function loadConfiguredContent() {
   sendServerState();
 }
 
+let appImageUpdateService = null;
+
+// Only AppImage builds can replace themselves; other formats keep the GitHub release link.
+function getAppImageUpdateService() {
+  if (!appImageUpdateService) {
+    appImageUpdateService = createAppImageUpdateService({
+      appImagePath: resolveAppImagePath({
+        isPackaged: app.isPackaged,
+        platform: process.platform,
+        env: process.env
+      }),
+      loadUpdater: () => require('electron-updater').autoUpdater,
+      processId: process.pid,
+      quitApp: () => app.quit(),
+      environment: process.env,
+      publish: state => {
+        if (settingsView && !settingsView.webContents.isDestroyed()) {
+          settingsView.webContents.send('app-update-state', state);
+        }
+      }
+    });
+  }
+  return appImageUpdateService;
+}
+
 // Every IPC handler validates its sender because local and remote views share
 // the same main-process channel namespace.
 function registerIpcHandlers() {
@@ -1509,6 +1535,17 @@ function registerIpcHandlers() {
       updateAvailable: comparison > 0 || (comparison === 0 && Boolean(current[4]))
     };
   });
+
+  const requireAppUpdateSender = event => {
+    if (!isSettingsSender(event)) {
+      throw new Error('Unauthorized application update request.');
+    }
+    return getAppImageUpdateService();
+  };
+  ipcMain.handle('get-app-update-state', async event => requireAppUpdateSender(event).getState());
+  ipcMain.handle('check-app-update', async event => requireAppUpdateSender(event).checkForUpdate());
+  ipcMain.handle('download-app-update', async event => requireAppUpdateSender(event).downloadUpdate());
+  ipcMain.handle('install-app-update', async event => requireAppUpdateSender(event).installUpdate());
 
   let currentReleaseNotes = null;
   let releaseNotesRequest = null;
