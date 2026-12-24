@@ -8,6 +8,11 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'preload', 'primary-re
 
 function createPage() {
   const listeners = new Map();
+  const sent = [];
+  const fetches = [];
+  const mediaSession = { metadata: null, playbackState: 'playing' };
+  let fetchHandler = async () => { throw new Error('unexpected fetch'); };
+  let intervalCallback;
   let observer;
   let focused;
 
@@ -116,7 +121,7 @@ function createPage() {
     // The primary preload runs only when the main process authorizes its sender; the static player bar stays off.
     require: () => ({
       ipcRenderer: {
-        send() {},
+        send(channel, payload) { sent.push({ channel, payload }); },
         on() {},
         sendSync: channel => channel === 'primary-remote-preload-authorized'
       },
@@ -124,7 +129,15 @@ function createPage() {
     }),
     document,
     window,
-    navigator: {},
+    navigator: { mediaSession },
+    location: { href: 'https://music.example/', origin: 'https://music.example' },
+    fetch(url, options) {
+      fetches.push({ url, options });
+      return fetchHandler(url, options);
+    },
+    AbortController,
+    setTimeout,
+    clearTimeout,
     URL,
     Node: { ELEMENT_NODE: 1 },
     HTMLAnchorElement: class {},
@@ -133,7 +146,7 @@ function createPage() {
       observe() {}
     },
     getComputedStyle: () => ({ getPropertyValue: () => '', fontSize: '16px' }),
-    setInterval() {}
+    setInterval(callback) { intervalCallback = callback; }
   };
 
   function addCover(parent = body) {
@@ -163,7 +176,9 @@ function createPage() {
   }
 
   return {
-    Element, body, addCover, dispatch,
+    Element, body, addCover, dispatch, sent, fetches, mediaSession,
+    setFetch(handler) { fetchHandler = handler; },
+    tick() { intervalCallback(); },
     start() {
       vm.runInNewContext(source, context);
       for (const handler of listeners.get('DOMContentLoaded')) handler();
@@ -278,4 +293,106 @@ test('does not replace existing interactive album artwork', () => {
   assert.equal(cover.hasAttribute('role'), false);
   assert.equal(page.dispatch('click', cover).defaultPrevented, undefined);
   assert.equal(page.dialog(), undefined);
+});
+
+const releaseGroupId = '463816ac-1887-8fc0-8eef-c651582d9efd';
+const localCover = 'https://music.example/api/v3/covers/album/album-1?size=500';
+
+function playTrack(page, artwork, title = 'Ravage') {
+  page.mediaSession.metadata = {
+    title,
+    artist: 'NOVELISTS',
+    album: 'Ravage',
+    artwork: artwork ? [{ src: artwork }] : []
+  };
+  page.mediaSession.playbackState = 'playing';
+}
+
+function albumDetail(releaseGroup) {
+  return { ok: true, status: 200, json: async () => ({ release_group_mbid: releaseGroup }) };
+}
+
+function trackUpdates(page) {
+  return page.sent.filter(message => message.channel === 'track-update').map(message => message.payload);
+}
+
+async function flushLookups() {
+  await new Promise(resolve => setImmediate(resolve));
+}
+
+test('sends the release-group ID from the signed-in album detail for local covers', async () => {
+  const page = createPage();
+  page.setFetch(async () => albumDetail(releaseGroupId));
+  page.start();
+  playTrack(page, localCover);
+  page.tick();
+  await flushLookups();
+
+  assert.deepEqual(page.fetches.map(({ url, options }) => [url, options.credentials]), [
+    ['https://music.example/api/v3/library/albums/album-1', 'include']
+  ]);
+  assert.equal(trackUpdates(page).at(-1).releaseGroupId, releaseGroupId);
+});
+
+test('does not look up cross-origin or non-album artwork', async () => {
+  const page = createPage();
+  page.setFetch(async () => albumDetail(releaseGroupId));
+  page.start();
+  playTrack(page, 'https://other.example/api/v3/covers/album/album-1?size=500');
+  page.tick();
+  await flushLookups();
+  playTrack(page, 'https://music.example/api/v3/covers/release-group/rg-1?size=500', 'Other');
+  page.tick();
+  await flushLookups();
+
+  assert.equal(page.fetches.length, 0);
+  assert.deepEqual(trackUpdates(page).map(update => update.releaseGroupId), [null, null]);
+});
+
+test('retries failed lookups, drops malformed IDs, and caches successful lookups', async () => {
+  const page = createPage();
+  let attempts = 0;
+  page.setFetch(async () => {
+    attempts++;
+    if (attempts === 1) throw new Error('offline');
+    return albumDetail('not-an-mbid');
+  });
+  page.start();
+
+  playTrack(page, localCover, 'First');
+  page.tick();
+  await flushLookups();
+  assert.equal(trackUpdates(page).at(-1).releaseGroupId, null);
+
+  playTrack(page, localCover, 'Second');
+  page.tick();
+  await flushLookups();
+  assert.equal(trackUpdates(page).at(-1).releaseGroupId, null);
+
+  playTrack(page, localCover, 'Third');
+  page.tick();
+  await flushLookups();
+  assert.equal(page.fetches.length, 2);
+  assert.equal(trackUpdates(page).at(-1).releaseGroupId, null);
+});
+
+test('drops a lookup that finishes after a newer track replaced it', async () => {
+  const page = createPage();
+  let resolveLookup;
+  page.setFetch(() => new Promise(resolve => { resolveLookup = resolve; }));
+  page.start();
+
+  playTrack(page, localCover, 'First');
+  page.tick();
+  await flushLookups();
+  playTrack(page, null, 'Second');
+  page.tick();
+  await flushLookups();
+  resolveLookup(albumDetail(releaseGroupId));
+  await flushLookups();
+
+  const updates = trackUpdates(page);
+  assert.equal(updates.at(-1).title, 'Second');
+  assert.equal(updates.at(-1).releaseGroupId, null);
+  assert.equal(updates.some(update => update.title === 'First'), false);
 });
