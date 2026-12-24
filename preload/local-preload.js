@@ -7,6 +7,16 @@ contextBridge.exposeInMainWorld('serverAPI', {
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
   getAppPackageKind: () => ipcRenderer.invoke('get-app-package-kind'),
   checkLatestVersion: () => ipcRenderer.invoke('check-latest-version'),
+  // In-app updates are available only for AppImage builds; the main process reports that in the state.
+  getAppUpdateState: () => ipcRenderer.invoke('get-app-update-state'),
+  checkAppUpdate: () => ipcRenderer.invoke('check-app-update'),
+  downloadAppUpdate: () => ipcRenderer.invoke('download-app-update'),
+  installAppUpdate: () => ipcRenderer.invoke('install-app-update'),
+  onAppUpdateState: callback => {
+    const listener = (_, state) => callback(state);
+    ipcRenderer.on('app-update-state', listener);
+    return () => ipcRenderer.removeListener('app-update-state', listener);
+  },
   getCurrentReleaseNotes: () => ipcRenderer.invoke('get-current-release-notes'),
   openReleaseNotes: () => ipcRenderer.invoke('open-release-notes'),
   openProjectRepository: () => ipcRenderer.invoke('open-project-repository'),

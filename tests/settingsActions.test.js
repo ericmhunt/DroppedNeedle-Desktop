@@ -20,7 +20,26 @@ const releaseResponse = {
   }
 };
 
-function setup({ fetchRelease = async () => releaseResponse } = {}) {
+function createFakeUpdateService() {
+  const calls = [];
+  const state = { supported: true, status: 'idle', version: null, percent: null, error: null };
+  const action = name => async () => {
+    calls.push(name);
+    return { ...state, lastAction: name };
+  };
+  return {
+    calls,
+    getState: () => {
+      calls.push('getState');
+      return { ...state };
+    },
+    checkForUpdate: action('check'),
+    downloadUpdate: action('download'),
+    installUpdate: action('install')
+  };
+}
+
+function setup({ fetchRelease = async () => releaseResponse, updateService = createFakeUpdateService() } = {}) {
   const views = {
     settings: { webContents: { mainFrame: { url: 'file:///app/settings.html' } } },
     launch: { webContents: { mainFrame: { url: 'file:///app/launch.html' } } },
@@ -45,6 +64,7 @@ function setup({ fetchRelease = async () => releaseResponse } = {}) {
     isShellSender: guards.isShellSender,
     getServerAppearancePreferences: () => ({ noDecorations: true, largerText: true, squareCorners: true }),
     getDiscordConnectionStatus: () => 'connected',
+    getAppImageUpdateService: () => updateService,
     electronShell,
     app: { getVersion: () => '1.6.1' },
     axios: {
@@ -60,6 +80,11 @@ function setup({ fetchRelease = async () => releaseResponse } = {}) {
     notesHandler: handlers.get('get-current-release-notes'),
     appearanceHandler: handlers.get('get-server-appearance-preferences'),
     discordStatusHandler: handlers.get('get-discord-rpc-status'),
+    updateStateHandler: handlers.get('get-app-update-state'),
+    checkUpdateHandler: handlers.get('check-app-update'),
+    downloadUpdateHandler: handlers.get('download-app-update'),
+    installUpdateHandler: handlers.get('install-app-update'),
+    updateService,
     requests,
     electronShell,
     opened,
@@ -381,4 +406,31 @@ test('Discord shutdown tolerates the IPC channel closing while activity is being
   assert.equal(clients[0].destroyed, true);
   assert.equal(api.getDiscordConnectionStatus(), 'disconnected');
   assert.deepEqual(errors, []);
+});
+
+test('application update IPC accepts only the Settings main frame', async () => {
+  const { updateStateHandler, checkUpdateHandler, downloadUpdateHandler, installUpdateHandler, event, launcherEvent, errorEvent, shellEvent, updateService } = setup();
+  const remoteFrame = { url: 'https://untrusted.example/' };
+  const rejected = [
+    launcherEvent,
+    errorEvent,
+    shellEvent,
+    { sender: { mainFrame: remoteFrame }, senderFrame: remoteFrame },
+    { sender: event.sender, senderFrame: { url: 'file:///app/settings.html' } }
+  ];
+  for (const handler of [updateStateHandler, checkUpdateHandler, downloadUpdateHandler, installUpdateHandler]) {
+    for (const sender of rejected) {
+      await assert.rejects(handler(sender), /Unauthorized application update request/);
+    }
+  }
+  assert.deepEqual(updateService.calls, []);
+});
+
+test('application update IPC forwards Settings requests to the AppImage update service', async () => {
+  const { updateStateHandler, checkUpdateHandler, downloadUpdateHandler, installUpdateHandler, event, updateService } = setup();
+  assert.equal((await updateStateHandler(event)).supported, true);
+  assert.equal((await checkUpdateHandler(event)).lastAction, 'check');
+  assert.equal((await downloadUpdateHandler(event)).lastAction, 'download');
+  assert.equal((await installUpdateHandler(event)).lastAction, 'install');
+  assert.deepEqual(updateService.calls, ['getState', 'check', 'download', 'install']);
 });

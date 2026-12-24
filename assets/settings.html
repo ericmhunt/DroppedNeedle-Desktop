@@ -234,14 +234,18 @@
                   </button>
                 </div>
               </div>
-              <div id="about-update-status" class="about-update-status checking" role="status" aria-live="polite">
+              <div id="about-update-status" class="about-update-status checking">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <circle cx="12" cy="12" r="10"></circle>
                   <path id="about-update-symbol" d="m8 12 4-4 4 4m-4 4V8"></path>
                 </svg>
-                <span id="about-update-message">Checking for updates...</span>
+                <span id="about-update-message" role="status" aria-live="polite">Checking for updates...</span>
+                <progress id="app-update-progress" class="app-update-progress" max="100" value="0" aria-label="Update download progress" hidden></progress>
+                <button id="app-update-download-button" class="primary-button" type="button" hidden>Download</button>
+                <button id="app-update-install-button" class="primary-button" type="button" hidden>Install and restart</button>
               </div>
               <p id="repository-message" class="status-message" role="alert" hidden></p>
+              <p id="app-update-error" class="status-message" role="alert" hidden></p>
             </section>
             <section id="release-notes-card" class="settings-section" aria-labelledby="release-notes-title" aria-busy="false">
               <div class="release-notes-heading section-heading">

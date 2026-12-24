@@ -903,6 +903,7 @@ html.server-appearance-square-corners .settings-card * {
 
 .about-update-status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   margin-top: 1rem;
@@ -946,6 +947,24 @@ html.server-appearance-square-corners .settings-card * {
 
 .about-update-status.error svg {
   color: var(--danger);
+}
+
+.about-update-status #about-update-message {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.about-update-status .app-update-progress {
+  flex: 0 0 8rem;
+  width: 8rem;
+  height: 0.5rem;
+  accent-color: var(--lime);
+}
+
+.about-update-status .primary-button {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
 }
 
 .scope-note {
