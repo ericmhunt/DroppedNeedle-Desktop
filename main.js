@@ -253,6 +253,8 @@ async function updateDiscordActivity(track) {
   await rpc.user.setActivity({
     details: track.title,
     state: track.artist || 'Unknown Artist',
+    // 1 = STATE: Discord shows the artist in place of the app name.
+    statusDisplayType: 1,
     largeImageKey: coverArtUrl || 'logo',
     largeImageText: track.album || 'Dropped Needle',
     type: 2,
