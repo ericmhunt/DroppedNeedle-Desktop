@@ -242,8 +242,7 @@ async function updateDiscordActivity(track) {
     return;
   }
 
-  const releaseGroupId = extractReleaseGroupId(track.artwork);
-  const coverArtUrl = buildCoverArtUrl(releaseGroupId);
+  const coverArtUrl = buildCoverArtUrl(track.releaseGroupId) || buildCoverArtUrl(extractReleaseGroupId(track.artwork));
 
   if (track.paused) {
     await rpc.user.clearActivity();
@@ -260,6 +259,8 @@ async function updateDiscordActivity(track) {
   });
 }
 
+const musicBrainzIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Cover Art Archive URLs contain the MusicBrainz release-group identifier.
 function extractReleaseGroupId(url) {
   if (!url) return null;
@@ -272,7 +273,7 @@ function extractReleaseGroupId(url) {
 }
 
 function buildCoverArtUrl(releaseGroupId) {
-  if (!releaseGroupId) return null;
+  if (!musicBrainzIdPattern.test(releaseGroupId || '')) return null;
 
   return `https://coverartarchive.org/release-group/${releaseGroupId}/front-500`;
 }
@@ -2087,6 +2088,7 @@ if (hasSingleInstanceLock) {
       artist: typeof track.artist === 'string' ? track.artist : '',
       album: typeof track.album === 'string' ? track.album : '',
       artwork: typeof track.artwork === 'string' ? track.artwork : null,
+      releaseGroupId: typeof track.releaseGroupId === 'string' ? track.releaseGroupId : null,
       paused: track.paused !== false
     };
 

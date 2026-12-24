@@ -1485,6 +1485,64 @@ function setupAlbumArtworkPreview() {
 }
 
 // MediaSession and appearance are sampled without applying styles to remote content.
+// Local album covers are served only to the signed-in service session, so Discord cannot fetch them.
+// The same session can read the album detail, which carries the MusicBrainz release-group ID that
+// the main process uses to build a public Cover Art Archive URL.
+const releaseGroupLookups = new Map();
+const releaseGroupLookupTimeoutMs = 5000;
+const musicBrainzIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function albumDetailUrlForCover(artwork) {
+  if (typeof artwork !== 'string') return null;
+
+  let coverUrl;
+  try {
+    coverUrl = new URL(artwork, location.href);
+  } catch {
+    return null;
+  }
+  if (coverUrl.origin !== location.origin) return null;
+
+  const match = coverUrl.pathname.match(/^(.*)\/api\/v3\/covers\/album\/([^/]+)$/);
+  return match ? `${coverUrl.origin}${match[1]}/api/v3/library/albums/${match[2]}` : null;
+}
+
+async function fetchReleaseGroupId(detailUrl) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), releaseGroupLookupTimeoutMs);
+  try {
+    const response = await fetch(detailUrl, {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`Album lookup failed with HTTP ${response.status}`);
+
+    const album = await response.json();
+    const releaseGroupId = album?.release_group_mbid;
+    return typeof releaseGroupId === 'string' && musicBrainzIdPattern.test(releaseGroupId)
+      ? releaseGroupId
+      : null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Successful lookups are cached per album, including albums without a release group. Failures are
+// not cached, so a later track update retries them.
+function lookupReleaseGroupId(artwork) {
+  const detailUrl = albumDetailUrlForCover(artwork);
+  if (!detailUrl) return Promise.resolve(null);
+
+  if (!releaseGroupLookups.has(detailUrl)) {
+    releaseGroupLookups.set(detailUrl, fetchReleaseGroupId(detailUrl).catch(() => {
+      releaseGroupLookups.delete(detailUrl);
+      return null;
+    }));
+  }
+  return releaseGroupLookups.get(detailUrl);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
@@ -1534,6 +1592,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   let lastTrack = '';
   let lastPlaybackState = '';
+  let trackRevision = 0;
 
   setInterval(() => {
     reportAppearancePreferences();
@@ -1546,6 +1605,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (lastTrack || lastPlaybackState !== playbackState) {
         lastTrack = '';
         lastPlaybackState = playbackState;
+        trackRevision++;
         ipcRenderer.send('track-update', {
           title: '',
           artist: '',
@@ -1574,12 +1634,18 @@ window.addEventListener('DOMContentLoaded', () => {
       lastTrack = currentTrack;
       lastPlaybackState = playbackState;
 
-      ipcRenderer.send('track-update', {
+      // A newer track or playback change supersedes any update still waiting on its album lookup.
+      const revision = ++trackRevision;
+      const update = {
         title: metadata.title,
         artist: metadata.artist,
         album: metadata.album,
         artwork,
         paused: playbackState !== 'playing'
+      };
+      lookupReleaseGroupId(artwork).then(releaseGroupId => {
+        if (revision !== trackRevision) return;
+        ipcRenderer.send('track-update', { ...update, releaseGroupId });
       });
     }
   }, 1000);
