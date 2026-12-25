@@ -179,7 +179,8 @@ test('static player bar CSS follows the preference and re-measures the scrollbar
   });
   bar.run('refreshOverlayScrollbar = onRefresh;');
   bar.context.document.documentElement = {
-    dataset: { theme: 'dark' }
+    dataset: { theme: 'dark' },
+    classList: { toggle() {} }
   };
   const shown = () => bar.insertions.size === 1;
   const barVisible = () => bar.run('playerBarVisible');
@@ -229,13 +230,38 @@ test('static player bar CSS follows the preference and re-measures the scrollbar
   assert.equal(bar.insertions.size, 1, 'repeating the same preference does not stack CSS');
 });
 
+test('the enhanced player root class follows the preference so the docked drawer applies only with the bar', () => {
+  const bar = playerBarContext({ enabled: true });
+  const classes = new Set();
+  bar.context.document.documentElement = {
+    dataset: { theme: 'dark' },
+    classList: {
+      toggle: (name, force) => {
+        if (force) classes.add(name);
+        else classes.delete(name);
+      }
+    }
+  };
+  bar.run('syncEnhancedPlayerRootClass()');
+  assert.equal(classes.has('dn-enhanced-player'), true, 'an enabled preference marks the root');
+
+  bar.send('primary-player-bar-preference', false);
+  assert.equal(classes.has('dn-enhanced-player'), false, 'turning the preference off clears the root class live');
+
+  bar.send('primary-player-bar-preference', true);
+  assert.equal(classes.has('dn-enhanced-player'), true, 'turning the preference back on restores the root class');
+
+  assert.match(read('preload/primary-remote-preload.js'), /refreshOverlayScrollbar = setupOverlayScrollbar\(\);\s*syncEnhancedPlayerRootClass\(\);/,
+    'the root class is also applied once the document exists');
+});
+
 test('empty player stand-in mirrors the real player bar with dashes, placeholder art and disabled controls', () => {
   const bar = playerBarContext({
     enabled: true,
     signedIn: () => true,
     hasPlayer: () => false
   });
-  bar.context.document.documentElement = { dataset: { theme: 'dark' } };
+  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
   bar.run('syncPlayerBar()');
 
   const stand = bar.emptyPlayer();
@@ -287,7 +313,7 @@ test('the empty-player stand-in pads the service content only while it owns the 
     signedIn: () => signedIn,
     hasPlayer: () => hasPlayer
   });
-  bar.context.document.documentElement = { dataset: { theme: 'dark' } };
+  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
   const padded = node => node.classList.contains('droppedneedle-player-visible');
 
   const content = contentNode();
@@ -339,7 +365,7 @@ test('the empty-player stand-in clears the sidebar footer with the same ownershi
     signedIn: () => signedIn,
     hasPlayer: () => hasPlayer
   });
-  bar.context.document.documentElement = { dataset: { theme: 'dark' } };
+  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
   const padded = node => node.classList.contains('dn-rail__footer--player');
 
   const footer = contentNode();

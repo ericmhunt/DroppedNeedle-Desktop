@@ -126,6 +126,7 @@ test('root theme changes are reported without waiting for the polling interval',
     setupAlbumArtworkPreview() {},
     setupOverlayScrollbar() {},
     syncPlayerBar() {},
+    syncEnhancedPlayerRootClass() {},
     handleExternalLink() {},
     navigator: {},
     setInterval: callback => { poll = callback; }

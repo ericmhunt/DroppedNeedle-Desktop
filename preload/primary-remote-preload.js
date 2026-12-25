@@ -305,6 +305,11 @@ function isAuthenticatedServiceShell() {
     ['dark', 'light', 'midnight'].includes(document.documentElement.dataset.theme));
 }
 
+// The shell's docked side drawer is gated on this class, so it tracks the preference without its own IPC.
+function syncEnhancedPlayerRootClass() {
+  document.documentElement?.classList.toggle('dn-enhanced-player', playerBarPreferenceEnabled);
+}
+
 function applyStaticPlayerBarCss() {
   if (playerBarPreferenceEnabled && staticPlayerBarCssKey === null) {
     staticPlayerBarCssKey = webFrame.insertCSS(staticPlayerBarCss);
@@ -312,6 +317,7 @@ function applyStaticPlayerBarCss() {
     webFrame.removeInsertedCSS(staticPlayerBarCssKey);
     staticPlayerBarCssKey = null;
   }
+  syncEnhancedPlayerRootClass();
 }
 
 applyStaticPlayerBarCss();
@@ -1548,6 +1554,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('auxclick', handleExternalLink, true);
   setupAlbumArtworkPreview();
   refreshOverlayScrollbar = setupOverlayScrollbar();
+  syncEnhancedPlayerRootClass();
   // Render bursts can produce many mutation batches per frame. Syncing once per frame, before paint,
   // keeps the sync's layout reads from forcing a style/layout pass after every batch.
   let playerBarFrame = 0;
