@@ -24,6 +24,7 @@ const { registerLinuxDesktopEntry } = require('./lib/linuxDesktopIntegration');
 const { detectPackageKind } = require('./lib/packageKind');
 const { createServerUrlVerifications } = require('./lib/serverUrlVerifications');
 const { getServerLoginUrl, inspectServerLoginNavigation } = require('./lib/serverLogin');
+const { attachPageWidthOverride } = require('./lib/pageWidthOverride');
 const {
   inspectServerResponse,
   describeRequestError,
@@ -926,6 +927,7 @@ function returnToLauncherSignIn(view) {
 // to the verified origin, except for an explicitly opened server login page.
 function createRemoteView(url, { serverLogin = false } = {}) {
   const view = { webContents: mainWindow.webContents };
+  attachPageWidthOverride(view.webContents);
   const trackedEvents = ['will-navigate', 'will-redirect', 'did-navigate', 'did-navigate-in-page', 'did-fail-load', 'did-finish-load'];
   const existingListeners = new Map(trackedEvents.map(name => [name, new Set(view.webContents.listeners(name))]));
 

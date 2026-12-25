@@ -23,6 +23,7 @@ function createPage() {
       this.children = [];
       this.attributes = {};
       this.style = { setProperty() {} };
+      this.classList = { toggle() {} };
       this.listeners = {};
     }
 
