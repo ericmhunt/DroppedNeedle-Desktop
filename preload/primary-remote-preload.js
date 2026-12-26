@@ -412,6 +412,8 @@ const emptyPlayerBarHtml = `
 `;
 
 let playerVolume = 100;
+let emptyPlayerVolumeDirty = false;
+let lastLiveVolumeInput = null;
 function readPlayerVolume(input) {
   const value = Number(input && input.value);
   return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : playerVolume;
@@ -426,9 +428,31 @@ function applyPlayerVolume(input, value = playerVolume) {
 function syncPlayerVolume() {
   const live = document.querySelector('[data-part="player-bar"]');
   const liveVolume = live && live.querySelector('input[aria-label="Volume"]');
-  if (liveVolume) playerVolume = readPlayerVolume(liveVolume);
   const standIn = document.querySelector('[data-dn-empty-player]');
+
+  if (liveVolume) {
+    if (emptyPlayerVolumeDirty) {
+      setLivePlayerVolume(playerVolume);
+      emptyPlayerVolumeDirty = false;
+    } else if (liveVolume !== lastLiveVolumeInput) {
+      playerVolume = readPlayerVolume(liveVolume);
+    }
+  }
   if (standIn) applyPlayerVolume(standIn.querySelector('input[aria-label="Volume"]'));
+}
+
+function setLivePlayerVolume(value) {
+  const live = document.querySelector('[data-part="player-bar"]');
+  const liveVolume = live && live.querySelector('input[aria-label="Volume"]');
+  if (!liveVolume) return;
+
+  const descriptor = liveVolume.constructor && Object.getOwnPropertyDescriptor(liveVolume.constructor.prototype, 'value');
+  if (descriptor && descriptor.set) descriptor.set.call(liveVolume, String(value));
+  else liveVolume.value = String(value);
+  liveVolume.style.setProperty('--fill', `${value}%`);
+
+  liveVolume.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  liveVolume.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
 }
 
 function syncEmptyPlayerBar(show) {
@@ -1574,8 +1598,22 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('auxclick', handleExternalLink, true);
   if (document.addEventListener) {
     document.addEventListener('input', event => {
-      if (event.target && event.target.matches('input[aria-label="Volume"]')) {
+      if (event.target && event.target.matches('[data-dn-empty-player] input[aria-label="Volume"]')) {
         playerVolume = readPlayerVolume(event.target);
+        emptyPlayerVolumeDirty = true;
+        applyPlayerVolume(event.target);
+        const live = document.querySelector('[data-part="player-bar"]');
+        const liveVolume = live && live.querySelector('input[aria-label="Volume"]');
+        if (liveVolume) {
+          setLivePlayerVolume(playerVolume);
+          emptyPlayerVolumeDirty = false;
+        }
+      } else if (event.target && event.target.matches('[data-part="player-bar"] input[aria-label="Volume"]')) {
+        playerVolume = readPlayerVolume(event.target);
+        emptyPlayerVolumeDirty = false;
+        lastLiveVolumeInput = event.target;
+        const standIn = document.querySelector('[data-dn-empty-player]');
+        if (standIn) applyPlayerVolume(standIn.querySelector('input[aria-label="Volume"]'));
       }
     }, true);
   }
