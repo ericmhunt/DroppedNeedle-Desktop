@@ -333,7 +333,7 @@ ipcRenderer.on('primary-player-bar-preference', (_event, enabled) => {
 // the stand-in lacks, which is why that CSS is repeated under [data-dn-empty-player]. Playback,
 // rating stars, Ratings, favourite, Queue, Lyrics and Sound are native disabled, so the service dims them as it
 // does with no track. Shuffle, Repeat and Skip by rating are disabled too, since no live state is wired to them. Seek is
-// inert. Volume looks usable but is not wired to the service. Source and file type carry aria-disabled for
+// inert. Volume mirrors the service's current value but is not wired to the service. Source and file type carry aria-disabled for
 // assistive tech only. The stand-in sits on body, outside the service's Svelte tree, so the service
 // never reconciles or removes it.
 const emptyPlayerBarHtml = `
@@ -411,6 +411,26 @@ const emptyPlayerBarHtml = `
   </div>
 `;
 
+let playerVolume = 100;
+function readPlayerVolume(input) {
+  const value = Number(input && input.value);
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : playerVolume;
+}
+function applyPlayerVolume(input, value = playerVolume) {
+  if (!input) return;
+  input.value = String(value);
+  input.style.setProperty('--fill', `${value}%`);
+  const label = input.parentElement && input.parentElement.querySelector('.dn-player__mono');
+  if (label) label.textContent = String(value);
+}
+function syncPlayerVolume() {
+  const live = document.querySelector('[data-part="player-bar"]');
+  const liveVolume = live && live.querySelector('input[aria-label="Volume"]');
+  if (liveVolume) playerVolume = readPlayerVolume(liveVolume);
+  const standIn = document.querySelector('[data-dn-empty-player]');
+  if (standIn) applyPlayerVolume(standIn.querySelector('input[aria-label="Volume"]'));
+}
+
 function syncEmptyPlayerBar(show) {
   const standIn = document.querySelector('[data-dn-empty-player]');
   if (show && !standIn) {
@@ -421,7 +441,6 @@ function syncEmptyPlayerBar(show) {
     // The service's CSP blocks style attributes in HTML, so the stand-in's inline values are set through CSSOM.
     bar.querySelector('[data-testid="cover-placeholder"]').style.backgroundImage = 'linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2))';
     bar.querySelector('input[aria-label="Seek"]').style.setProperty('--fill', '0%');
-    bar.querySelector('input[aria-label="Volume"]').style.setProperty('--fill', '100%');
 
     document.body.append(bar);
   } else if (!show && standIn) {
@@ -1097,6 +1116,7 @@ function syncPlayerBar() {
   const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
   const standIn = visible && !document.querySelector('[data-part="player-bar"]');
   syncEmptyPlayerBar(standIn);
+  syncPlayerVolume();
   syncEmptyPlayerContent(visible, standIn);
   if (visible) {
     syncStaticFavouriteButton();
@@ -1552,6 +1572,11 @@ function lookupReleaseGroupId(artwork) {
 window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
+  document.addEventListener('input', event => {
+    if (event.target && event.target.matches('input[aria-label="Volume"]')) {
+      playerVolume = readPlayerVolume(event.target);
+    }
+  }, true);
   setupAlbumArtworkPreview();
   refreshOverlayScrollbar = setupOverlayScrollbar();
   syncEnhancedPlayerRootClass();
