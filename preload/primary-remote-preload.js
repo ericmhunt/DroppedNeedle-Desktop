@@ -142,7 +142,7 @@ const staticPlayerBarCss = `
     ${playerBarScope} .dn-player__source {
       display: none !important;
     }
-    ${playerBarScope} :is([role="group"][aria-label^="Track rating"], :has(> button:is([aria-label="1 star"], [aria-label="2 stars"], [aria-label="3 stars"], [aria-label="4 stars"], [aria-label="5 stars"]))) {
+    ${playerBarScope} .dn-player__now :is([role="group"][aria-label^="Track rating"], :has(> button:is([aria-label="1 star"], [aria-label="2 stars"], [aria-label="3 stars"], [aria-label="4 stars"], [aria-label="5 stars"]))) {
       display: none !important;
     }
     ${playerBarScope} [data-dn-static-menu] {
