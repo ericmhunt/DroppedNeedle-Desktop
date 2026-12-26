@@ -1552,6 +1552,11 @@ function lookupReleaseGroupId(artwork) {
 window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
+  window.addEventListener('click', event => {
+    const player = event.target?.closest?.('[data-part="player-bar"]');
+    if (!player || event.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+    ipcRenderer.send('focused-play-toggle');
+  }, true);
   setupAlbumArtworkPreview();
   refreshOverlayScrollbar = setupOverlayScrollbar();
   syncEnhancedPlayerRootClass();

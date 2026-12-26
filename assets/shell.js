@@ -15,6 +15,21 @@ const minimizeButton = document.getElementById('minimize-button');
 const maximizeButton = document.getElementById('maximize-button');
 const maximizeIcon = document.getElementById('maximize-icon');
 const closeButton = document.getElementById('close-button');
+const focusedPlay = document.getElementById('focused-play');
+const focusedPlayClose = document.getElementById('focused-play-close');
+const focusedPlayArtwork = document.getElementById('focused-play-artwork');
+const focusedPlayTitle = document.getElementById('focused-play-title');
+const focusedPlayArtist = document.getElementById('focused-play-artist');
+
+function renderFocusedPlay(state) {
+  const open = state?.open === true && typeof state?.track?.artwork === 'string';
+  focusedPlay.hidden = !open;
+  if (!open) return;
+  focusedPlayArtwork.src = state.track.artwork;
+  focusedPlayArtwork.alt = state.track.album || state.track.title || 'Album artwork';
+  focusedPlayTitle.textContent = state.track.title || '';
+  focusedPlayArtist.textContent = [state.track.artist, state.track.album].filter(Boolean).join(' · ');
+}
 
 function renderAppearance(preferences) {
   document.documentElement.dataset.theme = ['dark', 'light', 'midnight'].includes(preferences?.theme)
@@ -100,14 +115,20 @@ closeButton.addEventListener('click', () => {
   window.shellAPI.close();
 });
 
+focusedPlayClose.addEventListener('click', () => {
+  window.shellAPI.closeFocusedPlay();
+});
+
 // Initialize the shell, then subscribe to state changes from the main process.
 window.addEventListener('DOMContentLoaded', async () => {
   renderServerState(await window.shellAPI.getServerState());
   renderSettingsState({ open: false });
   renderWindowState(await window.shellAPI.isMaximized());
+  renderFocusedPlay(await window.shellAPI.getFocusedPlayState());
 
   window.shellAPI.onSettingsState(renderSettingsState);
   window.shellAPI.onServerState(renderServerState);
+  window.shellAPI.onFocusedPlayState(renderFocusedPlay);
   window.shellAPI.onWindowState(state => {
     renderWindowState(Boolean(state?.maximized));
   });

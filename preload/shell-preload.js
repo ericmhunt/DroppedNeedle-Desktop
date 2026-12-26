@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('shellAPI', {
   toggleMaximize: () => ipcRenderer.invoke('window-toggle-maximize'),
   isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
   close: () => ipcRenderer.send('window-close'),
+  getFocusedPlayState: () => ipcRenderer.invoke('focused-play-state'),
+  closeFocusedPlay: () => ipcRenderer.send('focused-play-close'),
   openSettings: () => ipcRenderer.invoke('open-settings'),
   // State subscriptions return cleanup functions so listeners can be removed
   // if the shell renderer is ever recreated.
@@ -32,5 +34,10 @@ contextBridge.exposeInMainWorld('shellAPI', {
     const listener = (_, state) => callback(state);
     ipcRenderer.on('window-state', listener);
     return () => ipcRenderer.removeListener('window-state', listener);
+  },
+  onFocusedPlayState: callback => {
+    const listener = (_, state) => callback(state);
+    ipcRenderer.on('focused-play-state', listener);
+    return () => ipcRenderer.removeListener('focused-play-state', listener);
   }
 });
