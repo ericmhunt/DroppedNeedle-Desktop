@@ -450,8 +450,10 @@ test('volume slider width and divider follow the live bar breakpoints in both st
 test('pending empty player volume is applied when the live player mounts', () => {
   const bar = playerBarContext({ enabled: true });
   const liveVolume = styledNode();
+  liveVolume.dispatchEvent = () => {};
   const standIn = styledNode();
   let live = null;
+  bar.context.Event = class { constructor(type, options = {}) { this.type = type; this.bubbles = options.bubbles; this.composed = options.composed; } };
   bar.context.document.querySelector = selector => {
     if (selector === '[data-part="player-bar"]') return live;
     if (selector === '[data-dn-empty-player]') return standIn.parentElement ? standIn : null;
@@ -502,7 +504,7 @@ test('empty player volume adjustments sync to the live player', () => {
     get() { return this._value; },
     set(value) { this._value = String(value); }
   });
-  liveVolume.constructor = { prototype: liveVolumePrototype };
+  Object.setPrototypeOf(liveVolume, liveVolumePrototype);
   liveVolume.dispatchEvent = event => { dispatched.push(event.type); };
   emptyVolume.parentElement = { querySelector: () => ({ textContent: '' }) };
   const live = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? liveVolume : null };
