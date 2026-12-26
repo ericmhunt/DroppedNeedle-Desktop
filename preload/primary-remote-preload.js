@@ -1572,11 +1572,13 @@ function lookupReleaseGroupId(artwork) {
 window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
-  document.addEventListener('input', event => {
-    if (event.target && event.target.matches('input[aria-label="Volume"]')) {
-      playerVolume = readPlayerVolume(event.target);
-    }
-  }, true);
+  if (document.addEventListener) {
+    document.addEventListener('input', event => {
+      if (event.target && event.target.matches('input[aria-label="Volume"]')) {
+        playerVolume = readPlayerVolume(event.target);
+      }
+    }, true);
+  }
   setupAlbumArtworkPreview();
   refreshOverlayScrollbar = setupOverlayScrollbar();
   syncEnhancedPlayerRootClass();

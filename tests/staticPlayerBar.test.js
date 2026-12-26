@@ -430,6 +430,28 @@ test('volume slider width and divider follow the live bar breakpoints in both st
   assert.match(service, /<div class="dn-player__tool-buttons flex items-center gap-2">/, 'the active fixture tool buttons carry the live class');
 });
 
+test('empty player volume mirrors the last live player volume', () => {
+  const bar = playerBarContext({ enabled: true });
+  const liveVolume = styledNode();
+  liveVolume.value = '42';
+  const emptyVolume = styledNode();
+  const live = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? liveVolume : null };
+  const standIn = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? emptyVolume : null };
+  let empty = false;
+  bar.context.document.querySelector = selector => {
+    if (selector === '[data-part="player-bar"]') return empty ? null : live;
+    if (selector === '[data-dn-empty-player]') return empty ? standIn : null;
+    return null;
+  };
+
+  bar.run('syncPlayerVolume()');
+  empty = true;
+  bar.run('syncPlayerVolume()');
+
+  assert.equal(emptyVolume.value, '42');
+  assert.equal(emptyVolume.style['--fill'], '42%');
+});
+
 test('the divider after Volume is the only rule marked, found by document order', () => {
   const bar = playerBarContext({ enabled: true });
   const rule = position => ({
