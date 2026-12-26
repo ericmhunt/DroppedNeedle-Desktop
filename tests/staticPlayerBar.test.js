@@ -43,6 +43,23 @@ function styledNode() {
   return { style: { setProperty(name, value) { this[name] = value; } } };
 }
 
+test('enhanced player overrides Listening Room inset controls while preserving Colour the Record', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /data-dn-listening-room-inset\] \{ display: none !important; \}/);
+  assert.match(block, /data-dn-listening-room-colour\] \{ display: inline-flex !important; \}/);
+  assert.match(block, /data-dn-listening-room-sound\] \{ display: none !important; \}/);
+  assert.match(block, /hasVolume[\s\S]*hasBass[\s\S]*hasTreble/);
+  assert.match(block, /append\(colour\)/, 'the Colour the Record control is moved outside the hidden inset');
+});
+
+test('Listening Room only suppresses the empty stand-in when media is queued', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /function listeningRoomHasQueue\(controls\)/);
+  assert.match(block, /const effectiveStandIn = standIn && !listeningRoom/);
+  assert.match(block, /syncEmptyPlayerBar\(effectiveStandIn\)/);
+  assert.match(block, /audio\[src\], video\[src\]/);
+});
+
 function contentNode(initialClasses = []) {
   const classes = new Set(initialClasses);
   const node = {
@@ -433,8 +450,10 @@ test('volume slider width and divider follow the live bar breakpoints in both st
 test('pending empty player volume is applied when the live player mounts', () => {
   const bar = playerBarContext({ enabled: true });
   const liveVolume = styledNode();
+  liveVolume.dispatchEvent = () => {};
   const standIn = styledNode();
   let live = null;
+  bar.context.Event = class { constructor(type, options = {}) { this.type = type; this.bubbles = options.bubbles; this.composed = options.composed; } };
   bar.context.document.querySelector = selector => {
     if (selector === '[data-part="player-bar"]') return live;
     if (selector === '[data-dn-empty-player]') return standIn.parentElement ? standIn : null;
@@ -485,7 +504,7 @@ test('empty player volume adjustments sync to the live player', () => {
     get() { return this._value; },
     set(value) { this._value = String(value); }
   });
-  liveVolume.constructor = { prototype: liveVolumePrototype };
+  Object.setPrototypeOf(liveVolume, liveVolumePrototype);
   liveVolume.dispatchEvent = event => { dispatched.push(event.type); };
   emptyVolume.parentElement = { querySelector: () => ({ textContent: '' }) };
   const live = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? liveVolume : null };
