@@ -37,6 +37,12 @@ body {
   color: var(--bar-text);
   background: transparent;
   font-family: Inter, Arial, sans-serif;
+  pointer-events: none;
+}
+
+.titlebar,
+.focused-play {
+  pointer-events: auto;
 }
 
 .focused-play {
