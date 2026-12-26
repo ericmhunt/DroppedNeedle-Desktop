@@ -277,5 +277,6 @@ test('the native stars are found by their labels, so Ratings stays enabled whate
 
 test('static mode hides the native star row by the star buttons it holds, not only by a Track rating group label', () => {
   const block = playerBarBlock(read('preload/primary-remote-preload.js'));
-  assert.ok(block.includes(':is([role="group"][aria-label^="Track rating"], :has(> button:is([aria-label="1 star"], [aria-label="2 stars"], [aria-label="3 stars"], [aria-label="4 stars"], [aria-label="5 stars"]))) {\n      display: none !important;'), 'the native star row is hidden in static mode');
+  assert.ok(block.includes('.dn-player__now :is([role="group"][aria-label^="Track rating"], :has(> button:is([aria-label="1 star"], [aria-label="2 stars"], [aria-label="3 stars"], [aria-label="4 stars"], [aria-label="5 stars"]))) {\n      display: none !important;'), 'the native star row is hidden in static mode');
+  assert.doesNotMatch(block, /\$\{playerBarScope\} :is\(\[role="group"\]\[aria-label\^="Track rating"\]/, 'the filter popup is not hidden with the metadata stars');
 });

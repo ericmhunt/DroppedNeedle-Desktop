@@ -447,6 +447,90 @@ test('volume slider width and divider follow the live bar breakpoints in both st
   assert.match(service, /<div class="dn-player__tool-buttons flex items-center gap-2">/, 'the active fixture tool buttons carry the live class');
 });
 
+test('pending empty player volume is applied when the live player mounts', () => {
+  const bar = playerBarContext({ enabled: true });
+  const liveVolume = styledNode();
+  const standIn = styledNode();
+  let live = null;
+  bar.context.document.querySelector = selector => {
+    if (selector === '[data-part="player-bar"]') return live;
+    if (selector === '[data-dn-empty-player]') return standIn.parentElement ? standIn : null;
+    return null;
+  };
+
+  bar.run(`
+    playerVolume = 63;
+    emptyPlayerVolumeDirty = true;
+  `);
+  live = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? liveVolume : null };
+  bar.run('syncPlayerVolume()');
+
+  assert.equal(liveVolume.value, '63');
+  assert.equal(liveVolume.style['--fill'], '63%');
+  assert.equal(bar.run('emptyPlayerVolumeDirty'), false);
+});
+
+test('empty player volume mirrors the last live player volume', () => {
+  const bar = playerBarContext({ enabled: true });
+  const liveVolume = styledNode();
+  liveVolume.value = '42';
+  const emptyVolume = styledNode();
+  const live = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? liveVolume : null };
+  const standIn = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? emptyVolume : null };
+  let empty = false;
+  bar.context.document.querySelector = selector => {
+    if (selector === '[data-part="player-bar"]') return empty ? null : live;
+    if (selector === '[data-dn-empty-player]') return empty ? standIn : null;
+    return null;
+  };
+
+  bar.run('syncPlayerVolume()');
+  empty = true;
+  bar.run('syncPlayerVolume()');
+
+  assert.equal(emptyVolume.value, '42');
+  assert.equal(emptyVolume.style['--fill'], '42%');
+});
+
+test('empty player volume adjustments sync to the live player', () => {
+  const bar = playerBarContext({ enabled: true });
+  const liveVolume = styledNode();
+  const emptyVolume = styledNode();
+  const dispatched = [];
+  const liveVolumePrototype = {};
+  Object.defineProperty(liveVolumePrototype, 'value', {
+    get() { return this._value; },
+    set(value) { this._value = String(value); }
+  });
+  liveVolume.constructor = { prototype: liveVolumePrototype };
+  liveVolume.dispatchEvent = event => { dispatched.push(event.type); };
+  emptyVolume.parentElement = { querySelector: () => ({ textContent: '' }) };
+  const live = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? liveVolume : null };
+  const standIn = { querySelector: selector => selector === 'input[aria-label="Volume"]' ? emptyVolume : null };
+  bar.context.document.querySelector = selector => {
+    if (selector === '[data-part="player-bar"]') return live;
+    if (selector === '[data-dn-empty-player]') return standIn;
+    return null;
+  };
+
+  bar.context.Event = class { constructor(type, options = {}) { this.type = type; this.bubbles = options.bubbles; this.composed = options.composed; } };
+  bar.run(`
+    emptyVolume = document.querySelector('[data-dn-empty-player]').querySelector('input[aria-label="Volume"]');
+    emptyVolume.value = '37';
+    playerVolume = readPlayerVolume(emptyVolume);
+    applyPlayerVolume(emptyVolume);
+    emptyPlayerVolumeDirty = true;
+    setLivePlayerVolume(playerVolume);
+    emptyPlayerVolumeDirty = false;
+  `);
+
+  assert.equal(liveVolume.value, '37');
+  assert.equal(liveVolume.style['--fill'], '37%');
+  assert.deepEqual(dispatched, ['input', 'change']);
+  assert.equal(bar.run('playerVolume'), 37);
+  assert.equal(bar.run('emptyPlayerVolumeDirty'), false);
+});
+
 test('the divider after Volume is the only rule marked, found by document order', () => {
   const bar = playerBarContext({ enabled: true });
   const rule = position => ({
