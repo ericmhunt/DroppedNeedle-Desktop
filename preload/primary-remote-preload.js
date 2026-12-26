@@ -448,11 +448,13 @@ function setLivePlayerVolume(value) {
 
   const descriptor = liveVolume.constructor && Object.getOwnPropertyDescriptor(liveVolume.constructor.prototype, 'value');
   if (descriptor && descriptor.set) descriptor.set.call(liveVolume, String(value));
-  else liveVolume.value = String(value);
+  if (liveVolume.value !== String(value)) liveVolume.value = String(value);
   liveVolume.style.setProperty('--fill', `${value}%`);
 
-  liveVolume.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-  liveVolume.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  if (typeof Event === 'function') {
+    liveVolume.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    liveVolume.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  }
 }
 
 function syncEmptyPlayerBar(show) {
@@ -1596,6 +1598,11 @@ function lookupReleaseGroupId(artwork) {
 window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
+  window.addEventListener('click', event => {
+    const player = event.target?.closest?.('[data-part="player-bar"]');
+    if (!player || event.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+    ipcRenderer.send('focused-play-toggle');
+  }, true);
   if (document.addEventListener) {
     document.addEventListener('input', event => {
       if (event.target && event.target.matches('[data-dn-empty-player] input[aria-label="Volume"]')) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: http: https:; connect-src 'self'"
   >
   <title>DroppedNeedle Desktop</title>
   <!-- The shell is local UI; remote content is rendered beneath it by Electron. -->
@@ -66,6 +66,17 @@
 
   <!-- Electron positions the remote WebContentsView below this shell region. -->
   <main class="shell-underlay" aria-hidden="true"></main>
+
+  <section id="focused-play" class="focused-play" aria-label="Focused Play" hidden>
+    <button id="focused-play-close" class="focused-play-close" type="button" aria-label="Close Focused Play" title="Close Focused Play">
+      <span aria-hidden="true">⌄</span>
+    </button>
+    <div class="focused-play-content">
+      <img id="focused-play-artwork" class="focused-play-artwork" alt="">
+      <p id="focused-play-title" class="focused-play-title"></p>
+      <p id="focused-play-artist" class="focused-play-artist"></p>
+    </div>
+  </section>
 
   <!-- Shell behavior is kept separate from the remote website renderer. -->
   <script src="shell.js"></script>

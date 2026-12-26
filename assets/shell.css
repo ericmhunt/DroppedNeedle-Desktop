@@ -37,6 +37,84 @@ body {
   color: var(--bar-text);
   background: transparent;
   font-family: Inter, Arial, sans-serif;
+  pointer-events: none;
+}
+
+.titlebar,
+.focused-play {
+  pointer-events: auto;
+}
+
+.focused-play {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: calc(var(--bar-height) + 2rem) 2rem 2rem;
+  background: #090e0b;
+  pointer-events: auto;
+}
+
+.focused-play[hidden] {
+  display: none;
+}
+
+.focused-play-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: min(80vw, 32rem);
+  text-align: center;
+}
+
+.focused-play-artwork {
+  width: min(62vh, 32rem);
+  max-width: 80vw;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.25rem;
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.4);
+}
+
+.focused-play-title,
+.focused-play-artist {
+  margin: 0;
+}
+
+.focused-play-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.focused-play-artist {
+  color: var(--bar-muted);
+}
+
+.focused-play-close {
+  position: absolute;
+  top: calc(var(--bar-height) + 1rem);
+  left: 1rem;
+  z-index: 1;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--bar-border);
+  border-radius: 50%;
+  color: var(--bar-text);
+  background: var(--bar-hover);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.focused-play-close:hover,
+.focused-play-close:focus-visible {
+  color: var(--bar-accent);
+  outline: 2px solid var(--bar-accent);
+  outline-offset: 2px;
 }
 
 /* Frameless-window drag region and compact custom title bar. */
@@ -174,7 +252,7 @@ body {
 .shell-underlay {
   position: fixed;
   inset: var(--bar-height) 0 0;
-  background: #090e0b;
+  pointer-events: none;
 }
 
 /* Reduce title and control widths on compact windows. */

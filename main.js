@@ -65,6 +65,7 @@ let activeContentView = null;
 let rpc = null;
 let discordConnectionState = 'disconnected';
 let latestTrack = null;
+let focusedPlayOpen = false;
 let serverErrorView = null;
 let serverHealthTimer = null;
 let serverHealthGeneration = 0;
@@ -849,7 +850,8 @@ function isRemoteMainFrameSender(event) {
 }
 
 // Each WebContentsView occupies a different region of the frameless window.
-// The shell spans only the title bar; launch/error/settings span the full window.
+// The shell spans the full window so its transparent Focused Play drawer can
+// layer above the remote page while the title-bar controls remain on top.
 function layoutView(view) {
   if (!mainWindow || !view) return;
 
@@ -860,7 +862,7 @@ function layoutView(view) {
   const isServerError = view === serverErrorView;
   const y = isShell || isLaunch || isSettings || isServerError ? 0 : topBarHeight;
   const viewHeight = isShell
-    ? topBarHeight
+    ? height
     : isLaunch || isSettings || isServerError
       ? height
       : height - topBarHeight;
@@ -918,6 +920,8 @@ function returnToLauncherSignIn(view) {
   isServerErrorState = false;
   currentServerErrorState = null;
   latestTrack = null;
+  focusedPlayOpen = false;
+  if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   void enqueueDiscordWork(clearDiscordActivity);
   loadLaunchView({ returnToSignIn: true });
   sendServerState();
@@ -1199,6 +1203,8 @@ function showServerErrorView(result) {
 
   if (!wasAlreadyShowingError || latestTrack) {
     latestTrack = null;
+    focusedPlayOpen = false;
+    if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
     void enqueueDiscordWork(clearDiscordActivity);
   }
 
@@ -1383,6 +1389,12 @@ function sendSettingsState(open) {
   }
 }
 
+function sendFocusedPlayState() {
+  if (shellView && !shellView.webContents.isDestroyed()) {
+    shellView.webContents.send('focused-play-state', { open: focusedPlayOpen, track: latestTrack });
+  }
+}
+
 // The remote page receives only this boolean; preference storage stays in the main process.
 function sendStaticPlayerBarPreference() {
   if (!remoteView || !mainWindow || mainWindow.webContents.isDestroyed()) return;
@@ -1407,6 +1419,8 @@ function loadConfiguredContent() {
   closeSettingsView();
   currentServerErrorState = null;
   latestTrack = null;
+  focusedPlayOpen = false;
+  if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   void enqueueDiscordWork(clearDiscordActivity);
 
   const url = serverConfig.getServerUrl();
@@ -1478,6 +1492,20 @@ function registerIpcHandlers() {
     }
 
     return getServerState();
+  });
+  ipcMain.handle('focused-play-state', event => {
+    if (!isShellSender(event)) throw new Error('Unauthorized Focused Play request.');
+    return { open: focusedPlayOpen, track: latestTrack };
+  });
+  ipcMain.on('focused-play-close', event => {
+    if (!isShellSender(event)) return;
+    focusedPlayOpen = false;
+    if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
+  });
+  ipcMain.on('focused-play-toggle', event => {
+    if (!isRemoteMainFrameSender(event)) return;
+    focusedPlayOpen = !focusedPlayOpen;
+    sendFocusedPlayState();
   });
 
   ipcMain.handle('get-app-version', event => {
@@ -1933,6 +1961,8 @@ function createWindow() {
     isRecoveringServer = false;
     pendingInitialServerLoadGeneration = null;
     latestTrack = null;
+    focusedPlayOpen = false;
+    sendFocusedPlayState();
     void enqueueDiscordWork(clearDiscordActivity);
   });
 
@@ -2095,6 +2125,7 @@ if (hasSingleInstanceLock) {
       releaseGroupId: typeof track.releaseGroupId === 'string' ? track.releaseGroupId : null,
       paused: track.paused !== false
     };
+    sendFocusedPlayState();
 
     void enqueueDiscordWork(async () => {
       if (!serverConfig.getDiscordRichPresenceEnabled()) return;
