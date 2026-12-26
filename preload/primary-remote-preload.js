@@ -74,6 +74,10 @@ function readRemoteAppearancePreferences(fontSizeProbe) {
 // at the default root size, so rem keeps it scaled with it.
 const playerBarScope = ':root :is([data-part="player-bar"], [data-dn-empty-player])';
 const staticPlayerBarCss = `
+    :root[data-dn-listening-room] [data-dn-listening-room-inset] { display: none !important; }
+    :root[data-dn-listening-room] [data-dn-listening-room-colour] { display: inline-flex !important; }
+    :root[data-dn-listening-room] [data-dn-listening-room-sound] { display: none !important; }
+
     :root {
       --dn-static-bar-height: calc(var(--ms-player-height) - 1.5rem);
       --ms-player-clearance: calc(var(--dn-static-bar-height) + var(--ms-player-tabs-height)) !important;
@@ -453,6 +457,90 @@ function syncEmptyPlayerContent(visible, standIn) {
     }
     emptyPlayerClaims.clear();
   }
+}
+
+function listeningRoomButton(label) {
+  return /(?:colour|color) the record/i.test(label || '');
+}
+
+function listeningRoomControl(button, label) {
+  return button?.getAttribute?.('aria-label')?.match(new RegExp(`^${label}$`, 'i')) ||
+    button?.getAttribute?.('title')?.match(new RegExp(`^${label}$`, 'i'));
+}
+
+function listeningRoomHasQueue(controls) {
+  const media = document.querySelector?.('audio[src], video[src]');
+  if (media && (media.currentSrc || media.getAttribute?.('src'))) return true;
+  return controls.some(button =>
+    /^(?:Play|Pause|Next|Previous)$/i.test(button.getAttribute?.('aria-label') || '') &&
+    !button.disabled
+  );
+}
+
+function listeningRoomInset() {
+  if (typeof document.querySelectorAll !== 'function') return null;
+  if (listeningRoomColourPlacement) {
+    const { ancestor, colour } = listeningRoomColourPlacement;
+    const controls = typeof ancestor.querySelectorAll === 'function'
+      ? Array.from(ancestor.querySelectorAll('button'))
+      : [];
+    return { ancestor, colour, controls };
+  }
+  const buttons = Array.from(document.querySelectorAll('button'));
+  const colour = buttons.find(button => listeningRoomButton(
+    [button.getAttribute?.('aria-label'), button.getAttribute?.('title'), button.textContent].filter(Boolean).join(' ')
+  ));
+  if (!colour) return null;
+
+  let ancestor = colour.parentElement;
+  while (ancestor) {
+    const controls = typeof ancestor.querySelectorAll === 'function'
+      ? Array.from(ancestor.querySelectorAll('button'))
+      : [];
+    const hasVolume = controls.some(button => listeningRoomControl(button, 'Volume'));
+    const hasBass = controls.some(button => listeningRoomControl(button, 'Bass'));
+    const hasTreble = controls.some(button => listeningRoomControl(button, 'Treble'));
+    if (hasVolume && hasBass && hasTreble) return { ancestor, colour, controls };
+    ancestor = ancestor.parentElement;
+  }
+  return null;
+}
+
+let listeningRoomColourPlacement = null;
+function restoreListeningRoomColour() {
+  const placement = listeningRoomColourPlacement;
+  if (!placement) return;
+  const { colour, parent, next } = placement;
+  if (parent && colour && !parent.contains?.(colour)) {
+    if (next && next.parentElement === parent && parent.insertBefore) parent.insertBefore(colour, next);
+    else parent.append?.(colour);
+  }
+  colour?.removeAttribute?.('data-dn-listening-room-colour');
+  listeningRoomColourPlacement = null;
+}
+
+function syncListeningRoom() {
+  const inset = listeningRoomInset();
+  const root = document.documentElement;
+  const active = Boolean(inset && listeningRoomHasQueue(inset.controls));
+  if (root?.setAttribute && inset && playerBarPreferenceEnabled) root.setAttribute('data-dn-listening-room', '');
+  else if (root?.removeAttribute) root.removeAttribute('data-dn-listening-room');
+  if (!inset || !playerBarPreferenceEnabled) {
+    restoreListeningRoomColour();
+    return false;
+  }
+
+  const { ancestor, colour, controls } = inset;
+  ancestor.setAttribute('data-dn-listening-room-inset', '');
+  colour.setAttribute('data-dn-listening-room-colour', '');
+  const sound = controls.find(button => listeningRoomControl(button, 'Sound'));
+  if (sound) sound.setAttribute('data-dn-listening-room-sound', '');
+
+  if (colour.parentElement === ancestor && ancestor.parentElement) {
+    listeningRoomColourPlacement = { colour, parent: ancestor, next: colour.nextSibling };
+    ancestor.parentElement.append(colour);
+  }
+  return active;
 }
 
 // These sync functions run from a MutationObserver that watches childList and attributes of the
@@ -1096,8 +1184,10 @@ function removeStaticFavouriteButton() {
 function syncPlayerBar() {
   const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
   const standIn = visible && !document.querySelector('[data-part="player-bar"]');
-  syncEmptyPlayerBar(standIn);
-  syncEmptyPlayerContent(visible, standIn);
+  const listeningRoom = syncListeningRoom();
+  const effectiveStandIn = standIn && !listeningRoom;
+  syncEmptyPlayerBar(effectiveStandIn);
+  syncEmptyPlayerContent(visible, effectiveStandIn);
   if (visible) {
     syncStaticFavouriteButton();
     syncStaticRatingsButton();

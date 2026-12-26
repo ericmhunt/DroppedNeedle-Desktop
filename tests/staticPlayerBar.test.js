@@ -43,6 +43,23 @@ function styledNode() {
   return { style: { setProperty(name, value) { this[name] = value; } } };
 }
 
+test('enhanced player overrides Listening Room inset controls while preserving Colour the Record', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /data-dn-listening-room-inset\] \{ display: none !important; \}/);
+  assert.match(block, /data-dn-listening-room-colour\] \{ display: inline-flex !important; \}/);
+  assert.match(block, /data-dn-listening-room-sound\] \{ display: none !important; \}/);
+  assert.match(block, /hasVolume[\s\S]*hasBass[\s\S]*hasTreble/);
+  assert.match(block, /append\(colour\)/, 'the Colour the Record control is moved outside the hidden inset');
+});
+
+test('Listening Room only suppresses the empty stand-in when media is queued', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /function listeningRoomHasQueue\(controls\)/);
+  assert.match(block, /const effectiveStandIn = standIn && !listeningRoom/);
+  assert.match(block, /syncEmptyPlayerBar\(effectiveStandIn\)/);
+  assert.match(block, /audio\[src\], video\[src\]/);
+});
+
 function contentNode(initialClasses = []) {
   const classes = new Set(initialClasses);
   const node = {
