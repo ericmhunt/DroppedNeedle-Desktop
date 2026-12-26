@@ -921,7 +921,7 @@ function returnToLauncherSignIn(view) {
   currentServerErrorState = null;
   latestTrack = null;
   focusedPlayOpen = false;
-  sendFocusedPlayState();
+  if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   void enqueueDiscordWork(clearDiscordActivity);
   loadLaunchView({ returnToSignIn: true });
   sendServerState();
@@ -1204,7 +1204,7 @@ function showServerErrorView(result) {
   if (!wasAlreadyShowingError || latestTrack) {
     latestTrack = null;
     focusedPlayOpen = false;
-    sendFocusedPlayState();
+    if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
     void enqueueDiscordWork(clearDiscordActivity);
   }
 
@@ -1420,7 +1420,7 @@ function loadConfiguredContent() {
   currentServerErrorState = null;
   latestTrack = null;
   focusedPlayOpen = false;
-  sendFocusedPlayState();
+  if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   void enqueueDiscordWork(clearDiscordActivity);
 
   const url = serverConfig.getServerUrl();
@@ -1500,7 +1500,7 @@ function registerIpcHandlers() {
   ipcMain.on('focused-play-close', event => {
     if (!isShellSender(event)) return;
     focusedPlayOpen = false;
-    sendFocusedPlayState();
+    if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   });
   ipcMain.on('focused-play-toggle', event => {
     if (!isRemoteMainFrameSender(event)) return;
