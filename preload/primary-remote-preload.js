@@ -74,9 +74,17 @@ function readRemoteAppearancePreferences(fontSizeProbe) {
 // at the default root size, so rem keeps it scaled with it.
 const playerBarScope = ':root :is([data-part="player-bar"], [data-dn-empty-player])';
 const staticPlayerBarCss = `
-    :root[data-dn-listening-room] [data-dn-listening-room-inset] { display: none !important; }
-    :root[data-dn-listening-room] [data-dn-listening-room-colour] { display: inline-flex !important; }
+    /* Visually removed without display:none, so the card stays laid out and in the viewport and the service still activates its player. */
+    :root[data-dn-listening-room] [data-dn-listening-room-card] {
+      position: absolute !important; top: auto !important; bottom: auto !important; left: auto !important; right: auto !important;
+      transform: none !important; translate: none !important;
+      width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: none !important;
+      margin: 0 !important; padding: 0 !important; border: 0 !important;
+      overflow: hidden !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+    }
     :root[data-dn-listening-room] [data-dn-listening-room-sound] { display: none !important; }
+    :root[data-dn-listening-room] [data-dn-listening-room-sound] ~ span { display: none !important; }
+    :root[data-dn-listening-room] [data-dn-listening-room-colour] { display: none !important; }
 
     :root {
       --dn-static-bar-height: calc(var(--ms-player-height) - 1.5rem);
@@ -119,12 +127,15 @@ const staticPlayerBarCss = `
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) { display: flex !important; flex-direction: column; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a:first-of-type { order: 1; }
+    ${playerBarScope} .dn-player__link[href]:hover { text-decoration: underline; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > span[aria-hidden="true"] { display: none; }
     :root [data-part="player-bar-now"] .dn-player__mono {
       display: none !important;
     }
     ${playerBarScope} .dn-player__now .dn-player__cover { width: 3.25rem; height: 3.25rem; flex-shrink: 0; }
-    :root [data-dn-empty-player] .dn-player__cover { border: 1px solid var(--dn-edge); background: var(--color-base-300); }
+    :root [data-dn-empty-player] .dn-player__cover:not([data-dn-cover-art]) { border: 1px solid var(--dn-edge); background: var(--color-base-300); }
+    :root [data-dn-empty-player] .dn-player__cover[data-dn-cover-art] [data-testid="cover-placeholder"] { display: none; }
+    :root [data-dn-empty-player][data-dn-art-pending] { opacity: 0 !important; pointer-events: none !important; }
     :root [data-dn-empty-player] [data-testid="cover-placeholder"] { color: var(--color-base-content) !important; opacity: .72; }
     ${playerBarScope} .dn-player__mono {
       font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em;
@@ -201,6 +212,20 @@ const staticPlayerBarCss = `
       display: inline-flex; align-items: center; justify-content: center;
       background: var(--color-primary); color: var(--color-primary-content);
       font-size: .625rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+
+    [data-dn-queue-count] {
+      position: absolute; top: -.4375rem; right: -.4375rem; pointer-events: none;
+      display: grid; min-width: 1.25rem; height: 1.25rem; place-items: center; padding: 0 .3125rem;
+      border: 1px solid var(--dn-action-edge, var(--color-primary)); border-radius: 999px;
+      background: var(--dn-action, var(--color-primary)); color: var(--dn-action-content, var(--color-primary-content));
+      font-family: var(--font-mono); font-size: .6875rem; font-weight: 700;
+    }
+    [data-dn-queue-count][data-dn-on] { border-color: var(--dn-title); background: var(--color-base-200); color: var(--dn-title); }
+
+    [data-dn-eq-dot] {
+      position: absolute; top: .375rem; right: .375rem; pointer-events: none;
+      width: .4375rem; height: .4375rem; border-radius: 999px; background: var(--dn-title);
     }
 
     [data-dn-static-details-popover] {
@@ -335,9 +360,9 @@ ipcRenderer.on('primary-player-bar-preference', (_event, enabled) => {
 // and classes mirror the real player bar minus the tabs and phone-only pieces, so the scoped CSS
 // above reproduces the same layout. The service's own Svelte-scoped rules need a component hash
 // the stand-in lacks, which is why that CSS is repeated under [data-dn-empty-player]. Playback,
-// rating stars, Ratings, favourite, Queue, Lyrics and Sound are native disabled, so the service dims them as it
-// does with no track. Shuffle, Repeat and Skip by rating are disabled too, since no live state is wired to them. Seek is
-// inert. Volume mirrors the service's current value but is not wired to the service. Source and file type carry aria-disabled for
+// every control starts native disabled, so the service dims it as it does with no track. Listening Room enables them
+// from the hidden card only while the card shows a track title: transport, Seek, Shuffle, Repeat, Queue, Lyrics and Sound are mirrored, and favourite, ratings and
+// the More menu use the static helpers. Queue, Lyrics and Sound drive the service's own player drawer, as the real bar does. Skip by rating is not on the card and stays disabled. Seek is inert outside Listening Room. Volume mirrors the service's current value but is not wired to the service. Source and file type carry aria-disabled for
 // assistive tech only. The stand-in sits on body, outside the service's Svelte tree, so the service
 // never reconciles or removes it.
 const emptyPlayerBarHtml = `
@@ -375,11 +400,11 @@ const emptyPlayerBarHtml = `
         <div class="relative hidden sm:block">
           <button type="button" aria-label="Skip by rating" title="Skip by rating" aria-pressed="false" data-dn-control="skip" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md rounded-full [&>svg]:size-5 btn-circle" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-filter size-4" aria-hidden="true"><path d="M2 5h20"></path><path d="M6 12h12"></path><path d="M9 19h6"></path></svg></button>
         </div>
-        <button type="button" aria-pressed="false" aria-label="Toggle shuffle" title="Toggle shuffle" data-dn-control="shuffle" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-shuffle size-5" aria-hidden="true"><path d="m18 14 4 4-4 4"></path><path d="m18 2 4 4-4 4"></path><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"></path><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"></path><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"></path></svg></button>
-        <button type="button" aria-label="Previous" title="Previous" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-skip-back size-5" aria-hidden="true"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"></path><path d="M3 20V4"></path></svg></button>
-        <button type="button" aria-label="Play" title="Play" data-part="button" class="btn dn-btn-action btn-lg btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-play size-6" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
-        <button type="button" aria-label="Next" title="Next" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-skip-forward size-5" aria-hidden="true"><path d="M21 4v16"></path><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path></svg></button>
-        <button type="button" aria-pressed="false" aria-label="Repeat: off" title="Repeat: off" data-dn-control="repeat" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-repeat size-5" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg></button>
+        <button type="button" aria-pressed="false" aria-label="Toggle shuffle" title="Toggle shuffle" data-dn-control="shuffle" data-dn-mirror="shuffle" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-shuffle size-5" aria-hidden="true"><path d="m18 14 4 4-4 4"></path><path d="m18 2 4 4-4 4"></path><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"></path><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"></path><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"></path></svg></button>
+        <button type="button" aria-label="Previous" title="Previous" data-part="button" data-dn-mirror="previous" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-skip-back size-5" aria-hidden="true"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"></path><path d="M3 20V4"></path></svg></button>
+        <button type="button" aria-label="Play" title="Play" data-part="button" data-dn-mirror="play" class="btn dn-btn-action btn-lg btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-play size-6" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+        <button type="button" aria-label="Next" title="Next" data-part="button" data-dn-mirror="next" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle [&_svg]:fill-current" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-skip-forward size-5" aria-hidden="true"><path d="M21 4v16"></path><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path></svg></button>
+        <button type="button" aria-pressed="false" aria-label="Repeat: off" title="Repeat: off" data-dn-control="repeat" data-dn-mirror="repeat" data-part="button" class="btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-repeat size-5" aria-hidden="true"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg></button>
 
       </div>
       <div class="hidden w-full items-center gap-2.5 sm:flex">
@@ -397,11 +422,11 @@ const emptyPlayerBarHtml = `
           <button type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Ratings" title="Ratings" data-dn-static-ratings data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-star size-5" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg></button>
         </span>
         <span class="relative inline-flex">
-          <button type="button" aria-pressed="false" aria-label="Toggle queue" title="Toggle queue" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-music size-5" aria-hidden="true"><path d="M16 5H3"></path><path d="M11 12H3"></path><path d="M11 19H3"></path><path d="M21 16V5"></path><circle cx="18" cy="16" r="3"></circle></svg></button>
+          <button type="button" aria-pressed="false" aria-label="Toggle queue" title="Toggle queue" data-dn-mirror="queue" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-list-music size-5" aria-hidden="true"><path d="M16 5H3"></path><path d="M11 12H3"></path><path d="M11 19H3"></path><path d="M21 16V5"></path><circle cx="18" cy="16" r="3"></circle></svg></button>
         </span>
-        <button type="button" aria-pressed="false" aria-label="Toggle lyrics" title="Toggle lyrics" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-file-text size-5" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></button>
+        <button type="button" aria-pressed="false" aria-label="Toggle lyrics" title="Toggle lyrics" data-dn-mirror="lyrics" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-file-text size-5" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></button>
         <span class="relative inline-flex">
-          <button type="button" aria-pressed="false" aria-label="Toggle sound" title="Toggle sound" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-sliders-horizontal size-5" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg></button>
+          <button type="button" aria-pressed="false" aria-label="Toggle sound" title="Toggle sound" data-dn-mirror="sound" data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-sliders-horizontal size-5" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg></button>
         </span>
         <button type="button" aria-label="More player options" title="More player options" aria-haspopup="menu" aria-expanded="false" data-dn-static-menu data-part="button" class="btn dn-btn-neutral dn-btn-md btn-square" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon size-5" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button>
       </div>
@@ -415,9 +440,36 @@ const emptyPlayerBarHtml = `
   </div>
 `;
 
-let playerVolume = 100;
+// The service keeps its volume in localStorage under this key and starts its player from it. The stand-in reads the same
+// key, so it opens at the saved level, and a change made with no service control is saved there for the next launch.
+const serviceVolumeStorageKey = 'droppedneedle_player_volume';
+const serviceDefaultVolume = 75;
+function readStoredPlayerVolume() {
+  try {
+    const stored = localStorage.getItem(serviceVolumeStorageKey);
+    // A blank value is not a level the app writes, and Number of an empty string would read it as 0.
+    const value = stored && stored.trim() ? Number(stored) : NaN;
+    if (Number.isFinite(value)) return Math.min(100, Math.max(0, value));
+  } catch {
+    /* Storage can be unavailable; the service's own default is used. */
+  }
+  return serviceDefaultVolume;
+}
+function storePlayerVolume(value) {
+  try {
+    localStorage.setItem(serviceVolumeStorageKey, String(value));
+  } catch {
+    /* Storage can be unavailable; the value still applies for this session. */
+  }
+}
+
+let playerVolume = readStoredPlayerVolume();
 let emptyPlayerVolumeDirty = false;
+let standInVolumeDragging = false;
+const standInVolumeSelector = '[data-dn-empty-player] input[aria-label="Volume"]';
 let lastLiveVolumeInput = null;
+// The Turntable knob's value as the bar last wrote or read it. A read that matches it is the knob's own echo of a write, not a move.
+let lastKnobVolume = null;
 function readPlayerVolume(input) {
   const value = Number(input && input.value);
   return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : playerVolume;
@@ -430,50 +482,523 @@ function applyPlayerVolume(input, value = playerVolume) {
   if (label) label.textContent = String(value);
 }
 function syncPlayerVolume() {
-  const live = document.querySelector('[data-part="player-bar"]');
-  const liveVolume = live && live.querySelector('input[aria-label="Volume"]');
+  const control = serviceVolumeControl();
   const standIn = document.querySelector('[data-dn-empty-player]');
 
-  if (liveVolume) {
+  if (control) {
+    if (isTurntableKnob(control)) watchTurntableVolume(control);
     if (emptyPlayerVolumeDirty) {
-      setLivePlayerVolume(playerVolume);
       emptyPlayerVolumeDirty = false;
-    } else if (liveVolume !== lastLiveVolumeInput) {
-      playerVolume = readPlayerVolume(liveVolume);
+      // The bar keeps the exact level the listener chose, and the knob follows it.
+      writeServiceVolume(control, playerVolume);
+      storePlayerVolume(playerVolume);
+    } else if (control !== lastLiveVolumeInput) {
+      const knobVolume = readServiceVolume(control);
+      if (knobVolume !== lastKnobVolume) playerVolume = knobVolume;
+      lastKnobVolume = knobVolume;
     }
   }
-  if (standIn) applyPlayerVolume(standIn.querySelector('input[aria-label="Volume"]'));
+  if (standIn) applyPlayerVolume(standIn.querySelector('input[aria-label="Volume"]'), playerVolume);
+}
+
+// The Turntable's Volume knob is the only role="slider" labelled Volume. It stays on the page with an empty queue, when
+// Colour the Record and the card marker are not drawn, so the knob is found by its label when the card is not marked.
+function serviceVolumeControl() {
+  const card = document.querySelector('[data-dn-listening-room-card]');
+  const knob = card?.parentElement?.querySelector('[role="slider"][aria-label="Volume"]')
+    || document.querySelector('[role="slider"][aria-label="Volume"]');
+  if (knob) return knob;
+  const live = document.querySelector('[data-part="player-bar"]');
+  return live?.querySelector('input[aria-label="Volume"]') || null;
+}
+
+function isTurntableKnob(control) {
+  return control.getAttribute?.('role') === 'slider';
+}
+
+function readServiceVolume(control) {
+  if (!isTurntableKnob(control)) return readPlayerVolume(control);
+  const value = Number(control.getAttribute('aria-valuenow'));
+  return Number.isFinite(value) ? value : playerVolume;
+}
+
+// The live bar's slider takes any whole percent and shares the same volume, so it is written whenever it is on screen.
+// Otherwise the Turntable knob is dragged. Its wheel and arrow keys move 5 points at a time, so only a drag reaches
+// every level, and a drag of 180 px spans its whole 0-100 range (Knob.svelte, default size, step 1).
+const turntableKnobDragPx = 180;
+const pointerIdOfMouse = 1;
+function writeServiceVolume(control, value) {
+  if (!isTurntableKnob(control) || livePlayerVolumeInput()) {
+    setLivePlayerVolume(value);
+    return;
+  }
+  const current = readServiceVolume(control);
+  // Recorded before the drag, since an observer may run synchronously while the knob turns.
+  lastKnobVolume = value;
+  if (value !== current) dragTurntableKnob(control, current, value);
+}
+
+// Knob.svelte starts a drag on pointerdown at the dial's centre, where the drag is not a circular one, and sets the
+// value from the vertical distance moved. Pointer 1 is the mouse, which Chromium accepts for capture from a synthetic event.
+function dragTurntableKnob(knob, from, to) {
+  const box = knob.getBoundingClientRect();
+  const clientX = box.left + box.width / 2;
+  const startY = box.top + box.height / 2;
+  const endY = startY - ((to - from) * turntableKnobDragPx) / 100;
+  const pointer = (type, clientY) => new PointerEvent(type, { pointerId: pointerIdOfMouse, button: 0, isPrimary: true, bubbles: true, clientX, clientY });
+  knob.dispatchEvent(pointer('pointerdown', startY));
+  knob.dispatchEvent(pointer('pointermove', endY));
+  knob.dispatchEvent(pointer('pointerup', endY));
+  if (knob.hasPointerCapture(pointerIdOfMouse)) knob.releasePointerCapture(pointerIdOfMouse);
+}
+
+// The knob moves by its own drag and keys, which change no node the document observer sees, so its value is watched on the knob.
+function watchTurntableVolume(knob) {
+  if (knob._dnVolumeWatch || typeof MutationObserver !== 'function') return;
+  knob._dnVolumeWatch = new MutationObserver(() => syncPlayerVolume());
+  knob._dnVolumeWatch.observe(knob, { attributes: true, attributeFilter: ['aria-valuenow'] });
+}
+
+function livePlayerVolumeInput() {
+  const live = document.querySelector('[data-part="player-bar"]');
+  return live ? live.querySelector('input[aria-label="Volume"]') : null;
 }
 
 function setLivePlayerVolume(value) {
-  const live = document.querySelector('[data-part="player-bar"]');
-  const liveVolume = live && live.querySelector('input[aria-label="Volume"]');
+  const liveVolume = livePlayerVolumeInput();
   if (!liveVolume) return;
 
-  const descriptor = liveVolume.constructor && Object.getOwnPropertyDescriptor(liveVolume.constructor.prototype, 'value');
-  if (descriptor && descriptor.set) descriptor.set.call(liveVolume, String(value));
-  else liveVolume.value = String(value);
+  setInputValue(liveVolume, String(value));
   liveVolume.style.setProperty('--fill', `${value}%`);
 
   liveVolume.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   liveVolume.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
 }
 
-function syncEmptyPlayerBar(show) {
-  const standIn = document.querySelector('[data-dn-empty-player]');
-  if (show && !standIn) {
-    const bar = document.createElement('section');
-    bar.setAttribute('data-dn-empty-player', '');
-    bar.setAttribute('aria-label', 'Player, nothing playing');
-    bar.innerHTML = emptyPlayerBarHtml;
-    // The service's CSP blocks style attributes in HTML, so the stand-in's inline values are set through CSSOM.
-    bar.querySelector('[data-testid="cover-placeholder"]').style.backgroundImage = 'linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2))';
-    bar.querySelector('input[aria-label="Seek"]').style.setProperty('--fill', '0%');
-
-    document.body.append(bar);
-  } else if (!show && standIn) {
-    standIn.remove();
+// A stand-in drag goes to the service's control at once when one is on screen. Without one, the value stays pending
+// until a live bar mounts.
+function handlePlayerVolumeInput(input) {
+  if (input.matches(standInVolumeSelector)) {
+    playerVolume = readPlayerVolume(input);
+    storePlayerVolume(playerVolume);
+    // A knob drag made during the listener's own mouse drag takes the mouse's pointer capture and stops the slider after one step,
+    // so the knob follows when the drag is released, at the change event.
+    if (standInVolumeDragging) {
+      applyPlayerVolume(input, playerVolume);
+      return;
+    }
+    emptyPlayerVolumeDirty = true;
+    syncPlayerVolume();
+  } else if (input.matches('[data-part="player-bar"] input[aria-label="Volume"]')) {
+    playerVolume = readPlayerVolume(input);
+    emptyPlayerVolumeDirty = false;
+    lastLiveVolumeInput = input;
+    const standIn = document.querySelector('[data-dn-empty-player]');
+    if (standIn) applyPlayerVolume(standIn.querySelector('input[aria-label="Volume"]'));
   }
+}
+
+function listenForPlayerVolume(doc) {
+  doc.addEventListener('input', event => {
+    if (event.target) handlePlayerVolumeInput(event.target);
+  }, true);
+  doc.addEventListener('change', event => {
+    if (event.target) handlePlayerVolumeInput(event.target);
+  }, true);
+  doc.addEventListener('pointerdown', event => {
+    if (event.target && event.target.matches && event.target.matches(standInVolumeSelector)) standInVolumeDragging = true;
+  }, true);
+  doc.addEventListener('pointerup', () => { standInVolumeDragging = false; }, true);
+  doc.addEventListener('pointercancel', () => { standInVolumeDragging = false; }, true);
+}
+
+// The service's own player controls: the Listening Room card while it replaces the bar, otherwise the live bar.
+function nativePlayerRoot() {
+  return document.querySelector('[data-dn-listening-room-card]') || document.querySelector('[data-part="player-bar"]');
+}
+
+// The bar on screen, where the static clones are placed: the stand-in while it is shown, otherwise the live bar.
+function visiblePlayerRoot() {
+  return document.querySelector('[data-dn-empty-player]') || document.querySelector('[data-part="player-bar"]');
+}
+
+function visibleStaticControl(selector) {
+  const root = visiblePlayerRoot();
+  return root ? root.querySelector(selector) : null;
+}
+
+// The Listening Room card's controls stay enabled even with nothing playing, so a track counts as playing only
+// while the card's deck shows a track title. The live bar keeps its own disabled states.
+function nativeTrackActive() {
+  const card = document.querySelector('[data-dn-listening-room-card]');
+  if (card) return Boolean(listeningRoomNowPlaying(card));
+  return Boolean(document.querySelector('[data-part="player-bar"]'));
+}
+
+// The deck's artist line is the artist, then a span holding the middle dot and the album. Each name is a link only when
+// the service has an id for it, so each is read from its own place in the line, with its link target.
+function listeningRoomDeckNames(card) {
+  const line = card.querySelector('.dn-deck__artist');
+  const albumWrap = line?.querySelector(':scope > span') || null;
+  const artistLink = line?.querySelector(':scope > a.dn-deck__link') || null;
+  const albumLink = albumWrap?.querySelector('a.dn-deck__link') || null;
+  const lineText = line?.textContent || '';
+  const artistText = artistLink ? artistLink.textContent : lineText.slice(0, lineText.length - (albumWrap?.textContent.length || 0));
+  const albumText = albumLink ? albumLink.textContent : (albumWrap?.textContent || '').replace(/^\s*·/, '');
+  const clean = text => text.replace(/\s+/g, ' ').trim();
+  return {
+    artist: { text: clean(artistText), href: artistLink?.getAttribute('href') || '' },
+    album: { text: clean(albumText), href: albumLink?.getAttribute('href') || '' }
+  };
+}
+
+// The Enhanced Player card keeps its track in its own deck markup, so the stand-in reads the card rather than Media Session.
+function listeningRoomNowPlaying(card) {
+  const title = card.querySelector('.dn-deck__track .truncate')?.textContent.trim() || '';
+  if (!title) return null;
+  const { artist, album } = listeningRoomDeckNames(card);
+  // The service's images start as a 1x1 placeholder and keep the real address in data-src, so that is never copied.
+  const thumb = card.querySelector('.dn-deck__thumb img');
+  const thumbSrc = thumb?.getAttribute('src') || '';
+  const artwork = thumbSrc && !thumbSrc.startsWith('data:') ? thumbSrc : (thumb?.getAttribute('data-src') || '');
+  return { title, artist: artist.text, album: album.text, artistHref: artist.href, albumHref: album.href, artwork };
+}
+
+// Listening Room mirrors the embedded card into the stand-in. A stand-in is rebuilt whenever the card it
+// mirrors changes, so no mirrored value or listener outlives its card.
+function syncEmptyPlayerBar(show, card = null) {
+  let standIn = document.querySelector('[data-dn-empty-player]');
+  if (standIn && (!show || standIn._dnMirrorCard !== card)) {
+    standIn._dnCardObserver?.disconnect();
+    standIn.remove();
+    standIn = null;
+  }
+  if (!show) return;
+  if (!standIn) {
+    standIn = createEmptyPlayerBar();
+    standIn._dnMirrorCard = card;
+    // Over a bar that is already showing, the new bar stays invisible until its artwork is drawn, so the swap
+    // never shows the cover empty. A timer ends the wait if the artwork never arrives.
+    if (card && document.querySelector('[data-part="player-bar"]')) {
+      standIn.setAttribute('data-dn-art-pending', '');
+      if (typeof setTimeout === 'function') setTimeout(() => revealStandIn(standIn), listeningRoomArtWaitMs);
+    }
+    document.body.append(standIn);
+    if (card) watchListeningRoomCard(standIn, card);
+  }
+  if (card) mirrorListeningRoomCard(standIn, card);
+}
+
+const listeningRoomArtWaitMs = 600;
+function revealStandIn(standIn) {
+  if (standIn.hasAttribute('data-dn-art-pending')) standIn.removeAttribute('data-dn-art-pending');
+}
+
+// The document observer sees only added and removed nodes, so a pressed Shuffle or Repeat, a changed label, or a new
+// queue count on the card would not reach the stand-in until something else changed. The card is watched for those
+// itself, once per frame. The Sound control is beside the card in the same deck, so its EQ state (the class on the
+// button) is watched through the card's parent. The mirror only writes to the stand-in, so it cannot retrigger this.
+function watchListeningRoomCard(standIn, card) {
+  if (typeof MutationObserver !== 'function' || typeof requestAnimationFrame !== 'function') return;
+  let frame = 0;
+  const observer = new MutationObserver(() => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (standIn._dnMirrorCard === card && !standIn._dnLostAt && standIn.isConnected !== false) mirrorListeningRoomCard(standIn, card);
+    });
+  });
+  observer.observe(card.parentElement || card, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['aria-pressed', 'aria-label', 'disabled', 'class', 'src', 'data-src']
+  });
+  standIn._dnCardObserver = observer;
+}
+
+function createEmptyPlayerBar() {
+  const bar = document.createElement('section');
+  bar.setAttribute('data-dn-empty-player', '');
+  bar.setAttribute('aria-label', 'Player, nothing playing');
+  bar.innerHTML = emptyPlayerBarHtml;
+  // The service's CSP blocks style attributes in HTML, so the stand-in's inline values are set through CSSOM.
+  bar.querySelector('[data-testid="cover-placeholder"]').style.backgroundImage = 'linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2))';
+  const seek = bar.querySelector('input[aria-label="Seek"]');
+  seek.style.setProperty('--fill', '0%');
+  bar.addEventListener('click', event => forwardListeningRoomClick(bar, event));
+  seek.addEventListener('input', () => forwardListeningRoomSeek(bar, 'input'));
+  seek.addEventListener('change', () => {
+    forwardListeningRoomSeek(bar, 'change');
+    seek._dnScrubbing = false;
+  });
+  // The change event follows the release in the same task, so the drag only ends after it has been forwarded.
+  seek.addEventListener('pointerdown', () => { seek._dnScrubbing = true; });
+  seek.addEventListener('pointerup', () => setTimeout(() => { seek._dnScrubbing = false; }, 0));
+  seek.addEventListener('pointercancel', () => { seek._dnScrubbing = false; });
+  seek.addEventListener('blur', () => { seek._dnScrubbing = false; });
+  return bar;
+}
+
+function setInputValue(input, value) {
+  const descriptor = input.constructor && Object.getOwnPropertyDescriptor(input.constructor.prototype, 'value');
+  if (descriptor && descriptor.set) descriptor.set.call(input, value);
+  else input.value = value;
+}
+
+const listeningRoomMirrorKeys = {
+  previous: /^previous$/i,
+  play: /^(?:play|pause)$/i,
+  next: /^next$/i,
+  shuffle: /^(?:toggle )?shuffle$/i,
+  repeat: /^repeat\b/i,
+  // The card's Repeat button reads "Repeat: queue" in that mode and comes first, so Queue is matched by its own label.
+  queue: /^(?:open|toggle) queue\b/i,
+  lyrics: /lyrics/i
+};
+
+// Sound sits in the Turntable beside the card, so it is never found on the card itself.
+function listeningRoomSource(card, key) {
+  if (key === 'sound') return listeningRoomSoundButton();
+  return Array.from(card.querySelectorAll('button')).find(button =>
+    listeningRoomMirrorKeys[key].test(button.getAttribute('aria-label') || '')) || null;
+}
+
+
+// The Enhanced Player card's only range input is its progress slider.
+function listeningRoomSeekSource(card) {
+  return card.querySelector('input[aria-label="Seek"]') || card.querySelector('input[type="range"]');
+}
+
+function rangeFill(input) {
+  const min = Number(input.getAttribute('min') ?? 0);
+  const max = Number(input.getAttribute('max') ?? 100);
+  const fraction = (Number(input.value) - min) / (max - min);
+  return Number.isFinite(fraction) ? `${Math.min(1, Math.max(0, fraction)) * 100}%` : '0%';
+}
+
+const listeningRoomSkipTitle = 'Disabled in this View';
+const listeningRoomToggleKeys = ['shuffle', 'repeat'];
+const listeningRoomToggleClass = 'btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex';
+const listeningRoomIconSize = { previous: 'size-5', play: 'size-6', next: 'size-5', shuffle: 'size-5', repeat: 'size-5' };
+
+// Every write is guarded, since these run from the document observer.
+function mirrorListeningRoomCard(standIn, card) {
+  // A card that is back, or a new one, ends any hand-off.
+  standIn._dnLostAt = 0;
+  // The Enhanced Player card has no player-bar markup, so its deck supplies the track, artwork, and times.
+  const now = listeningRoomNowPlaying(card);
+  standIn._dnHadTrack = Boolean(now);
+  setAttrIfChanged(standIn, 'aria-label', now ? 'Player' : 'Player, nothing playing');
+  const standNow = standIn.querySelector('[data-part="player-bar-now"]');
+  setTextIfChanged(standNow.querySelector('p'), now?.title || '-');
+  const standLinks = standNow.querySelectorAll('.dn-player__link');
+  setTextIfChanged(standLinks[0], now?.album || '-');
+  setTextIfChanged(standLinks[1], now?.artist || '-');
+  // A name the service has no page for stays plain text, so the stand-in has no link to follow for it.
+  setLinkHref(standLinks[0], now?.albumHref);
+  setLinkHref(standLinks[1], now?.artistHref);
+
+  const standCover = standNow.querySelector('.dn-player__cover');
+  let standImage = standCover.querySelector('img');
+  const artworkSrc = now?.artwork || '';
+  if (artworkSrc && standCover._dnArtFailed !== artworkSrc) {
+    if (!standImage) {
+      const image = document.createElement('img');
+      image.className = 'relative w-full h-full object-cover';
+      // A cover that fails to load is dropped and not retried until its URL changes, since this runs from the observer.
+      image.addEventListener('error', () => {
+        standCover._dnArtFailed = image.getAttribute('src');
+        image.remove();
+        standCover.removeAttribute('data-dn-cover-art');
+        revealStandIn(standIn);
+      });
+      image.addEventListener('load', () => revealStandIn(standIn));
+      standCover.append(image);
+      standImage = image;
+    }
+    setAttrIfChanged(standImage, 'alt', now?.album || 'Album');
+    setAttrIfChanged(standImage, 'src', artworkSrc);
+    if (standImage.complete && standImage.naturalWidth > 0) revealStandIn(standIn);
+    // Real artwork is drawn like the live bar's, without the outline that frames the empty placeholder.
+    setAttrIfChanged(standCover, 'data-dn-cover-art', '');
+  } else {
+    if (standImage) standImage.remove();
+    if (standCover.hasAttribute('data-dn-cover-art')) standCover.removeAttribute('data-dn-cover-art');
+    revealStandIn(standIn);
+  }
+
+  const standTimes = standIn.querySelectorAll('.dn-player__time');
+  const cardTimes = card.querySelectorAll('.dn-deck__seek > span');
+  setTextIfChanged(standTimes[0], cardTimes[0]?.textContent.trim() || '0:00');
+  setTextIfChanged(standTimes[1], cardTimes[1]?.textContent.trim() || '0:00');
+
+  const active = Boolean(now);
+  // Skip by rating lives only in the player bar, which the service does not draw while the deck is on screen.
+  const skip = standIn.querySelector('[data-dn-control="skip"]');
+  if (skip) {
+    setAttrIfChanged(skip, 'title', listeningRoomSkipTitle);
+    // A disabled button may not receive hover, so the tooltip is also on the wrapper that holds it.
+    if (skip.parentElement) setAttrIfChanged(skip.parentElement, 'title', listeningRoomSkipTitle);
+  }
+  const seek = standIn.querySelector('input[aria-label="Seek"]');
+  const sourceSeek = listeningRoomSeekSource(card);
+  setPropIfChanged(seek, 'disabled', !active || !sourceSeek || sourceSeek.disabled);
+  setPropIfChanged(seek, 'inert', !sourceSeek);
+  if (sourceSeek) {
+    // An attribute the card leaves unset is removed, so the stand-in's template range (max="1") cannot clamp the mirrored value.
+    for (const name of ['min', 'max', 'step']) {
+      const value = sourceSeek.getAttribute(name);
+      if (value !== null) setAttrIfChanged(seek, name, value);
+      else if (seek.hasAttribute(name)) seek.removeAttribute(name);
+    }
+    // A position the listener is dragging is left alone until the drag ends.
+    // Only a drag in progress is left alone. Focus is not a drag: a slider that was dragged stays focused, and would
+    // otherwise stop following the card, for example when Repeat restarts the track.
+    if (!seek._dnScrubbing && seek.value !== sourceSeek.value) seek.value = sourceSeek.value;
+    const fill = rangeFill(seek);
+    if (seek.style.getPropertyValue('--fill') !== fill) seek.style.setProperty('--fill', fill);
+  }
+
+  const drawerTab = playerDrawerShownTab();
+  for (const key of [...Object.keys(listeningRoomMirrorKeys), 'sound']) {
+    const control = standIn.querySelector(`[data-dn-mirror="${key}"]`);
+    const source = listeningRoomSource(card, key);
+    setPropIfChanged(control, 'disabled', !active || !source || source.disabled);
+    // The card's own Queue, Lyrics and Sound only open something (Lyrics in a panel of its own), so these three keep the
+    // bar's label and icon and show whether the player drawer is open on their tab.
+    if (listeningRoomDrawerTabs[key]) {
+      const open = drawerTab === listeningRoomDrawerTabs[key];
+      setAttrIfChanged(control, 'aria-pressed', open ? 'true' : 'false');
+      setClassIfChanged(control, `btn ${open ? 'dn-btn-action' : 'dn-btn-neutral'} dn-btn-md btn-square`);
+      continue;
+    }
+    if (!source) continue;
+    const label = source.getAttribute('aria-label') || '';
+    setAttrIfChanged(control, 'aria-label', label);
+    setAttrIfChanged(control, 'title', label);
+    const pressed = source.getAttribute('aria-pressed') === 'true';
+    if (source.hasAttribute('aria-pressed')) setAttrIfChanged(control, 'aria-pressed', source.getAttribute('aria-pressed'));
+    // The bar shows a pressed toggle as a soft disc through the .btn-active class, which aria-pressed alone does not give.
+    if (listeningRoomToggleKeys.includes(key)) setClassIfChanged(control, pressed ? `${listeningRoomToggleClass} btn-active` : listeningRoomToggleClass);
+    // The card draws its Shuffle and Repeat one size smaller than the bar, so the copied icon takes the bar's size.
+    const icon = source.querySelector('svg');
+    if (icon) setHtmlIfChanged(control, icon.outerHTML.replace(/\bsize-\d+(?:\.\d+)?\b/, listeningRoomIconSize[key] || '$&'));
+  }
+
+  // The service shows an EQ dot on Sound while EQ is on, and hides it while the EQ drawer is open. The Sound button is
+  // outside the card, so its own btn-active class is the EQ state; the selected drawer tab alone never shows the dot.
+  const soundWrap = standIn.querySelector('[data-dn-mirror="sound"]')?.parentElement;
+  const eqOn = drawerTab !== 'eq' && Boolean(listeningRoomSource(card, 'sound')?.classList?.contains('btn-active'));
+  let eqDot = soundWrap?.querySelector('[data-dn-eq-dot]') || null;
+  if (soundWrap && eqOn) {
+    if (!eqDot) {
+      eqDot = document.createElement('span');
+      eqDot.setAttribute('data-dn-eq-dot', '');
+      eqDot.setAttribute('aria-hidden', 'true');
+      soundWrap.append(eqDot);
+    }
+  } else if (eqDot) {
+    eqDot.remove();
+  }
+
+  const queueControl = standIn.querySelector('[data-dn-mirror="queue"]');
+  const count = active ? listeningRoomQueueCount(card) : '';
+  const wrap = queueControl?.parentElement;
+  let badge = wrap?.querySelector('[data-dn-queue-count]') || null;
+  if (wrap && count) {
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.setAttribute('data-dn-queue-count', '');
+      wrap.append(badge);
+    }
+    setAttrIfChanged(badge, 'aria-label', `${count} upcoming`);
+    setTextIfChanged(badge, count);
+    if (drawerTab === 'queue') setAttrIfChanged(badge, 'data-dn-on', '');
+    else if (badge.hasAttribute('data-dn-on')) badge.removeAttribute('data-dn-on');
+  } else if (badge) {
+    badge.remove();
+  }
+}
+
+// The card's Queue button carries its count as a sibling badge inside an .indicator wrapper.
+function listeningRoomQueueCount(card) {
+  const button = listeningRoomSource(card, 'queue');
+  const text = button?.closest?.('.indicator')?.querySelector('.indicator-item')?.textContent.trim() || '';
+  return /^\d+$/.test(text) ? text : '';
+}
+
+// The service's player drawer is one panel with Queue, Lyrics and Sound tabs. The real player bar toggles it, but the
+// bar is not rendered while the Listening Room deck is on screen and the card's own buttons only ever open it. Its
+// own tab ids are the stable hook, so another drawer (run details, Jam) is never mistaken for it.
+const listeningRoomDrawerTabs = { queue: 'queue', lyrics: 'lyrics', sound: 'eq' };
+const playerDrawerTabPrefix = 'player-drawer-tab-';
+
+function playerDrawerShownTab() {
+  const selected = document.querySelector(`.dn-side-drawer [id^="${playerDrawerTabPrefix}"][aria-selected="true"]`);
+  const tab = selected?.id?.slice(playerDrawerTabPrefix.length);
+  return Object.values(listeningRoomDrawerTabs).includes(tab) ? tab : null;
+}
+
+function selectPlayerDrawerTab(tab, tries) {
+  const button = document.getElementById(`${playerDrawerTabPrefix}${tab}`);
+  if (button) {
+    button.click();
+    return;
+  }
+  if (tries > 0) setTimeout(() => selectPlayerDrawerTab(tab, tries - 1), 30);
+}
+
+// Opens the drawer on a tab, switches it, or closes it when that tab is already showing, as the bar's own buttons do.
+function toggleListeningRoomDrawer(card, key) {
+  const tab = listeningRoomDrawerTabs[key];
+  const shown = playerDrawerShownTab();
+  if (shown === tab) {
+    document.querySelector('.dn-side-drawer button[aria-label^="Close"]')?.click();
+  } else if (shown) {
+    document.getElementById(`${playerDrawerTabPrefix}${tab}`)?.click();
+  } else if (key === 'lyrics') {
+    // The card's Lyrics opens a panel of its own, so the drawer is opened from the Queue button and switched to Lyrics.
+    const queue = listeningRoomSource(card, 'queue');
+    if (!queue || queue.disabled) return;
+    queue.click();
+    selectPlayerDrawerTab('lyrics', 8);
+  } else {
+    const source = listeningRoomSource(card, key);
+    if (source && !source.disabled) source.click();
+  }
+}
+
+// The stand-in only acts through the card's own controls and the service's own drawer, so the service keeps owning playback.
+function forwardListeningRoomClick(standIn, event) {
+  // Nothing is forwarded to a card that has gone, while the bar is held for the hand-off.
+  if (standIn._dnLostAt) return;
+  const key = event.target.closest?.('[data-dn-mirror]')?.getAttribute('data-dn-mirror');
+  const card = standIn._dnMirrorCard;
+  if (!card || !key) return;
+  const source = listeningRoomSource(card, key);
+  if (!source || source.disabled) return;
+  if (listeningRoomDrawerTabs[key]) toggleListeningRoomDrawer(card, key);
+  else source.click();
+}
+
+function forwardListeningRoomSeek(standIn, type) {
+  if (standIn._dnLostAt) return;
+  const seek = standIn.querySelector('input[aria-label="Seek"]');
+  const source = standIn._dnMirrorCard && listeningRoomSeekSource(standIn._dnMirrorCard);
+  if (!source) return;
+  setInputValue(source, seek.value);
+  seek.style.setProperty('--fill', rangeFill(seek));
+  source.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+}
+
+// Media events keep the stand-in's times and progress current between card mutations.
+for (const type of ['timeupdate', 'durationchange', 'loadedmetadata', 'play', 'pause', 'emptied']) {
+  document.addEventListener(type, () => {
+    const standIn = document.querySelector('[data-dn-empty-player]');
+    if (standIn?._dnMirrorCard && !standIn._dnLostAt) mirrorListeningRoomCard(standIn, standIn._dnMirrorCard);
+  }, true);
 }
 
 // The service pads its page and sidebar footer for the player only while its own player is mounted
@@ -506,91 +1031,225 @@ function listeningRoomButton(label) {
   return /(?:colour|color) the record/i.test(label || '');
 }
 
-function listeningRoomControl(button, label) {
-  return button?.getAttribute?.('aria-label')?.match(new RegExp(`^${label}$`, 'i')) ||
-    button?.getAttribute?.('title')?.match(new RegExp(`^${label}$`, 'i'));
+// The black record is a second way to press Colour the Record in the same deck, so a click on it presses that control.
+function forwardRecordClick(event) {
+  const record = event.target?.closest?.('.dn-platter__record');
+  const deck = record?.closest('.dn-deck');
+  if (!deck) return;
+  const colour = Array.from(deck.querySelectorAll('button'))
+    .find(button => listeningRoomButton(button.getAttribute('aria-label')));
+  if (colour && !colour.disabled) colour.click();
+}
+document.addEventListener('click', forwardRecordClick);
+
+// Turntable's knobs are role="slider" elements and its Sound control sits in a data-tip wrapper, so a
+// control is matched by its label on the element or on the tooltip wrapper that holds it.
+const listeningRoomControlSelector = 'button, [role="button"], [role="slider"], input[type="range"], [data-tip]';
+const listeningRoomLabels = {
+  volume: /^volume$/i,
+  bass: /^bass$/i,
+  treble: /^treble$/i,
+  sound: /^(?:open |toggle )?sound$/i
+};
+function listeningRoomLabelled(element, pattern) {
+  const tip = element.closest?.('[data-tip]');
+  if (tip && pattern.test(tip.getAttribute('data-tip') || '')) return tip;
+  const labels = [element.getAttribute?.('aria-label'), element.getAttribute?.('title')];
+  return labels.some(label => pattern.test(label || '')) ? element : null;
 }
 
-function listeningRoomHasQueue(controls) {
-  const media = document.querySelector?.('audio[src], video[src]');
-  if (media && (media.currentSrc || media.getAttribute?.('src'))) return true;
-  return controls.some(button =>
-    /^(?:Play|Pause|Next|Previous)$/i.test(button.getAttribute?.('aria-label') || '') &&
-    !button.disabled
-  );
+function listeningRoomControls(ancestor) {
+  return typeof ancestor.querySelectorAll === 'function'
+    ? Array.from(ancestor.querySelectorAll(listeningRoomControlSelector))
+    : [];
 }
 
-function listeningRoomInset() {
+function listeningRoomTurntable() {
   if (typeof document.querySelectorAll !== 'function') return null;
-  if (listeningRoomColourPlacement) {
-    const { ancestor, colour } = listeningRoomColourPlacement;
-    const controls = typeof ancestor.querySelectorAll === 'function'
-      ? Array.from(ancestor.querySelectorAll('button'))
-      : [];
-    return { ancestor, colour, controls };
-  }
   const buttons = Array.from(document.querySelectorAll('button'));
-  const colour = buttons.find(button => listeningRoomButton(
+  const isColour = button => listeningRoomButton(
     [button.getAttribute?.('aria-label'), button.getAttribute?.('title'), button.textContent].filter(Boolean).join(' ')
-  ));
+  );
+  // A deck can hold two Colour the Record buttons. Moving one into the knob column changes which one comes first in
+  // document order, so the lookup would alternate between them on every sync. The tracked button is kept while it is
+  // still on the page.
+  const tracked = listeningRoomColour?.isConnected && isColour(listeningRoomColour) ? listeningRoomColour : null;
+  const colour = tracked || buttons.find(isColour);
   if (!colour) return null;
 
+  // The body is never searched, so a page-wide match cannot pick up controls outside the Turntable.
   let ancestor = colour.parentElement;
-  while (ancestor) {
-    const controls = typeof ancestor.querySelectorAll === 'function'
-      ? Array.from(ancestor.querySelectorAll('button'))
-      : [];
-    const hasVolume = controls.some(button => listeningRoomControl(button, 'Volume'));
-    const hasBass = controls.some(button => listeningRoomControl(button, 'Bass'));
-    const hasTreble = controls.some(button => listeningRoomControl(button, 'Treble'));
-    if (hasVolume && hasBass && hasTreble) return { ancestor, colour, controls };
+  while (ancestor && ancestor !== document.body) {
+    const controls = listeningRoomControls(ancestor);
+    const has = label => controls.some(control => listeningRoomLabelled(control, listeningRoomLabels[label]));
+    // The service's own player bar is never treated as the Turntable.
+    if (has('volume') && has('bass') && has('treble') && !ancestor.querySelector?.('[data-part="player-bar"]')) {
+      return { colour, knobs: ancestor, controls };
+    }
     ancestor = ancestor.parentElement;
   }
   return null;
 }
 
-let listeningRoomColourPlacement = null;
-function restoreListeningRoomColour() {
-  const placement = listeningRoomColourPlacement;
+// The embedded Enhanced Player card is the child of the knob column that holds Colour the Record. A child
+// that also holds a knob is never chosen, so Volume, Bass, and Treble are never hidden with it.
+function listeningRoomCard(colour, knobs) {
+  let card = colour;
+  while (card && card.parentElement !== knobs) card = card.parentElement;
+  if (!card) return null;
+  // Colour the Record already in the knob column means its card was removed, so a deck mounted since is the card.
+  if (card === colour) return Array.from(knobs.children || []).find(child => child.querySelector?.('.dn-deck')) || null;
+  // A card carrying the player's own now-playing markup is the Enhanced Player, so it is never a knob column.
+  if (card.querySelector('[data-part="player-bar-now"]')) return card;
+  const knobLabels = [listeningRoomLabels.volume, listeningRoomLabels.bass, listeningRoomLabels.treble];
+  const holdsKnob = listeningRoomControls(card).some(control =>
+    knobLabels.some(pattern => listeningRoomLabelled(control, pattern)));
+  return holdsKnob ? null : card;
+}
+
+// Listening Room hides the embedded card, moves Colour the Record out of it into the knob column, and hides the Sound
+// and Colour the Record controls. The knobs stay where the service put them, and the black record still presses Colour.
+let listeningRoomPlacement = null;
+function restoreListeningRoom() {
+  const placement = listeningRoomPlacement;
   if (!placement) return;
-  const { colour, parent, next } = placement;
-  if (parent && colour && !parent.contains?.(colour)) {
-    if (next && next.parentElement === parent && parent.insertBefore) parent.insertBefore(colour, next);
-    else parent.append?.(colour);
+  const { colour, knobs, home, next, card } = placement;
+  // Colour the Record only goes back to a card still on the page. If the service removed the card but kept the
+  // knob column, Colour the Record stays in the knob column rather than moving into a detached card.
+  const homeAttached = home.isConnected || !knobs.isConnected;
+  if (homeAttached && colour.parentElement === knobs && home !== knobs) {
+    if (next && next.parentElement === home) home.insertBefore(colour, next);
+    else home.append(colour);
   }
-  colour?.removeAttribute?.('data-dn-listening-room-colour');
-  listeningRoomColourPlacement = null;
+  card?.removeAttribute?.('data-dn-listening-room-card');
+  listeningRoomPlacement = null;
+}
+
+function placeListeningRoom({ colour, knobs }) {
+  const home = colour.parentElement;
+  const next = colour.nextSibling;
+  const card = listeningRoomCard(colour, knobs);
+  if (card) {
+    setAttrIfChanged(card, 'data-dn-listening-room-card', '');
+    knobs.append(colour);
+  }
+  return { colour, knobs, home, next, card };
+}
+
+let listeningRoomSound = null;
+// The Sound control may be a tooltip wrapper, and only its inner button responds to a click.
+function listeningRoomSoundButton() {
+  if (!listeningRoomSound) return null;
+  return listeningRoomSound.querySelector?.('button, [role="button"]') || listeningRoomSound;
+}
+
+function clearListeningRoomSound() {
+  if (!listeningRoomSound) return;
+  listeningRoomSound.removeAttribute?.('data-dn-listening-room-sound');
+  listeningRoomSound = null;
+}
+
+let listeningRoomColour = null;
+function clearListeningRoomColour() {
+  if (!listeningRoomColour) return;
+  listeningRoomColour.removeAttribute?.('data-dn-listening-room-colour');
+  listeningRoomColour = null;
+}
+
+// Bass and Treble are drawn at the Volume knob's size. The size is read from Volume's own style rather than copied from
+// the Turntable's container breakpoints, and a resize is watched because a container change writes no DOM mutation.
+let listeningRoomToneKnobs = [];
+let listeningRoomSizeWatch = null;
+function listeningRoomKnob(controls, pattern) {
+  return controls.find(control => listeningRoomLabelled(control, pattern))?.closest?.('.dn-knob') || null;
+}
+
+function syncListeningRoomToneSize(controls) {
+  const volume = listeningRoomKnob(controls, listeningRoomLabels.volume);
+  const size = volume && typeof getComputedStyle === 'function'
+    ? getComputedStyle(volume).getPropertyValue('--knob-size').trim()
+    : '';
+  const tone = size
+    ? [listeningRoomLabels.bass, listeningRoomLabels.treble].map(pattern => listeningRoomKnob(controls, pattern)).filter(Boolean)
+    : [];
+  for (const knob of listeningRoomToneKnobs) {
+    if (!tone.includes(knob)) knob.style.removeProperty('--knob-size');
+  }
+  for (const knob of tone) {
+    if (knob.style.getPropertyValue('--knob-size') !== size) knob.style.setProperty('--knob-size', size);
+  }
+  listeningRoomToneKnobs = tone;
+  watchListeningRoomSize(volume);
+}
+
+function watchListeningRoomSize(knob) {
+  if (listeningRoomSizeWatch?.knob === knob || typeof ResizeObserver !== 'function') return;
+  listeningRoomSizeWatch?.observer.disconnect();
+  listeningRoomSizeWatch = null;
+  if (!knob) return;
+  const observer = new ResizeObserver(() => syncListeningRoom());
+  observer.observe(knob);
+  listeningRoomSizeWatch = { knob, observer };
+}
+
+function clearListeningRoomToneSize() {
+  for (const knob of listeningRoomToneKnobs) knob.style.removeProperty('--knob-size');
+  listeningRoomToneKnobs = [];
+  listeningRoomSizeWatch?.observer.disconnect();
+  listeningRoomSizeWatch = null;
 }
 
 function syncListeningRoom() {
-  const inset = listeningRoomInset();
+  const turntable = playerBarPreferenceEnabled ? listeningRoomTurntable() : null;
   const root = document.documentElement;
-  const active = Boolean(inset && listeningRoomHasQueue(inset.controls));
-  if (root?.setAttribute && inset && playerBarPreferenceEnabled) root.setAttribute('data-dn-listening-room', '');
-  else if (root?.removeAttribute) root.removeAttribute('data-dn-listening-room');
-  if (!inset || !playerBarPreferenceEnabled) {
-    restoreListeningRoomColour();
-    return false;
+  if (!turntable) {
+    restoreListeningRoom();
+    root?.removeAttribute?.('data-dn-listening-room');
+    clearListeningRoomSound();
+    clearListeningRoomColour();
+    clearListeningRoomToneSize();
+    return null;
   }
 
-  const { ancestor, colour, controls } = inset;
-  ancestor.setAttribute('data-dn-listening-room-inset', '');
-  colour.setAttribute('data-dn-listening-room-colour', '');
-  const sound = controls.find(button => listeningRoomControl(button, 'Sound'));
-  if (sound) sound.setAttribute('data-dn-listening-room-sound', '');
-
-  if (colour.parentElement === ancestor && ancestor.parentElement) {
-    listeningRoomColourPlacement = { colour, parent: ancestor, next: colour.nextSibling };
-    ancestor.parentElement.append(colour);
+  // A placement is kept while the same Colour the Record and knob column are present, so the moved
+  // Colour the Record is not mistaken for a new layout on the observer's next pass. A card the service
+  // removed ends the placement, so nothing is mirrored from a detached card.
+  const placement = listeningRoomPlacement;
+  const cardRemoved = Boolean(placement?.card && !placement.card.isConnected);
+  // A placement left without a card is placed again once the service mounts a deck in the knob column.
+  const cardMounted = Boolean(placement && !placement.card && listeningRoomCard(turntable.colour, turntable.knobs));
+  if (!placement || cardRemoved || cardMounted || placement.colour !== turntable.colour || placement.knobs !== turntable.knobs) {
+    restoreListeningRoom();
+    listeningRoomPlacement = placeListeningRoom(turntable);
   }
-  return active;
+  setAttrIfChanged(root, 'data-dn-listening-room', '');
+  const sound = turntable.controls.map(control => listeningRoomLabelled(control, listeningRoomLabels.sound)).find(Boolean) || null;
+  // A re-rendered Turntable leaves the previous Sound control marked, so it is unmarked before the new one is.
+  if (listeningRoomSound !== sound) clearListeningRoomSound();
+  listeningRoomSound = sound;
+  if (sound) setAttrIfChanged(sound, 'data-dn-listening-room-sound', '');
+  if (listeningRoomColour !== turntable.colour) clearListeningRoomColour();
+  listeningRoomColour = turntable.colour;
+  setAttrIfChanged(turntable.colour, 'data-dn-listening-room-colour', '');
+  syncListeningRoomToneSize(turntable.controls);
+  return listeningRoomPlacement.card;
 }
+
 
 // These sync functions run from a MutationObserver that watches childList and attributes of the
 // whole document. Any write they make re-triggers the observer, so every write must be skipped when
 // the value is already current; otherwise the renderer spins in a microtask loop and freezes.
 function setAttrIfChanged(element, name, value) {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
+function setLinkHref(link, href) {
+  if (href) setAttrIfChanged(link, 'href', href);
+  else if (link.hasAttribute('href')) link.removeAttribute('href');
+}
+
+function setPropIfChanged(element, name, value) {
+  if (element[name] !== value) element[name] = value;
 }
 
 function setClassIfChanged(element, value) {
@@ -613,21 +1272,28 @@ function setStyleIfChanged(element, name, value) {
 }
 
 const staticFavouriteSelector = '[data-part="player-bar-now"] button[aria-label*="favour" i], [data-part="player-bar-now"] button[aria-label*="favorite" i], [data-part="player-bar-controls"] button[aria-label*="favour" i], [data-part="player-bar-controls"] button[aria-label*="favorite" i]';
+// The Listening Room card may lack the player's data-part markup, so its favourite is also found by label.
+const staticFavouriteFallbackSelector = 'button[aria-label*="favour" i]:not([data-dn-static-favourite]), button[aria-label*="favorite" i]:not([data-dn-static-favourite])';
+function nativeFavouriteButton(root) {
+  if (!root) return null;
+  return root.querySelector(staticFavouriteSelector) || root.querySelector(staticFavouriteFallbackSelector);
+}
 function staticFavouriteHeartHtml(filled) {
   return `<svg viewBox="0 0 24 24" width="24" height="24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-heart size-5${filled ? ' text-error' : ''}" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg>`;
 }
 const staticDetailsMusicHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-music size-5" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
 
 function syncStaticFavouriteButton() {
-  const player = document.querySelector('[data-part="player-bar"]');
-  if (!player) return;
+  const player = nativePlayerRoot();
+  const visible = visiblePlayerRoot();
+  if (!player || !visible) return;
 
-  const tools = player.querySelector('.dn-player__tools');
+  const tools = visible.querySelector('.dn-player__tools');
   const cluster = tools && tools.firstElementChild;
   if (!cluster) return;
 
-  const original = player.querySelector(staticFavouriteSelector);
-  let button = player.querySelector('[data-dn-static-favourite]');
+  const original = nativeFavouriteButton(player);
+  let button = visible.querySelector('[data-dn-static-favourite]');
   if (!button) {
     button = document.createElement('button');
     button.setAttribute('type', 'button');
@@ -640,7 +1306,7 @@ function syncStaticFavouriteButton() {
   setAttrIfChanged(button, 'aria-label', label);
   setAttrIfChanged(button, 'title', label);
   if (button.hasAttribute('aria-pressed')) button.removeAttribute('aria-pressed');
-  const disabled = !original || Boolean(original.disabled);
+  const disabled = !nativeTrackActive() || !original || Boolean(original.disabled);
   if (button.disabled !== disabled) button.disabled = disabled;
   setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square');
   setHtmlIfChanged(button, staticFavouriteHeartHtml(isActive));
@@ -649,7 +1315,7 @@ function syncStaticFavouriteButton() {
     button._dnStaticFavouriteBound = true;
     button.addEventListener('click', () => {
       if (button.disabled) return;
-      const current = player.querySelector(staticFavouriteSelector);
+      const current = nativeFavouriteButton(nativePlayerRoot());
       if (current && typeof current.click === 'function') {
         current.click();
         setTimeout(syncStaticFavouriteButton, 0);
@@ -662,6 +1328,19 @@ function syncStaticFavouriteButton() {
   }
 }
 
+// The Enhanced Player card keeps its format badge and scrobble status in the row beside its Colour the Record button.
+function nowPlayingMarkup(player) {
+  return player.querySelector('[data-part="player-bar-now"]')
+    || player.querySelector('.dn-deck__tray .ml-auto')
+    || player.querySelector('.dn-deck__display');
+}
+
+// The card has no source label, but it shows the drag-a-record hint only for a local track.
+const staticLocalSourceIconHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-folder-open size-4" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path></svg>';
+function deckLocalSource(player) {
+  return Boolean(player.querySelector('.dn-deck__track') && player.querySelector('.dn-deck__hint'));
+}
+
 function removeStaticDetails() {
   const button = document.querySelector('[data-dn-static-details-live]');
   const panel = document.querySelector('[data-dn-static-details-popover]');
@@ -670,7 +1349,7 @@ function removeStaticDetails() {
 }
 
 function positionStaticDetailsOverlays() {
-  const player = document.querySelector('[data-part="player-bar"]') || document.querySelector('[data-dn-empty-player]');
+  const player = visiblePlayerRoot();
   const controls = player && player.querySelector('[data-part="player-bar-controls"]');
   const repeat = controls && controls.querySelector('button[aria-label*="Repeat" i]');
   const button = document.querySelector('[data-dn-static-details-live]');
@@ -695,14 +1374,15 @@ function positionStaticDetailsOverlays() {
 }
 
 function syncStaticDetailsButton() {
-  const livePlayer = document.querySelector('[data-part="player-bar"]');
-  const player = livePlayer || document.querySelector('[data-dn-empty-player]');
+  const visible = visiblePlayerRoot();
+  const nativePlayer = nativePlayerRoot();
+  const player = nativePlayer || visible;
   if (!player) {
     removeStaticDetails();
     return;
   }
 
-  const controls = player.querySelector('[data-part="player-bar-controls"]');
+  const controls = visible && visible.querySelector('[data-part="player-bar-controls"]');
   if (!controls) return;
 
   const repeat = controls.querySelector('button[aria-label*="Repeat" i]');
@@ -739,8 +1419,8 @@ function syncStaticDetailsButton() {
   if (button.parentElement !== document.body) document.body.append(button);
   if (panel.parentElement !== document.body) document.body.append(panel);
 
-  // The empty-queue stand-in keeps the icon visible, but there is no track to describe, so it stays disabled and closed.
-  const idle = !livePlayer;
+  // The empty stand-in keeps the icon visible, but there is no track to describe, so it stays disabled and closed.
+  const idle = !nativePlayer || !nativeTrackActive();
   if (button.disabled !== idle) button.disabled = idle;
   if (idle && !panel.hidden) {
     panel.hidden = true;
@@ -765,14 +1445,15 @@ function syncStaticDetailsButton() {
   }
 
   const source = player.querySelector('.dn-player__source');
-  const sourceText = source ? source.textContent.replace(/\s+/g, ' ').trim() : '-';
+  const deckLocal = !source && deckLocalSource(player);
+  const sourceText = source ? source.textContent.replace(/\s+/g, ' ').trim() : (deckLocal ? 'Local' : '-');
   const sourceParts = sourceText === '-'
     ? ['-', '-']
     : sourceText.split(/\s*[·|]\s*/).map(part => part.trim()).filter(Boolean);
   const sourceName = sourceParts[0] || '-';
   const sourceFormat = (sourceParts[1] || '-').toUpperCase();
   const sourceSvg = source?.querySelector?.('svg');
-  const sourceIcon = sourceSvg?.outerHTML || '';
+  const sourceIcon = sourceSvg?.outerHTML || (deckLocal ? staticLocalSourceIconHtml : '');
   const sourceStyle = sourceSvg && typeof getComputedStyle === 'function' ? getComputedStyle(sourceSvg) : null;
   const escapedSourceName = String(sourceName).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
   const sourceLabel = panel.querySelector('[data-dn-details-source]');
@@ -785,11 +1466,14 @@ function syncStaticDetailsButton() {
     if (copiedIcon && sourceStyle) {
       setStyleIfChanged(copiedIcon, 'color', sourceStyle.color);
       setStyleIfChanged(copiedIcon, 'stroke', sourceStyle.stroke);
+    } else if (copiedIcon && deckLocal) {
+      setStyleIfChanged(copiedIcon, 'color', 'rgb(var(--brand-localfiles))');
     }
   }
   let fileDetails = '-';
   let losslessLabel = '';
-  const now = player.querySelector('[data-part="player-bar-now"]');
+  let badgeFormat = '';
+  const now = nowPlayingMarkup(player);
   if (now && typeof now.querySelectorAll === 'function') {
     const badges = Array.from(now.querySelectorAll('[title]')).slice(0, 32);
     const badge = badges.find(element => {
@@ -797,6 +1481,7 @@ function syncStaticDetailsButton() {
       return /Lossless|Mbps|kHz|Stereo/i.test(title);
     });
     if (badge) {
+      badgeFormat = badge.textContent.trim().toUpperCase();
       const badgeTitle = (badge.getAttribute('title') || '').trim();
       const titleParts = badgeTitle.split(/\s*[·|]\s*/).map(part => part.trim()).filter(Boolean);
       losslessLabel = titleParts.find(part => /^lossless$/i.test(part)) || titleParts.find(part => /lossless/i.test(part)) || '';
@@ -805,7 +1490,7 @@ function syncStaticDetailsButton() {
     }
   }
 
-  const formatText = [sourceFormat !== '-' ? sourceFormat : '', losslessLabel].filter(Boolean).join(' · ') || '-';
+  const formatText = [sourceFormat !== '-' ? sourceFormat : badgeFormat, losslessLabel].filter(Boolean).join(' · ') || '-';
   const formatLabel = panel.querySelector('[data-dn-details-format]');
   if (formatLabel) setTextIfChanged(formatLabel, formatText);
   const fileLabel = panel.querySelector('[data-dn-details-file]');
@@ -813,7 +1498,7 @@ function syncStaticDetailsButton() {
 
   let trackingText = 'TRACKING';
 
-  const trackingNow = player.querySelector('[data-part="player-bar-now"]');
+  const trackingNow = nowPlayingMarkup(player);
   if (trackingNow && typeof trackingNow.querySelectorAll === 'function') {
     const candidates = Array.from(trackingNow.querySelectorAll('span[data-tip], span, p, div, button')).slice(0, 128);
     const statusText = element => [
@@ -878,7 +1563,7 @@ function syncStaticDetailsButton() {
 }
 
 function syncStaticVolumeDivider() {
-  const root = document.querySelector('[data-part="player-bar"], [data-dn-empty-player]');
+  const root = visiblePlayerRoot();
   const tools = root && root.querySelector('.dn-player__tools');
   const volume = tools && tools.querySelector('input[aria-label="Volume"]');
   if (!volume) return;
@@ -892,7 +1577,7 @@ function syncStaticVolumeDivider() {
 // The popover opens as a sibling of the Skip button. Centring it with a :has() selector made Chromium re-match
 // across the bar on every DOM change, so the wrapper is tagged here instead.
 function syncStaticSkipRating() {
-  const root = document.querySelector('[data-part="player-bar"], [data-dn-empty-player]');
+  const root = visiblePlayerRoot();
   const skip = root && root.querySelector('button[aria-label="Skip by rating"]');
   if (skip && skip.parentElement) setAttrIfChanged(skip.parentElement, 'data-dn-skip-rating', '');
 }
@@ -905,6 +1590,8 @@ const staticMenuItems = [
 const staticMenuDotsHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon size-5" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>';
 
 function staticMenuOriginal(item) {
+  const card = document.querySelector('[data-dn-listening-room-card]');
+  if (card) return listeningRoomSource(card, item.key);
   const player = document.querySelector('[data-part="player-bar"]');
   const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
   return cluster ? cluster.querySelector(item.selector) : null;
@@ -912,7 +1599,7 @@ function staticMenuOriginal(item) {
 
 function setStaticMenuOpen(open) {
   const panel = document.querySelector('[data-dn-static-menu-popover]');
-  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-menu]');
+  const button = visibleStaticControl('[data-dn-static-menu]');
   if (panel) panel.hidden = !open;
   if (button) setAttrIfChanged(button, 'aria-expanded', open ? 'true' : 'false');
 }
@@ -926,18 +1613,24 @@ function refreshStaticMenuItems() {
     if (!entry) continue;
     const original = staticMenuOriginal(item);
     const icon = original?.querySelector?.('svg')?.outerHTML || '';
+    const card = document.querySelector('[data-dn-listening-room-card]');
     const badge = original?.nextElementSibling;
-    const count = badge?.classList?.contains('dn-player__count') ? badge.textContent.trim() : '';
+    const count = card
+      ? (item.key === 'queue' ? listeningRoomQueueCount(card) : '')
+      : (badge?.classList?.contains('dn-player__count') ? badge.textContent.trim() : '');
     setHtmlIfChanged(entry, `${icon}<span>${item.label}</span>${count ? `<span data-dn-menu-count>${count}</span>` : ''}`);
-    const disabled = !original || Boolean(original.disabled);
+    const disabled = !nativeTrackActive() || !original || Boolean(original.disabled);
     if (entry.disabled !== disabled) entry.disabled = disabled;
-    setAttrIfChanged(entry, 'aria-checked', original && original.getAttribute('aria-pressed') === 'true' ? 'true' : 'false');
+    const checked = card && listeningRoomDrawerTabs[item.key]
+      ? playerDrawerShownTab() === listeningRoomDrawerTabs[item.key]
+      : Boolean(original && original.getAttribute('aria-pressed') === 'true');
+    setAttrIfChanged(entry, 'aria-checked', checked ? 'true' : 'false');
   }
 }
 
 function positionStaticMenu() {
   const panel = document.querySelector('[data-dn-static-menu-popover]');
-  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-menu]');
+  const button = visibleStaticControl('[data-dn-static-menu]');
   if (!panel || panel.hidden) return;
 
   const rect = button ? button.getBoundingClientRect() : null;
@@ -951,8 +1644,8 @@ function positionStaticMenu() {
 }
 
 function syncStaticMenu() {
-  const player = document.querySelector('[data-part="player-bar"]');
-  const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
+  // The stand-in ships its own More control, so with no service player mounted it is refreshed in place, not removed.
+  const cluster = visiblePlayerRoot()?.querySelector('.dn-player__tools')?.firstElementChild;
   if (!cluster) {
     removeStaticMenu();
     return;
@@ -969,6 +1662,7 @@ function syncStaticMenu() {
   setAttrIfChanged(button, 'aria-label', 'More player options');
   setAttrIfChanged(button, 'title', 'More player options');
   setAttrIfChanged(button, 'aria-haspopup', 'menu');
+  setPropIfChanged(button, 'disabled', !nativeTrackActive());
   setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square');
   setHtmlIfChanged(button, staticMenuDotsHtml);
   if (button.parentElement !== cluster) cluster.append(button);
@@ -988,7 +1682,11 @@ function syncStaticMenu() {
       entry.setAttribute('data-part', 'button');
       entry.addEventListener('click', () => {
         const original = staticMenuOriginal(item);
-        if (original && !original.disabled) original.click();
+        const card = document.querySelector('[data-dn-listening-room-card]');
+        if (original && !original.disabled) {
+          if (card && listeningRoomDrawerTabs[item.key]) toggleListeningRoomDrawer(card, item.key);
+          else original.click();
+        }
         setStaticMenuOpen(false);
       });
       panel.append(entry);
@@ -1032,8 +1730,8 @@ function syncStaticMenu() {
 }
 
 function removeStaticMenu() {
-  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-menu]');
-  if (button && button.parentElement) button.remove();
+  const button = document.querySelector('[data-dn-static-menu]');
+  if (button) button.remove();
   const panel = document.querySelector('[data-dn-static-menu-popover]');
   if (panel) panel.remove();
 }
@@ -1049,7 +1747,7 @@ function staticRatingStarHtml(filled) {
 // source of truth: the current rating is the highest pressed star, and each choice clicks its star.
 // They are found by their star labels, not the group around them, which the service may label differently.
 function staticRatingOriginal(stars) {
-  const player = document.querySelector('[data-part="player-bar"]');
+  const player = nativePlayerRoot();
   return player ? player.querySelector(`button[aria-label="${staticRatingLabel(stars)}"]`) : null;
 }
 
@@ -1063,6 +1761,7 @@ function staticRatingValue() {
 }
 
 function staticRatingsEnabled() {
+  if (!nativeTrackActive()) return false;
   for (let stars = 1; stars <= 5; stars += 1) {
     const original = staticRatingOriginal(stars);
     if (original && !original.disabled) return true;
@@ -1072,14 +1771,14 @@ function staticRatingsEnabled() {
 
 function setStaticRatingsOpen(open) {
   const panel = document.querySelector('[data-dn-static-ratings-popover]');
-  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  const button = visibleStaticControl('[data-dn-static-ratings]');
   if (panel && panel.hidden !== !open) panel.hidden = !open;
   if (button) setAttrIfChanged(button, 'aria-expanded', open ? 'true' : 'false');
 }
 
 function positionStaticRatings() {
   const panel = document.querySelector('[data-dn-static-ratings-popover]');
-  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  const button = visibleStaticControl('[data-dn-static-ratings]');
   if (!panel || panel.hidden) return;
 
   const rect = button ? button.getBoundingClientRect() : null;
@@ -1095,7 +1794,7 @@ function positionStaticRatings() {
 
 function refreshStaticRatings() {
   const panel = document.querySelector('[data-dn-static-ratings-popover]');
-  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  const button = visibleStaticControl('[data-dn-static-ratings]');
   if (!panel || !button) return;
 
   const value = staticRatingValue();
@@ -1132,8 +1831,8 @@ function refreshStaticRatings() {
 }
 
 function syncStaticRatingsButton() {
-  const player = document.querySelector('[data-part="player-bar"]');
-  const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
+  // The stand-in ships its own Ratings control, so with no service player mounted it is refreshed in place, not removed.
+  const cluster = visiblePlayerRoot()?.querySelector('.dn-player__tools')?.firstElementChild;
   const favourite = cluster && cluster.querySelector('[data-dn-static-favourite]');
   if (!favourite) {
     removeStaticRatings();
@@ -1177,6 +1876,7 @@ function syncStaticRatingsButton() {
   }
   if (panel.parentElement !== document.body) document.body.append(panel);
 
+  if (!nativePlayerRoot()) setStaticRatingsOpen(false);
   refreshStaticRatings();
   positionStaticRatings();
 
@@ -1199,7 +1899,7 @@ function syncStaticRatingsButton() {
     // Capture phase, so a click on another player control closes this popup even when that control stops propagation.
     document.addEventListener('click', event => {
       const open = document.querySelector('[data-dn-static-ratings-popover]');
-      const trigger = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+      const trigger = visibleStaticControl('[data-dn-static-ratings]');
       if (open && !open.hidden && !open.contains(event.target) && !(trigger && trigger.contains(event.target))) setStaticRatingsOpen(false);
     }, true);
     document.addEventListener('keydown', event => {
@@ -1213,7 +1913,7 @@ function syncStaticRatingsButton() {
 }
 
 function removeStaticRatings() {
-  const button = document.querySelector('[data-part="player-bar"] [data-dn-static-ratings]');
+  const button = document.querySelector('[data-dn-static-ratings]');
   if (button && button.parentElement) button.parentElement.remove();
   const panel = document.querySelector('[data-dn-static-ratings-popover]');
   if (panel) panel.remove();
@@ -1224,14 +1924,59 @@ function removeStaticFavouriteButton() {
   if (button && button.parentElement) button.remove();
 }
 
+// How long the last Listening Room bar is kept once its card is gone. The service mounts its own bar within a few
+// frames, so a bar still missing after this means nothing is playing, and the empty bar takes over.
+const listeningRoomHandoffMs = 1500;
+const listeningRoomHandoffPollMs = 50;
+let listeningRoomHandoffTimer = null;
+
+// The service's bar is ready to be shown when it has its title and its cover is drawn: a real address (not the 1x1
+// placeholder), loaded, and past the 300 ms fade-in its cover component starts from transparent. Shown any earlier,
+// the cover would be empty or half faded under the bar that is being replaced.
+function liveBarReady(bar) {
+  const title = bar.querySelector('[data-part="player-bar-now"] p')?.textContent.trim();
+  if (!title) return false;
+  const cover = bar.querySelector('.dn-player__cover img');
+  if (!cover) return true;
+  const src = cover.getAttribute?.('src') || '';
+  if (!src || src.startsWith('data:') || !cover.complete || !(cover.naturalWidth > 1)) return false;
+  if (typeof getComputedStyle !== 'function') return true;
+  return Number(getComputedStyle(cover).opacity) >= 0.99;
+}
+
+function holdListeningRoomHandoff(card) {
+  const standIn = document.querySelector('[data-dn-empty-player]');
+  if (card || !standIn?._dnMirrorCard || !standIn._dnHadTrack) return false;
+  const now = Date.now();
+  if (!standIn._dnLostAt) standIn._dnLostAt = now;
+  const live = document.querySelector('[data-part="player-bar"]');
+  if (live && liveBarReady(live)) return false;
+  if (now - standIn._dnLostAt >= listeningRoomHandoffMs) return false;
+  // Loading a cover changes no node, so the hold is re-checked on a short timer until the bar is ready or time is up.
+  if (!listeningRoomHandoffTimer && typeof setTimeout === 'function') {
+    listeningRoomHandoffTimer = setTimeout(() => {
+      listeningRoomHandoffTimer = null;
+      syncPlayerBar();
+    }, listeningRoomHandoffPollMs);
+  }
+  return true;
+}
+
 function syncPlayerBar() {
   const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
-  const standIn = visible && !document.querySelector('[data-part="player-bar"]');
-  const listeningRoom = syncListeningRoom();
-  const effectiveStandIn = standIn && !listeningRoom;
-  syncEmptyPlayerBar(effectiveStandIn);
+  const card = syncListeningRoom();
+  // Leaving the Listening Room removes the card a moment before the service mounts its own bar. The last bar is kept
+  // for that gap, instead of being rebuilt empty and then replaced, so the bar does not flash on the way to another page.
+  if (visible && holdListeningRoomHandoff(card)) {
+    syncEmptyPlayerContent(true, true);
+    return;
+  }
+  // The hidden Listening Room card can itself be the service's player bar, so its presence there must not
+  // suppress the stand-in that replaces it on screen.
+  const standIn = visible && (Boolean(card) || !document.querySelector('[data-part="player-bar"]'));
+  syncEmptyPlayerBar(standIn, card);
   syncPlayerVolume();
-  syncEmptyPlayerContent(visible, effectiveStandIn);
+  syncEmptyPlayerContent(visible, standIn);
   if (visible) {
     syncStaticFavouriteButton();
     syncStaticRatingsButton();
@@ -1686,27 +2431,7 @@ function lookupReleaseGroupId(artwork) {
 window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('click', handleExternalLink, true);
   window.addEventListener('auxclick', handleExternalLink, true);
-  if (document.addEventListener) {
-    document.addEventListener('input', event => {
-      if (event.target && event.target.matches('[data-dn-empty-player] input[aria-label="Volume"]')) {
-        playerVolume = readPlayerVolume(event.target);
-        emptyPlayerVolumeDirty = true;
-        applyPlayerVolume(event.target);
-        const live = document.querySelector('[data-part="player-bar"]');
-        const liveVolume = live && live.querySelector('input[aria-label="Volume"]');
-        if (liveVolume) {
-          setLivePlayerVolume(playerVolume);
-          emptyPlayerVolumeDirty = false;
-        }
-      } else if (event.target && event.target.matches('[data-part="player-bar"] input[aria-label="Volume"]')) {
-        playerVolume = readPlayerVolume(event.target);
-        emptyPlayerVolumeDirty = false;
-        lastLiveVolumeInput = event.target;
-        const standIn = document.querySelector('[data-dn-empty-player]');
-        if (standIn) applyPlayerVolume(standIn.querySelector('input[aria-label="Volume"]'));
-      }
-    }, true);
-  }
+  if (document.addEventListener) listenForPlayerVolume(document);
   setupAlbumArtworkPreview();
   refreshOverlayScrollbar = setupOverlayScrollbar();
   syncEnhancedPlayerRootClass();

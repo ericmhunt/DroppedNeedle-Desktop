@@ -21,7 +21,8 @@
   },
   "devDependencies": {
     "electron": "^45.7.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "jsdom": "^31.3.0"
   },
   "dependencies": {
     "@xhayper/discord-rpc": "^1.5.1",
