@@ -85,6 +85,30 @@ const staticPlayerBarCss = `
     :root[data-dn-listening-room] [data-dn-listening-room-sound] { display: none !important; }
     :root[data-dn-listening-room] [data-dn-listening-room-sound] ~ span { display: none !important; }
     :root[data-dn-listening-room] [data-dn-listening-room-colour] { display: none !important; }
+    /* The platter is 90% of the stage width from its left edge, so the knob row spans that same box to sit centred under it. */
+    @container deck (min-width: 34rem) and (max-width: 53.99rem) {
+      :root[data-dn-listening-room] .dn-deck__controls { grid-template-columns: minmax(0, 1fr); }
+    }
+    /* From 54rem the service puts Bass and Treble beside Volume; the Listening Room stacks all three in one column at one size. */
+    @container deck (min-width: 54rem) {
+      :root[data-dn-listening-room] .dn-deck__knobs { flex: 1; flex-direction: column; justify-content: center; align-items: center; }
+      :root[data-dn-listening-room] .dn-deck__tone { display: contents; }
+      :root[data-dn-listening-room] .dn-deck__knobs .dn-knob { --knob-size: 7rem !important; }
+    }
+    /* Below 54rem Bass and Treble would otherwise copy Volume's size, which the service changes by breakpoint; one size keeps the stack consistent. */
+    @container deck (max-width: 53.99rem) {
+      :root[data-dn-listening-room] .dn-deck__knobs {
+        width: calc(min(100%, 34rem) * .9);
+        margin-left: calc((100% - min(100%, 34rem)) / 2);
+      }
+    }
+    @container deck (max-width: 53.99rem) {
+      :root[data-dn-listening-room] .dn-deck__knobs .dn-knob { --knob-size: 7rem !important; }
+    }
+    /* The service widens the Crate and Search column only from 96rem; from 75rem the Listening Room uses that wider track so its cards fill it. */
+    @media (min-width: 75rem) {
+      :root[data-dn-listening-room] .grid:has(> .min-w-0.self-start + .flex.flex-col.gap-4) { grid-template-columns: minmax(0, 1fr) 24rem; }
+    }
 
     :root {
       --dn-static-bar-height: calc(var(--ms-player-height) - 1.5rem);
@@ -350,6 +374,8 @@ function applyStaticPlayerBarCss() {
 }
 
 applyStaticPlayerBarCss();
+// The Turntable's own Sound (EQ) button is hidden in every mode. The player bar's Sound control still opens the EQ.
+webFrame.insertCSS('.dn-deck__eq { display: none !important; }');
 ipcRenderer.on('primary-player-bar-preference', (_event, enabled) => {
   playerBarPreferenceEnabled = enabled === true;
   applyStaticPlayerBarCss();
@@ -1064,6 +1090,18 @@ function listeningRoomControls(ancestor) {
     : [];
 }
 
+function holdsTurntableControl(element) {
+  const patterns = [listeningRoomLabels.volume, listeningRoomLabels.bass, listeningRoomLabels.treble, listeningRoomLabels.sound];
+  return listeningRoomControls(element).some(control => patterns.some(pattern => listeningRoomLabelled(control, pattern)));
+}
+
+// With an empty queue Colour the Record is not drawn and the card is the "Drop the needle" panel. Its knob column
+// still holds the knobs, so the Turntable is found from the Volume knob, and the card is the child that holds the cue
+// and no Turntable control.
+function isEmptyQueueCard(element) {
+  return !holdsTurntableControl(element) && Boolean(element.querySelector?.('.dn-deck__cue'));
+}
+
 function listeningRoomTurntable() {
   if (typeof document.querySelectorAll !== 'function') return null;
   const buttons = Array.from(document.querySelectorAll('button'));
@@ -1074,16 +1112,20 @@ function listeningRoomTurntable() {
   // document order, so the lookup would alternate between them on every sync. The tracked button is kept while it is
   // still on the page.
   const tracked = listeningRoomColour?.isConnected && isColour(listeningRoomColour) ? listeningRoomColour : null;
-  const colour = tracked || buttons.find(isColour);
-  if (!colour) return null;
+  const colour = tracked || buttons.find(isColour) || null;
+  const volume = colour ? null : Array.from(document.querySelectorAll('[role="slider"]'))
+    .find(knob => listeningRoomLabelled(knob, listeningRoomLabels.volume));
+  const anchor = colour || volume;
+  if (!anchor) return null;
 
   // The body is never searched, so a page-wide match cannot pick up controls outside the Turntable.
-  let ancestor = colour.parentElement;
+  let ancestor = anchor.parentElement;
   while (ancestor && ancestor !== document.body) {
     const controls = listeningRoomControls(ancestor);
     const has = label => controls.some(control => listeningRoomLabelled(control, listeningRoomLabels[label]));
+    const hasCard = colour || Array.from(ancestor.children || []).some(isEmptyQueueCard);
     // The service's own player bar is never treated as the Turntable.
-    if (has('volume') && has('bass') && has('treble') && !ancestor.querySelector?.('[data-part="player-bar"]')) {
+    if (has('volume') && has('bass') && has('treble') && hasCard && !ancestor.querySelector?.('[data-part="player-bar"]')) {
       return { colour, knobs: ancestor, controls };
     }
     ancestor = ancestor.parentElement;
@@ -1092,8 +1134,10 @@ function listeningRoomTurntable() {
 }
 
 // The embedded Enhanced Player card is the child of the knob column that holds Colour the Record. A child
-// that also holds a knob is never chosen, so Volume, Bass, and Treble are never hidden with it.
+// that also holds a knob is never chosen, so Volume, Bass, and Treble are never hidden with it. Without Colour
+// the Record the card is the knob column's empty-queue child.
 function listeningRoomCard(colour, knobs) {
+  if (!colour) return Array.from(knobs.children || []).find(isEmptyQueueCard) || null;
   let card = colour;
   while (card && card.parentElement !== knobs) card = card.parentElement;
   if (!card) return null;
@@ -1116,22 +1160,24 @@ function restoreListeningRoom() {
   const { colour, knobs, home, next, card } = placement;
   // Colour the Record only goes back to a card still on the page. If the service removed the card but kept the
   // knob column, Colour the Record stays in the knob column rather than moving into a detached card.
-  const homeAttached = home.isConnected || !knobs.isConnected;
-  if (homeAttached && colour.parentElement === knobs && home !== knobs) {
-    if (next && next.parentElement === home) home.insertBefore(colour, next);
-    else home.append(colour);
+  if (colour && home) {
+    const homeAttached = home.isConnected || !knobs.isConnected;
+    if (homeAttached && colour.parentElement === knobs && home !== knobs) {
+      if (next && next.parentElement === home) home.insertBefore(colour, next);
+      else home.append(colour);
+    }
   }
   card?.removeAttribute?.('data-dn-listening-room-card');
   listeningRoomPlacement = null;
 }
 
 function placeListeningRoom({ colour, knobs }) {
-  const home = colour.parentElement;
-  const next = colour.nextSibling;
+  const home = colour?.parentElement || null;
+  const next = colour?.nextSibling || null;
   const card = listeningRoomCard(colour, knobs);
   if (card) {
     setAttrIfChanged(card, 'data-dn-listening-room-card', '');
-    knobs.append(colour);
+    if (colour) knobs.append(colour);
   }
   return { colour, knobs, home, next, card };
 }
@@ -1230,7 +1276,7 @@ function syncListeningRoom() {
   if (sound) setAttrIfChanged(sound, 'data-dn-listening-room-sound', '');
   if (listeningRoomColour !== turntable.colour) clearListeningRoomColour();
   listeningRoomColour = turntable.colour;
-  setAttrIfChanged(turntable.colour, 'data-dn-listening-room-colour', '');
+  if (turntable.colour) setAttrIfChanged(turntable.colour, 'data-dn-listening-room-colour', '');
   syncListeningRoomToneSize(turntable.controls);
   return listeningRoomPlacement.card;
 }

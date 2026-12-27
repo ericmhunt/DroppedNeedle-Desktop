@@ -156,6 +156,12 @@ function listeningRoomCardNode({ title = 'Song', artist = 'Wage War', album = 'L
   } });
 }
 
+test('the Turntable Sound button is hidden in every mode, outside the preference-gated CSS', () => {
+  const source = read('preload/primary-remote-preload.js');
+  assert.match(source, /^webFrame\.insertCSS\('\.dn-deck__eq \{ display: none !important; \}'\);$/m, 'the deck Sound wrapper is hidden from load, whatever the preference');
+  assert.equal(source.split('dn-deck__eq').length - 1, 1, 'the rule is inserted once');
+});
+
 test('enhanced player hides only the Listening Room card and Sound control', () => {
   const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(block, /data-dn-listening-room-card\] \{\s*position: absolute !important;[\s\S]*?visibility: hidden !important;/, 'the card is visually removed but stays laid out, so the service keeps its player active');
@@ -410,6 +416,69 @@ test('a deck mounted after its card is removed is placed and hidden, with the st
   assert.equal(dom.html.getAttribute('data-dn-listening-room'), '', 'Listening Room stays on');
 });
 
+// With an empty queue the service draws no Colour the Record, and its Drop the needle panel is the card. The knobs
+// stay, so the Turntable is still found and the panel is hidden.
+function emptyQueueDeck(dom) {
+  const turntable = dom.turntable();
+  turntable.knobRow.remove();
+  const cue = dom.element('div', { class: 'dn-panel' });
+  cue.append(dom.element('h2', { class: 'dn-deck__cue' }, 'Drop the needle'));
+  cue.append(dom.element('button', { 'aria-label': 'Browse' }));
+  turntable.root.append(cue);
+  return { turntable, cue };
+}
+
+test('Listening Room hides the Drop the needle card on an empty queue', () => {
+  const dom = listeningRoomDom();
+  const { turntable, cue } = emptyQueueDeck(dom);
+  dom.page.append(turntable.root);
+  const bar = listeningRoomBar(dom);
+
+  bar.run('syncListeningRoom()');
+  assert.equal(dom.html.getAttribute('data-dn-listening-room'), '', 'Listening Room is on');
+  assert.equal(cue.getAttribute('data-dn-listening-room-card'), '', 'the Drop the needle card is hidden');
+  assert.equal(turntable.sound.getAttribute('data-dn-listening-room-sound'), '', 'the Sound control is hidden');
+  assert.equal(turntable.root.getAttribute('data-dn-listening-room-card'), null, 'the knob column is not hidden');
+});
+
+// The queue ran out and Home removed the deck. Coming back mounts it again with the queue still empty, and the card
+// must stay hidden rather than reappear.
+test('the empty-queue card stays hidden after navigating Home and back to the Listening Room', () => {
+  const dom = listeningRoomDom();
+  const first = emptyQueueDeck(dom);
+  dom.page.append(first.turntable.root);
+  const bar = listeningRoomBar(dom);
+  bar.run('syncListeningRoom()');
+
+  first.turntable.root.remove();
+  bar.run('syncListeningRoom()');
+  assert.equal(dom.html.getAttribute('data-dn-listening-room'), null, 'Home is not the Listening Room');
+
+  const second = emptyQueueDeck(dom);
+  dom.page.append(second.turntable.root);
+  bar.run('syncListeningRoom()');
+  assert.equal(dom.html.getAttribute('data-dn-listening-room'), '', 'Listening Room is on again');
+  assert.equal(second.cue.getAttribute('data-dn-listening-room-card'), '', 'the card is hidden after navigating back');
+});
+
+test('a refilled queue brings Colour the Record back and the card follows it', () => {
+  const dom = listeningRoomDom();
+  const { turntable, cue } = emptyQueueDeck(dom);
+  dom.page.append(turntable.root);
+  const bar = listeningRoomBar(dom);
+  bar.run('syncListeningRoom()');
+
+  cue.remove();
+  const knobRow = dom.element('div');
+  const colour = dom.element('button', { 'aria-label': 'Colour the record' });
+  knobRow.append(colour);
+  turntable.root.append(knobRow);
+  bar.run('syncListeningRoom()');
+  assert.equal(knobRow.getAttribute('data-dn-listening-room-card'), '', 'the card with Colour the Record is hidden');
+  assert.equal(colour.parentElement, turntable.root, 'Colour the Record moves out of the card into the knob column');
+  assert.equal(colour.getAttribute('data-dn-listening-room-colour'), '', 'Colour the Record is hidden');
+});
+
 
 test('a Sound control the service removes is not left marked', () => {
   const dom = listeningRoomDom();
@@ -466,6 +535,17 @@ test('Colour the Record is hidden in Listening Room by a scoped rule, not by rem
   assert.ok(block.includes(':root[data-dn-listening-room] [data-dn-listening-room-colour] { display: none !important; }'));
 });
 
+test('Listening Room centres the knob row under the platter, which spans 90% of the stage from its left edge', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /@container deck \(min-width: 34rem\) and \(max-width: 53\.99rem\) \{\s*:root\[data-dn-listening-room\] \.dn-deck__controls \{ grid-template-columns: minmax\(0, 1fr\); \}\s*\}/, 'the knob column is one full-width column, so the knob row can be sized to the platter');
+  assert.match(block, /@container deck \(max-width: 53\.99rem\) \{\s*:root\[data-dn-listening-room\] \.dn-deck__knobs \{\s*width: calc\(min\(100%, 34rem\) \* \.9\);\s*margin-left: calc\(\(100% - min\(100%, 34rem\)\) \/ 2\);\s*\}\s*\}/, 'the stage is centred at min(100%, 34rem) and the platter is 90% of it from its left edge, so the knob box uses the same span');
+});
+
+test('Listening Room stacks Volume, Bass and Treble in one column at one knob size from 54rem', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /@container deck \(min-width: 54rem\) \{\s*:root\[data-dn-listening-room\] \.dn-deck__knobs \{ flex: 1; flex-direction: column; justify-content: center; align-items: center; \}\s*:root\[data-dn-listening-room\] \.dn-deck__tone \{ display: contents; \}\s*:root\[data-dn-listening-room\] \.dn-deck__knobs \.dn-knob \{ --knob-size: 7rem !important; \}\s*\}/, 'the knobs are direct children of one column that fills the side column, centred vertically, all at the same 7rem size');
+});
+
 test('the record click does not press a disabled Colour the Record control', () => {
   const dom = listeningRoomDom();
   const turntable = dom.turntable();
@@ -481,6 +561,16 @@ test('the record click does not press a disabled Colour the Record control', () 
 
   bar.run('forwardRecordClick({ target: record })');
   assert.equal(presses, 0);
+});
+
+test('Listening Room uses one 7rem knob size below 54rem, so Volume, Bass and Treble match', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /@container deck \(max-width: 53\.99rem\) \{\s*:root\[data-dn-listening-room\] \.dn-deck__knobs \.dn-knob \{ --knob-size: 7rem !important; \}\s*\}/, 'below 54rem the three knobs share one size instead of Bass and Treble copying Volume');
+});
+
+test('Listening Room widens the Crate and Search column from 75rem, ahead of the service\'s 96rem breakpoint', () => {
+  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
+  assert.match(block, /@media \(min-width: 75rem\) \{\s*:root\[data-dn-listening-room\] \.grid:has\(> \.min-w-0\.self-start \+ \.flex\.flex-col\.gap-4\) \{ grid-template-columns: minmax\(0, 1fr\) 24rem; \}\s*\}/, 'the 24rem side column is applied from 1200px, so the 1228px window gets the wider Crate and Search cards');
 });
 
 test('Bass and Treble take the Volume knob size, follow it on resize, and are cleared when Listening Room ends', () => {
@@ -1088,6 +1178,8 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
     },
     webFrame: {
       insertCSS: css => {
+        // The always-on deck Sound rule is not part of the preference-gated static CSS these tests track.
+        if (css.startsWith('.dn-deck__eq')) return 'deck-sound';
         const key = `css-${insertions.size + removals.length + 1}`;
         insertions.set(key, css);
         return key;
@@ -2353,7 +2445,9 @@ test('empty player stand-in and its CSS only use classes the service player mark
   const [css] = bar.insertions.values();
   const standIn = classNames(bar.run('emptyPlayerBarHtml'));
   const styled = new Set([...css.matchAll(/\.(dn-[\w-]+)/g)].map(([, name]) => name));
-  const missing = [...new Set([...standIn, ...styled])].filter(name => !service.has(name));
+  // The Turntable deck classes the Listening Room knob layout targets are the service's, outside the player bar fixture.
+  const turntable = new Set(['dn-deck__controls', 'dn-deck__knobs', 'dn-deck__tone', 'dn-knob']);
+  const missing = [...new Set([...standIn, ...styled])].filter(name => !service.has(name) && !turntable.has(name));
   assert.deepEqual(missing, [], 'classes the service player markup no longer has; refresh tests/fixtures/service-player-bar.html or update the stand-in');
 });
 
