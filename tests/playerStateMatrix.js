@@ -53,6 +53,7 @@ function serviceBar(document) {
 
 // The embedded Enhanced Player card: knob column (Volume, Bass, Treble, Sound) holding the deck card, which holds
 // Colour the Record, the transport, the queue count, and the rating stars. The deck title is the only track signal.
+// With no track the service draws its "Drop the needle" panel in place of the deck, and Colour the Record is not drawn.
 function listeningRoomCard(document, track) {
   const column = document.createElement('section');
   column.setAttribute('data-part', 'turntable');
@@ -63,11 +64,17 @@ function listeningRoomCard(document, track) {
   const artist = track
     ? '<a class="dn-deck__link" href="/artist/w1">Wage War</a><span> · <a class="dn-deck__link" href="/album/l1">Landfall</a></span>'
     : '';
-  column.innerHTML = `
+  const knobs = `
     <div class="dn-knob"><div role="slider" aria-label="Volume" aria-valuenow="61"></div></div>
     <div class="dn-knob"><div role="slider" aria-label="Bass"></div></div>
     <div class="dn-knob"><div role="slider" aria-label="Treble"></div></div>
-    <div data-tip="Sound"><button type="button" aria-label="Open sound"></button></div>
+    <div data-tip="Sound"><button type="button" aria-label="Open sound"></button></div>`;
+  if (!track) {
+    column.innerHTML = `${knobs}
+    <div class="dn-panel"><h2 class="dn-deck__cue">Drop the needle</h2><span class="indicator">${button('Open queue')}<span class="indicator-item">0</span></span><button type="button" aria-label="Browse"></button></div>`;
+    return column;
+  }
+  column.innerHTML = `${knobs}
     <div class="dn-deck">
       <div class="dn-deck__thumb"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="${artwork}></div>
       <div class="dn-deck__track">${track ? '<span class="truncate">Song</span>' : ''}</div>
