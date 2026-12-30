@@ -2100,6 +2100,7 @@ function setupOverlayScrollbar() {
   let dragStartY = 0;
   let dragStartScroll = 0;
   let frame = 0;
+  let revealOnFrame = false;
 
   const show = () => {
     thumb.style.opacity = '1';
@@ -2154,19 +2155,23 @@ function setupOverlayScrollbar() {
     thumb.style.bottom = 'auto';
   };
 
-  const scheduleUpdate = () => {
+  // Only user-driven scrolls and resizes reveal the thumb. DOM mutations keep it in sync without
+  // revealing it, because live content such as countdowns would otherwise keep it visible forever.
+  const scheduleUpdate = (reveal = true) => {
+    if (reveal) revealOnFrame = true;
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       update();
-      show();
+      if (revealOnFrame) show();
+      revealOnFrame = false;
     });
   };
 
-  window.addEventListener('scroll', scheduleUpdate, { passive: true });
+  window.addEventListener('scroll', () => scheduleUpdate(), { passive: true });
   // Element scrolls, such as the album carousel's arrow paging, must not reveal the thumb, so no
   // capture-phase listener is registered on document. Page scrolls still reach the window listener.
-  window.addEventListener('resize', scheduleUpdate);
+  window.addEventListener('resize', () => scheduleUpdate());
   window.addEventListener('wheel', show, { passive: true });
 
   thumb.addEventListener('pointerdown', event => {
@@ -2209,12 +2214,12 @@ function setupOverlayScrollbar() {
   thumb.addEventListener('pointercancel', finishDrag);
 
   if (typeof ResizeObserver === 'function') {
-    const observer = new ResizeObserver(scheduleUpdate);
+    const observer = new ResizeObserver(() => scheduleUpdate(false));
     observer.observe(document.documentElement);
     if (document.body) observer.observe(document.body);
   }
 
-  new MutationObserver(scheduleUpdate).observe(document.documentElement, {
+  new MutationObserver(() => scheduleUpdate(false)).observe(document.documentElement, {
     childList: true,
     subtree: true
   });
