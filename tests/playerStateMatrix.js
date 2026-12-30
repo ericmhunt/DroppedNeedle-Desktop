@@ -159,6 +159,41 @@ function assertMenuItem(world, key, { label, disabled, checked, count = null }) 
   return entry;
 }
 
+// Asserts that both metadata links on the bar on screen match the state: linked means each has an address, and
+// unlinked means neither does. A linked link navigates and sends focused-play-close; an unlinked one stays inert.
+// Either way the default action is never cancelled, so the link still navigates.
+function assertBarMetadataLinks(world, { name, linked }) {
+  const { document, window } = world;
+  const bar = document.querySelector('[data-dn-empty-player]') || document.querySelector('[data-part="player-bar"]');
+  const links = Array.from(bar?.querySelectorAll('.dn-player__link') || []);
+  assert.equal(links.length, 2, `${name} has the album and artist links on the bar on screen`);
+  for (const link of links) {
+    assert.equal(link.hasAttribute('href'), linked, `${name} ${linked ? 'gives each link an address' : 'gives neither link an address'}`);
+  }
+  const sent = [];
+  let defaultPrevented = null;
+  world.window.ipcRenderer.send = channel => sent.push(channel);
+  // Runs after the handler, so it reads the default action the handler left in place. It also stops jsdom from navigating.
+  const probe = event => {
+    defaultPrevented = event.defaultPrevented;
+    event.preventDefault();
+  };
+  world.run('window.addEventListener("click", closeFocusedPlayForBarLink, true)');
+  window.addEventListener('click', probe);
+  try {
+    for (const link of links) {
+      sent.length = 0;
+      defaultPrevented = null;
+      link.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+      assert.deepEqual(sent, linked ? ['focused-play-close'] : [], `${name} ${linked ? 'closes' : 'does not close'} Focused Play on click`);
+      assert.equal(defaultPrevented, false, `${name} keeps its default navigation`);
+    }
+  } finally {
+    window.removeEventListener('click', probe);
+    world.run('window.removeEventListener("click", closeFocusedPlayForBarLink, true)');
+  }
+}
+
 // Registers one test per control and state, and one per control and transition. It checks every control's states
 // before it registers anything, so a control without a check for each state fails its file when the file loads.
 //
@@ -208,4 +243,4 @@ function definePlayerMatrix({ harness, controls }) {
   }
 }
 
-module.exports = { PLAYER_STATES, PLAYER_TRANSITIONS, assertMenuItem, assertToolControl, createPlayerHarness, definePlayerMatrix };
+module.exports = { PLAYER_STATES, PLAYER_TRANSITIONS, assertBarMetadataLinks, assertMenuItem, assertToolControl, createPlayerHarness, definePlayerMatrix };

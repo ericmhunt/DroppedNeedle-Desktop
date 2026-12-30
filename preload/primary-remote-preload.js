@@ -381,6 +381,15 @@ ipcRenderer.on('primary-player-bar-preference', (_event, enabled) => {
   applyStaticPlayerBarCss();
   syncPlayerBar();
 });
+// Focused Play cannot route the page itself, so it clicks the link the service already renders for that name:
+// the deck while the Listening Room card is shown, otherwise the service player bar.
+ipcRenderer.on('focused-play-navigate', (_event, href) => {
+  const card = document.querySelector('[data-dn-listening-room-card]');
+  const links = card
+    ? card.querySelectorAll('.dn-deck__artist a.dn-deck__link[href]')
+    : document.querySelectorAll('[data-part="player-bar"] .dn-player__link[href]');
+  [...links].find(link => link.getAttribute('href') === href)?.click();
+});
 
 // With nothing queued the service unmounts its player, so a stand-in takes its place. Its markup
 // and classes mirror the real player bar minus the tabs and phone-only pieces, so the scoped CSS
@@ -2008,6 +2017,32 @@ function holdListeningRoomHandoff(card) {
   return true;
 }
 
+let lastNowPlayingLinks = '';
+// Sends the artist and album links of the player on screen only when they change, so Focused Play can link to them.
+// The deck supplies them while the Listening Room card is shown; otherwise the service bar does.
+function syncNowPlayingLinks() {
+  const card = document.querySelector('[data-dn-listening-room-card]');
+  let links = { artistHref: '', albumHref: '' };
+  if (card) {
+    const now = listeningRoomNowPlaying(card);
+    links = { artistHref: now?.artistHref || '', albumHref: now?.albumHref || '' };
+  } else {
+    // The service bar lists the album link before the artist link, as the stand-in does.
+    const [album, artist] = document.querySelectorAll('[data-part="player-bar"] .dn-player__link');
+    links = { artistHref: artist?.getAttribute('href') || '', albumHref: album?.getAttribute('href') || '' };
+  }
+  const serialized = JSON.stringify(links);
+  if (serialized === lastNowPlayingLinks) return;
+  lastNowPlayingLinks = serialized;
+  ipcRenderer.send('now-playing-links', links);
+}
+
+// The Enhanced Player bar stays clickable beside Focused Play, so a metadata link in it closes the overlay as it navigates.
+const playerBarLinkSelector = '[data-part="player-bar"] .dn-player__link[href], [data-dn-empty-player] .dn-player__link[href]';
+function closeFocusedPlayForBarLink(event) {
+  if (event.target?.closest?.(playerBarLinkSelector)) ipcRenderer.send('focused-play-close');
+}
+
 function syncPlayerBar() {
   const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
   const card = syncListeningRoom();
@@ -2479,10 +2514,11 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('auxclick', handleExternalLink, true);
   if (document.addEventListener) listenForPlayerVolume(document);
   window.addEventListener('click', event => {
-    const player = event.target?.closest?.('[data-part="player-bar"]');
+    const player = event.target?.closest?.('[data-part="player-bar"], [data-dn-empty-player]');
     if (!player || event.target.closest('button, a, input, select, textarea, [role="button"]')) return;
     ipcRenderer.send('focused-play-toggle');
   }, true);
+  window.addEventListener('click', closeFocusedPlayForBarLink, true);
   setupAlbumArtworkPreview();
   refreshOverlayScrollbar = setupOverlayScrollbar();
   syncEnhancedPlayerRootClass();
@@ -2494,14 +2530,16 @@ window.addEventListener('DOMContentLoaded', () => {
     playerBarFrame = requestAnimationFrame(() => {
       playerBarFrame = 0;
       syncPlayerBar();
+      syncNowPlayingLinks();
     });
   }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['data-theme']
+    attributeFilter: ['data-theme', 'href']
   });
   syncPlayerBar();
+  syncNowPlayingLinks();
 
   const fontSizeProbe = document.createElement('span');
   fontSizeProbe.setAttribute('aria-hidden', 'true');

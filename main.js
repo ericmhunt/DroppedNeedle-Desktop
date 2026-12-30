@@ -65,6 +65,8 @@ let activeContentView = null;
 let rpc = null;
 let discordConnectionState = 'disconnected';
 let latestTrack = null;
+// The Enhanced Player deck's artist and album links, which Focused Play opens.
+let nowPlayingLinks = { artistHref: '', albumHref: '' };
 let focusedPlayOpen = false;
 let serverErrorView = null;
 let serverHealthTimer = null;
@@ -850,8 +852,7 @@ function isRemoteMainFrameSender(event) {
 }
 
 // Each WebContentsView occupies a different region of the frameless window.
-// The shell spans the full window so its transparent Focused Play drawer can
-// layer above the remote page while the title-bar controls remain on top.
+// The shell spans only the title bar; launch/error/settings span the full window.
 function layoutView(view) {
   if (!mainWindow || !view) return;
 
@@ -862,7 +863,7 @@ function layoutView(view) {
   const isServerError = view === serverErrorView;
   const y = isShell || isLaunch || isSettings || isServerError ? 0 : topBarHeight;
   const viewHeight = isShell
-    ? height
+    ? topBarHeight
     : isLaunch || isSettings || isServerError
       ? height
       : height - topBarHeight;
@@ -1389,9 +1390,13 @@ function sendSettingsState(open) {
   }
 }
 
+function focusedPlayState() {
+  return { open: focusedPlayOpen, track: latestTrack && { ...latestTrack, ...nowPlayingLinks } };
+}
+
 function sendFocusedPlayState() {
-  if (shellView && !shellView.webContents.isDestroyed()) {
-    shellView.webContents.send('focused-play-state', { open: focusedPlayOpen, track: latestTrack });
+  if (mainWindow && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('focused-play-state', focusedPlayState());
   }
 }
 
@@ -1494,18 +1499,39 @@ function registerIpcHandlers() {
     return getServerState();
   });
   ipcMain.handle('focused-play-state', event => {
-    if (!isShellSender(event)) throw new Error('Unauthorized Focused Play request.');
-    return { open: focusedPlayOpen, track: latestTrack };
+    if (!isRemoteMainFrameSender(event)) throw new Error('Unauthorized Focused Play request.');
+    return focusedPlayState();
   });
   ipcMain.on('focused-play-close', event => {
-    if (!isShellSender(event)) return;
+    if (!isRemoteMainFrameSender(event)) return;
     focusedPlayOpen = false;
     if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   });
   ipcMain.on('focused-play-toggle', event => {
     if (!isRemoteMainFrameSender(event)) return;
-    focusedPlayOpen = !focusedPlayOpen;
+    focusedPlayOpen = !focusedPlayOpen && Boolean(latestTrack?.title);
     sendFocusedPlayState();
+  });
+  ipcMain.on('now-playing-links', (event, links) => {
+    if (!isRemoteMainFrameSender(event) || !links || typeof links !== 'object') return;
+    nowPlayingLinks = {
+      artistHref: typeof links.artistHref === 'string' ? links.artistHref : '',
+      albumHref: typeof links.albumHref === 'string' ? links.albumHref : ''
+    };
+    sendFocusedPlayState();
+  });
+  // The shell closes Focused Play and the remote page follows the deck link the user picked.
+  ipcMain.on('focused-play-navigate', (event, href) => {
+    const isPrimaryShell = Boolean(mainWindow && event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame);
+    const isDeckLink = typeof href === 'string' && Boolean(href) &&
+      (href === nowPlayingLinks.artistHref || href === nowPlayingLinks.albumHref);
+    if (!isPrimaryShell || !isDeckLink) return;
+    focusedPlayOpen = false;
+    sendFocusedPlayState();
+    if (remoteView && !remoteView.webContents.isDestroyed()) {
+      remoteView.webContents.send('focused-play-navigate', href);
+    }
   });
 
   ipcMain.handle('get-app-version', event => {

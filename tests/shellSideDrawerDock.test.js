@@ -19,6 +19,8 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
   const classes = new Set();
   const classList = {
     contains: name => classes.has(name),
+    add: (...names) => names.forEach(name => classes.add(name)),
+    remove: (...names) => names.forEach(name => classes.delete(name)),
     toggle(name, force) {
       const on = force ?? !classes.has(name);
       if (on) classes.add(name);
@@ -27,7 +29,7 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
     }
   };
   const element = () => ({ dataset: {}, style: {}, append() {}, setAttribute() {}, addEventListener() {} });
-  const ipcRenderer = { sendSync: () => true, on() {}, send() {} };
+  const ipcRenderer = { sendSync: () => true, invoke: () => Promise.resolve(null), on() {}, send() {} };
   const webFrame = { insertCSS: css => { inserted.push(css); return Promise.resolve(); } };
   const dataset = {};
   const shell = { classes, inserted, sheets, sideDrawers, windowWidth, drawerWidth, events: [], dataset };
@@ -52,6 +54,7 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
       createElement: element,
       createElementNS: element
     },
+    requestAnimationFrame: () => 0,
     location: { protocol: 'https:', pathname: '/' },
     Event: class {
       constructor(type) {
@@ -127,6 +130,15 @@ test('the docked drawer layout applies only at 1216px and up and leaves the over
     'the drawer keeps its position below the titlebar');
 });
 
+test('the page underneath is full width while Focused Play is open or dropping', async () => {
+  const { inserted } = await loadShellPreload();
+  const css = inserted.join('\n');
+  assert.match(css, /html\.dn-enhanced-player\.dn-side-drawer-open\.dn-focused-page-full \.dn-main-drawer > \.drawer-content \{\s*margin-right: 0;/,
+    'the page column drops the dock margin under the overlay');
+  assert.ok(css.indexOf('.dn-focused-page-full .dn-main-drawer > .drawer-content') > css.indexOf('margin-right: var(--dn-dock-width);'),
+    'the full-width override comes after the dock margin so it wins');
+});
+
 test('the titlebar stays full width in both layouts', async () => {
   const { inserted } = await loadShellPreload();
   const css = inserted.join('\n');
@@ -179,6 +191,55 @@ test('a docked page lays out as in a window narrower by the measured drawer widt
     'screen and (min-width: 40rem) and (max-width: 1023.5px)',
     '(min-width: 1024px)'
   ], 'closing the drawer restores the original conditions');
+});
+
+test('Focused Play keeps the page at full width while it is open, and until a drawer that dropped with it is gone', async () => {
+  const shell = await loadShellPreload({ windowWidth: 1280, drawerWidth: 380 });
+  shell.classes.add('dn-enhanced-player');
+  shell.sideDrawers.push({});
+  const rules = [media('(min-width: 768px)')];
+  shell.sheets.push(sheet(...rules));
+
+  shell.mutate();
+  assert.equal(rules[0].media.mediaText, '(min-width: 1148px)', 'the docked page is shifted');
+
+  shell.classes.add('dn-focused-play-open');
+  shell.classes.add('dn-focused-page-full');
+  shell.mutate();
+  assert.equal(rules[0].media.mediaText, '(min-width: 768px)', 'the page keeps its full-width layout while Focused Play is open');
+  assert.equal(shell.dataset.dnPageShift, '0', 'the shift published to the page is zero while Focused Play is open');
+
+  shell.classes.add('dn-focused-drawer-exit');
+  shell.mutate();
+  assert.equal(rules[0].media.mediaText, '(min-width: 768px)', 'the page stays full width while the overlay drops');
+
+  // The overlay finishes while the dropped drawer is still mounted: the dock must not return yet, or the page squeezes.
+  shell.classes.delete('dn-focused-play-open');
+  shell.classes.delete('dn-focused-drawer-exit');
+  shell.mutate();
+  assert.equal(rules[0].media.mediaText, '(min-width: 768px)', 'the page does not squeeze when the overlay finishes under a lingering drawer');
+  assert.equal(shell.classes.has('dn-focused-page-full'), true, 'the full-width hold lasts while the dropped drawer is mounted');
+
+  shell.sideDrawers.length = 0;
+  shell.mutate();
+  assert.equal(shell.classes.has('dn-focused-page-full'), false, 'the hold is released once the drawer is gone');
+  assert.equal(shell.classes.has('dn-side-drawer-open'), false, 'no drawer means no dock');
+});
+
+test('a drawer that stays open after Focused Play closes docks the page again at once', async () => {
+  const shell = await loadShellPreload({ windowWidth: 1280, drawerWidth: 380 });
+  shell.classes.add('dn-enhanced-player');
+  shell.sideDrawers.push({});
+  const rule = media('(min-width: 768px)');
+  shell.sheets.push(sheet(rule));
+
+  shell.classes.add('dn-focused-play-open');
+  shell.classes.add('dn-focused-page-full');
+  shell.mutate();
+  shell.classes.delete('dn-focused-play-open');
+  shell.classes.delete('dn-focused-page-full');
+  shell.mutate();
+  assert.equal(rule.media.mediaText, '(min-width: 1148px)', 'a drawer that did not drop with the overlay docks the page after the overlay closes');
 });
 
 test('only width conditions move, and container queries are left alone because they measure the page', async () => {
