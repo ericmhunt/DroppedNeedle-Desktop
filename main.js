@@ -65,6 +65,9 @@ let activeContentView = null;
 let rpc = null;
 let discordConnectionState = 'disconnected';
 let latestTrack = null;
+// The Enhanced Player deck's artist and album links, which Focused Play opens.
+let nowPlayingLinks = { artistHref: '', albumHref: '' };
+let focusedPlayOpen = false;
 let serverErrorView = null;
 let serverHealthTimer = null;
 let serverHealthGeneration = 0;
@@ -918,6 +921,8 @@ function returnToLauncherSignIn(view) {
   isServerErrorState = false;
   currentServerErrorState = null;
   latestTrack = null;
+  focusedPlayOpen = false;
+  if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   void enqueueDiscordWork(clearDiscordActivity);
   loadLaunchView({ returnToSignIn: true });
   sendServerState();
@@ -1199,6 +1204,8 @@ function showServerErrorView(result) {
 
   if (!wasAlreadyShowingError || latestTrack) {
     latestTrack = null;
+    focusedPlayOpen = false;
+    if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
     void enqueueDiscordWork(clearDiscordActivity);
   }
 
@@ -1383,6 +1390,16 @@ function sendSettingsState(open) {
   }
 }
 
+function focusedPlayState() {
+  return { open: focusedPlayOpen, track: latestTrack && { ...latestTrack, ...nowPlayingLinks } };
+}
+
+function sendFocusedPlayState() {
+  if (mainWindow && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('focused-play-state', focusedPlayState());
+  }
+}
+
 // The remote page receives only this boolean; preference storage stays in the main process.
 function sendStaticPlayerBarPreference() {
   if (!remoteView || !mainWindow || mainWindow.webContents.isDestroyed()) return;
@@ -1407,6 +1424,8 @@ function loadConfiguredContent() {
   closeSettingsView();
   currentServerErrorState = null;
   latestTrack = null;
+  focusedPlayOpen = false;
+  if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   void enqueueDiscordWork(clearDiscordActivity);
 
   const url = serverConfig.getServerUrl();
@@ -1478,6 +1497,41 @@ function registerIpcHandlers() {
     }
 
     return getServerState();
+  });
+  ipcMain.handle('focused-play-state', event => {
+    if (!isRemoteMainFrameSender(event)) throw new Error('Unauthorized Focused Play request.');
+    return focusedPlayState();
+  });
+  ipcMain.on('focused-play-close', event => {
+    if (!isRemoteMainFrameSender(event)) return;
+    focusedPlayOpen = false;
+    if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
+  });
+  ipcMain.on('focused-play-toggle', event => {
+    if (!isRemoteMainFrameSender(event)) return;
+    focusedPlayOpen = !focusedPlayOpen && Boolean(latestTrack?.title);
+    sendFocusedPlayState();
+  });
+  ipcMain.on('now-playing-links', (event, links) => {
+    if (!isRemoteMainFrameSender(event) || !links || typeof links !== 'object') return;
+    nowPlayingLinks = {
+      artistHref: typeof links.artistHref === 'string' ? links.artistHref : '',
+      albumHref: typeof links.albumHref === 'string' ? links.albumHref : ''
+    };
+    sendFocusedPlayState();
+  });
+  // The shell closes Focused Play and the remote page follows the deck link the user picked.
+  ipcMain.on('focused-play-navigate', (event, href) => {
+    const isPrimaryShell = Boolean(mainWindow && event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame);
+    const isDeckLink = typeof href === 'string' && Boolean(href) &&
+      (href === nowPlayingLinks.artistHref || href === nowPlayingLinks.albumHref);
+    if (!isPrimaryShell || !isDeckLink) return;
+    focusedPlayOpen = false;
+    sendFocusedPlayState();
+    if (remoteView && !remoteView.webContents.isDestroyed()) {
+      remoteView.webContents.send('focused-play-navigate', href);
+    }
   });
 
   ipcMain.handle('get-app-version', event => {
@@ -1933,6 +1987,8 @@ function createWindow() {
     isRecoveringServer = false;
     pendingInitialServerLoadGeneration = null;
     latestTrack = null;
+    focusedPlayOpen = false;
+    sendFocusedPlayState();
     void enqueueDiscordWork(clearDiscordActivity);
   });
 
@@ -2095,6 +2151,7 @@ if (hasSingleInstanceLock) {
       releaseGroupId: typeof track.releaseGroupId === 'string' ? track.releaseGroupId : null,
       paused: track.paused !== false
     };
+    sendFocusedPlayState();
 
     void enqueueDiscordWork(async () => {
       if (!serverConfig.getDiscordRichPresenceEnabled()) return;

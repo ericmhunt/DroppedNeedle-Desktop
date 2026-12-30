@@ -44,6 +44,8 @@ test('player bar syncs run at most once per frame for document mutation bursts',
     setupAlbumArtworkPreview() {},
     setupOverlayScrollbar() {},
     syncPlayerBar: () => { syncs++; },
+    syncNowPlayingLinks() {},
+    closeFocusedPlayForBarLink() {},
 
     syncEnhancedPlayerRootClass() {},
     handleExternalLink() {},
