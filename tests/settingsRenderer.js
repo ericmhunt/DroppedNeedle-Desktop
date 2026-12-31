@@ -11,6 +11,7 @@ app.disableHardwareAcceleration();
 
 const calls = [];
 let failDiscordSave = false;
+let failFocusedPlaySave = false;
 let failUpdateCheck = false;
 let failRepositoryOpen = false;
 let updateAvailable = false;
@@ -31,6 +32,12 @@ const handlers = {
   'get-discord-rich-presence': () => true,
   'get-static-player-bar': () => true,
   'set-static-player-bar': (_event, enabled) => enabled,
+  'get-focused-play-view': () => 'album-art',
+  'set-focused-play-view': (_event, view) => {
+    calls.push(['focused-play', view]);
+    if (failFocusedPlaySave) throw new Error('Simulated Focused Play write failure');
+    return view;
+  },
   'get-server-appearance-preferences': () => new Promise(resolve => { finishAppearance = resolve; }),
   'get-discord-rpc-status': () => new Promise(resolve => { finishDiscordStatus = resolve; }),
   'set-discord-rich-presence': (_event, enabled) => {
@@ -291,6 +298,21 @@ async function run() {
   assert.equal(await evaluate(() => document.getElementById('discord-presence-toggle').checked), false);
   assert.equal(await evaluate(() => document.getElementById('discord-connection-state').textContent), 'Disabled');
   console.log('PASS: live Discord IPC states, immediate save, independent errors, and rollback');
+
+  await click('player-tab');
+  assert.equal(await evaluate(() => document.getElementById('focused-play-view-album-art').checked), true);
+  assert.equal(await evaluate(() => document.getElementById('focused-play-view-visualizer').checked), false);
+  failFocusedPlaySave = true;
+  await click('focused-play-view-visualizer');
+  await waitFor(() => document.getElementById('focused-play-status-message').textContent === 'Unable to update Focused Play. Please try again.');
+  assert.equal(await evaluate(() => document.getElementById('focused-play-view-album-art').checked), true, 'a failed save rolls back to the saved view');
+  assert.equal(await evaluate(() => document.getElementById('focused-play-view-visualizer').checked), false);
+  failFocusedPlaySave = false;
+  await click('focused-play-view-visualizer');
+  await waitFor(() => document.getElementById('focused-play-status-message').textContent === 'Preference saved.');
+  assert.equal(await evaluate(() => document.getElementById('focused-play-view-visualizer').checked), true);
+  assert.deepEqual(calls.filter(([type]) => type === 'focused-play'), [['focused-play', 'visualizer'], ['focused-play', 'visualizer']]);
+  console.log('PASS: Focused Play first view saves immediately, keeps the saved choice on failure, and reports success');
 
   await click('server-tab');
   await evaluate(() => document.getElementById('settings-form').requestSubmit());

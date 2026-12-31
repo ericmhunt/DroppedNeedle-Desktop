@@ -30,7 +30,7 @@ const {
   describeRequestError,
   getSameOriginRedirectUrl
 } = require('./lib/serverVerification');
-const { createSenderGuards, isMainFrameFromOrigin } = require('./lib/ipcSenders');
+const { createSenderGuards, isDisplayCaptureFromOrigin, isMainFrameFromOrigin } = require('./lib/ipcSenders');
 const { createAppImageUpdateService, resolveAppImagePath } = require('./lib/appImageUpdate');
 
 // Main-process responsibilities are grouped below: Discord, verification,
@@ -1391,7 +1391,7 @@ function sendSettingsState(open) {
 }
 
 function focusedPlayState() {
-  return { open: focusedPlayOpen, track: latestTrack && { ...latestTrack, ...nowPlayingLinks } };
+  return { open: focusedPlayOpen, view: serverConfig.getFocusedPlayView(), track: latestTrack && { ...latestTrack, ...nowPlayingLinks } };
 }
 
 function sendFocusedPlayState() {
@@ -1465,6 +1465,32 @@ function getAppImageUpdateService() {
   return appImageUpdateService;
 }
 
+// Focused Play's visualizer is the only display capture. It returns this frame's own audio, never the screen or another window.
+function isFocusedPlayCaptureRequest(request) {
+  if (!focusedPlayOpen || !remoteView || !mainWindow) return false;
+
+  const configuredUrl = serverConfig.getServerUrl();
+  const configuredIdentity = getServerIdentity(configuredUrl);
+  if (!configuredIdentity || configuredIdentity !== remoteServerIdentity) return false;
+
+  try {
+    return isDisplayCaptureFromOrigin(request, remoteView.webContents, new URL(configuredUrl).origin);
+  } catch {
+    return false;
+  }
+}
+
+function registerDisplayMediaHandler() {
+  electronSession.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    if (!isFocusedPlayCaptureRequest(request)) {
+      callback(null);
+      return;
+    }
+    // enableLocalEcho keeps the captured audio playing through the speakers.
+    callback({ video: request.frame, audio: request.frame, enableLocalEcho: true });
+  });
+}
+
 // Every IPC handler validates its sender because local and remote views share
 // the same main-process channel namespace.
 function registerIpcHandlers() {
@@ -1507,9 +1533,10 @@ function registerIpcHandlers() {
     focusedPlayOpen = false;
     if (typeof sendFocusedPlayState === 'function') sendFocusedPlayState();
   });
+  // Focused Play belongs to the Enhanced Media Player bar. With the bar off, the service's floating player must not open it.
   ipcMain.on('focused-play-toggle', event => {
     if (!isRemoteMainFrameSender(event)) return;
-    focusedPlayOpen = !focusedPlayOpen && Boolean(latestTrack?.title);
+    focusedPlayOpen = !focusedPlayOpen && Boolean(latestTrack?.title) && serverConfig.getStaticPlayerBarEnabled();
     sendFocusedPlayState();
   });
   ipcMain.on('now-playing-links', (event, links) => {
@@ -1861,8 +1888,30 @@ function registerIpcHandlers() {
 
     const isEnabled = Boolean(enabled);
     serverConfig.setStaticPlayerBarEnabled(isEnabled);
+    if (!isEnabled && focusedPlayOpen) {
+      focusedPlayOpen = false;
+      sendFocusedPlayState();
+    }
     sendStaticPlayerBarPreference();
     return isEnabled;
+  });
+
+  ipcMain.handle('get-focused-play-view', event => {
+    if (!isLocalContentSender(event)) {
+      throw new Error('Unauthorized Focused Play preference request.');
+    }
+
+    return serverConfig.getFocusedPlayView();
+  });
+
+  // An unsupported view leaves the saved choice unchanged, and the saved value is returned so Settings shows what is stored.
+  ipcMain.handle('set-focused-play-view', (event, view) => {
+    if (!isLocalContentSender(event)) {
+      throw new Error('Unauthorized Focused Play preference update.');
+    }
+
+    serverConfig.setFocusedPlayView(view);
+    return serverConfig.getFocusedPlayView();
   });
 
   ipcMain.handle('window-toggle-maximize', event => {
@@ -2065,6 +2114,7 @@ if (hasSingleInstanceLock) {
         trustedLocalDocuments.serverError].map(url => `${url}*`)
     });
     registerPrimaryPreloads();
+    registerDisplayMediaHandler();
     createWindow();
     void enqueueDiscordWork(initializeDiscord);
   });

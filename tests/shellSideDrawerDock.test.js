@@ -28,7 +28,7 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
       return on;
     }
   };
-  const element = () => ({ dataset: {}, style: {}, append() {}, setAttribute() {}, addEventListener() {} });
+  const element = () => ({ dataset: {}, style: {}, append() {}, setAttribute() {}, addEventListener() {}, getContext: () => null });
   const ipcRenderer = { sendSync: () => true, invoke: () => Promise.resolve(null), on() {}, send() {} };
   const webFrame = { insertCSS: css => { inserted.push(css); return Promise.resolve(); } };
   const dataset = {};
@@ -77,6 +77,10 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
         observers.push(callback);
       }
       observe() {}
+    },
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
     }
   };
   vm.runInNewContext(source, context);
@@ -153,7 +157,7 @@ test('the docked drawer is a solid column from the titlebar to the player bar wi
   const css = inserted.join('\n');
   const docked = css.slice(css.indexOf('@media (min-width: 1216px)'));
 
-  assert.match(docked, /html\.dn-enhanced-player\.dn-side-drawer-open \.dn-side-drawer \{\s*top: 40px !important;\s*right: 0 !important;\s*bottom: calc\(var\(--ms-bottom-nav-offset, 0px\) \+ var\(--dn-static-bar-height, 0px\)\) !important;\s*width: var\(--dn-dock-width\) !important;\s*border-top: 0 !important;\s*border-bottom: 0 !important;\s*border-right: 0 !important;\s*border-radius: 0 !important;\s*box-shadow: none !important;/,
+  assert.match(docked, /html\.dn-enhanced-player\.dn-side-drawer-open:not\(\.dn-focused-page-full\) \.dn-side-drawer \{\s*top: 40px !important;\s*right: 0 !important;\s*bottom: calc\(var\(--ms-bottom-nav-offset, 0px\) \+ var\(--dn-static-bar-height, 0px\)\) !important;\s*width: var\(--dn-dock-width\) !important;\s*border-top: 0 !important;\s*border-bottom: 0 !important;\s*border-right: 0 !important;\s*border-radius: 0 !important;\s*box-shadow: none !important;/,
     'the drawer meets the titlebar and player bar, flush right, without the floating inset, corners, top or bottom rules, or right line');
   assert.match(docked, /html\.dn-enhanced-player\.dn-side-drawer-open #dn-desktop-overlay-scrollbar \{\s*right: calc\(var\(--dn-dock-width\) \+ 3px\) !important;/,
     'the overlay scrollbar sits at the page edge beside the drawer');

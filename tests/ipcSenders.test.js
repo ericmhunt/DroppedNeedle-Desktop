@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createSenderGuards, isMainFrameFromOrigin } = require('../lib/ipcSenders');
+const { createSenderGuards, isDisplayCaptureFromOrigin, isMainFrameFromOrigin } = require('../lib/ipcSenders');
 
 const expectedDocuments = {
   shell: 'file:///app/shell.html',
@@ -137,6 +137,23 @@ test('remote media IPC accepts the configured remote main frame and rejects subf
       webContents,
       'https://music.example.com'
     ),
+    false
+  );
+});
+
+test('display capture accepts only the configured remote main frame', () => {
+  const mainFrame = { url: 'https://music.example.com/album/1' };
+  const webContents = { mainFrame };
+
+  assert.equal(isDisplayCaptureFromOrigin({ frame: mainFrame }, webContents, 'https://music.example.com'), true);
+  assert.equal(isDisplayCaptureFromOrigin({ frame: null }, webContents, 'https://music.example.com'), false);
+  assert.equal(isDisplayCaptureFromOrigin({}, webContents, 'https://music.example.com'), false);
+  assert.equal(
+    isDisplayCaptureFromOrigin({ frame: { url: 'https://music.example.com/frame' } }, webContents, 'https://music.example.com'),
+    false
+  );
+  assert.equal(
+    isDisplayCaptureFromOrigin({ frame: { url: 'https://attacker.example/' } }, webContents, 'https://music.example.com'),
     false
   );
 });

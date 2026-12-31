@@ -9,13 +9,15 @@ An unofficial desktop app for connecting to an existing DroppedNeedle music serv
 ## Features
 
 - Configure, verify and sign into a DroppedNeedle server.
-- Automatically detects server outages, reconnects when the server recovers, and offers a hold-to-reset recovery screen.
+- **Docked Enhanced Media Player:** a Desktop-only player bar pinned to the bottom of the window with controls the service's floating player does not have. Enabled by default but optional and can be turned off in Settings.
+- **Focused Play:** a new feature with the enhanced media player offering a full-window view of the current track with its album art or a new visualizer. Choose which view opens first in Settings.
+- **In-app updates:** check for, download, and install new releases directly from Settings.
 - Discord Rich Presence with track and playback details.
-- Installers available for Windows and Linux.
-- External links open in your system browser.
 
 > [!IMPORTANT]
 > **Server required:** DroppedNeedle Desktop connects to an existing DroppedNeedle music server. It does not include or install the server, so you need a reachable server URL before using the app.
+>
+> DroppedNeedle Desktop confirmed working with `DroppedNeedle v3.5` and below.
 
 ## Installation
 
@@ -90,7 +92,7 @@ Start-Process "$env:USERPROFILE\Downloads\DroppedNeedle-Desktop-1.7.1.exe"
 
 Enter a reachable `http://` or `https://` server URL and verify it. Sign in to your DroppedNeedle account with a local username and password. **Use server login page** opens the server's own sign-in page for supported alternative methods, and **Forgot password?** accepts a one-time recovery code from a server administrator and resets the local password without signing you in. If all server administrators are locked out, a server owner with host access can use the owner recovery instructions shown in the launcher. Recovery and sign-in over HTTP require acknowledging that the connection is unencrypted. To change the server later, click the app name in the title bar. Settings' Integrations section shows Discord's local IPC connection status and lets you turn Rich Presence on or off; Discord must be running in the same desktop session.
 
-Desktop Settings groups controls into **Server**, **Player**, **Integrations**, and **About**. Server changes require verification; integration and player preferences save immediately. The **Player** section turns on the **Enhanced Media Player**, a Desktop-only layout that pins the player bar to the bottom of the window and adds controls the service's floating player does not have. It is on by default and applies only while you are signed in and the service shows its player. Turning it off uses the service's floating player instead. Switching sections keeps an unapplied server edit, while closing Settings discards it. These controls affect only the desktop app, not the server's settings. The title bar, launcher, outage screen, and Settings follow the signed-in service theme; the last observed theme is remembered for that server when offline, and defaults to Dark.
+Desktop Settings groups controls into **Server**, **Player**, **Integrations**, and **About**. Server changes require verification; integration and player preferences save immediately. The **Player** section turns on the **Enhanced Media Player**, a Desktop-only layout that pins the player bar to the bottom of the window and adds controls the service's floating player does not have. It is on by default and applies only while you are signed in and the service shows its player. Turning it off uses the service's floating player instead. The **Focused Play** subsection sets the view the full-window overlay opens to first, **Album art** (the default) or **Visualizer**; you can still switch views inside the overlay. Focused Play opens only from the Enhanced Media Player bar, and turning the bar off closes it. Switching sections keeps an unapplied server edit, while closing Settings discards it. These controls affect only the desktop app, not the server's settings. The title bar, launcher, outage screen, and Settings follow the signed-in service theme; the last observed theme is remembered for that server when offline, and defaults to Dark.
 
 **About** loads the installed desktop version's release notes from GitHub; an internet connection is required. Links and images are available through **View full release on GitHub**.
 
