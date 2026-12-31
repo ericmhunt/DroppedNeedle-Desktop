@@ -154,6 +154,25 @@
               <p class="field-hint">Turn this off to use the service's floating player instead.</p>
               <div id="static-player-status-message" class="status-message" role="status" aria-live="polite" hidden></div>
             </section>
+            <section class="settings-section" aria-labelledby="focused-play-title">
+              <div class="section-heading">
+                <h3 id="focused-play-title">Focused Play</h3>
+                <p id="focused-play-description">Choose the view Focused Play shows first when you open it from the Enhanced Media Player. You can still switch views inside Focused Play.</p>
+              </div>
+              <fieldset class="choice-group" aria-describedby="focused-play-description">
+                <legend>First view</legend>
+                <label class="choice-option">
+                  <input id="focused-play-view-album-art" type="radio" name="focused-play-view" value="album-art" disabled>
+                  <span>Album art</span>
+                </label>
+                <label class="choice-option">
+                  <input id="focused-play-view-visualizer" type="radio" name="focused-play-view" value="visualizer" disabled>
+                  <span>Visualizer</span>
+                </label>
+              </fieldset>
+              <p class="save-hint">Changes save automatically.</p>
+              <div id="focused-play-status-message" class="status-message" role="status" aria-live="polite" hidden></div>
+            </section>
           </section>
 
           <section id="integrations-panel" class="settings-panel" role="tabpanel" aria-labelledby="integrations-tab" tabindex="0" hidden>

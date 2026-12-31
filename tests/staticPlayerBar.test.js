@@ -1248,6 +1248,23 @@ test('static player bar preference defaults on and persists only explicit change
   assert.equal(fixture.load().getStaticPlayerBarEnabled(), true);
 });
 
+test('focused play view defaults to album art and persists only supported choices', () => {
+  const fixture = configFixture({ url: 'https://one.test/', focusedPlayView: 'nonsense' });
+  let config = fixture.load();
+  assert.equal(config.getFocusedPlayView(), 'album-art', 'an invalid saved value falls back to album art');
+
+  config.setFocusedPlayView('visualizer');
+  config = fixture.load();
+  assert.equal(config.getFocusedPlayView(), 'visualizer');
+  assert.equal(fixture.data().url, 'https://one.test/');
+
+  config.setFocusedPlayView('rainbow');
+  assert.equal(fixture.load().getFocusedPlayView(), 'visualizer', 'an unsupported write leaves the saved choice alone');
+
+  config.setFocusedPlayView('album-art');
+  assert.equal(fixture.load().getFocusedPlayView(), 'album-art');
+});
+
 test('static player bar CSS is inserted during preload, before any document root exists', () => {
   const bar = playerBarContext({ enabled: true });
   assert.equal(bar.insertions.size, 1, 'the preference applies at preload');

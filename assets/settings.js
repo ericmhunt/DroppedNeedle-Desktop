@@ -27,6 +27,8 @@ const discordConnectionState = document.getElementById('discord-connection-state
 const discordConnectionDetail = document.getElementById('discord-connection-detail');
 const staticPlayerToggle = document.getElementById('static-player-toggle');
 const staticPlayerStatusMessage = document.getElementById('static-player-status-message');
+const focusedPlayViewInputs = document.querySelectorAll('input[name="focused-play-view"]');
+const focusedPlayStatusMessage = document.getElementById('focused-play-status-message');
 const releaseNotesCard = document.getElementById('release-notes-card');
 const releaseNotesMeta = document.getElementById('release-notes-meta');
 const releaseNotesMessage = document.getElementById('release-notes-message');
@@ -481,6 +483,32 @@ staticPlayerToggle.addEventListener('change', async () => {
   }
 });
 
+// The Focused Play view saves immediately. Radios stay enabled while saving so keyboard focus is kept, and only the newest request rolls back.
+let savedFocusedPlayView = 'album-art';
+let focusedPlayViewRequest = 0;
+
+function showFocusedPlayView(view) {
+  focusedPlayViewInputs.forEach(input => { input.checked = input.value === view; });
+}
+
+focusedPlayViewInputs.forEach(input => {
+  input.addEventListener('change', async () => {
+    if (!input.checked) return;
+    const request = ++focusedPlayViewRequest;
+    focusedPlayStatusMessage.hidden = true;
+
+    try {
+      savedFocusedPlayView = await window.serverAPI.setFocusedPlayView(input.value);
+      showStatusMessage('Preference saved.', 'success', focusedPlayStatusMessage);
+    } catch (error) {
+      console.error('Unable to update the Focused Play view:', error);
+      showStatusMessage('Unable to update Focused Play. Please try again.', 'error', focusedPlayStatusMessage);
+    } finally {
+      if (request === focusedPlayViewRequest) showFocusedPlayView(savedFocusedPlayView);
+    }
+  });
+});
+
 // Pointer and keyboard handlers provide the same accessible two-second hold.
 removeButton.addEventListener('pointerdown', event => {
   if (event.button !== 0) return;
@@ -624,5 +652,14 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch (error) {
     showStatusMessage('Unable to load the Enhanced Media Player setting. Close and reopen settings to try again.', 'error', staticPlayerStatusMessage);
     console.error('Unable to load the static player bar preference:', error);
+  }
+
+  try {
+    savedFocusedPlayView = await window.serverAPI.getFocusedPlayView();
+    showFocusedPlayView(savedFocusedPlayView);
+    focusedPlayViewInputs.forEach(input => { input.disabled = false; });
+  } catch (error) {
+    showStatusMessage('Unable to load Focused Play. Close and reopen settings to try again.', 'error', focusedPlayStatusMessage);
+    console.error('Unable to load the Focused Play view preference:', error);
   }
 });

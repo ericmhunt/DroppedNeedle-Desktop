@@ -2519,6 +2519,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('auxclick', handleExternalLink, true);
   if (document.addEventListener) listenForPlayerVolume(document);
   window.addEventListener('click', event => {
+    if (!playerBarPreferenceEnabled) return;
     const player = event.target?.closest?.('[data-part="player-bar"], [data-dn-empty-player]');
     if (!player || event.target.closest('button, a, input, select, textarea, [role="button"]')) return;
     ipcRenderer.send('focused-play-toggle');

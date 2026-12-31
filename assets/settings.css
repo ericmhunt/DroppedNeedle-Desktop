@@ -805,6 +805,49 @@ html.server-appearance-square-corners .settings-card * {
   opacity: 0.5;
 }
 
+.choice-group {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  color: var(--white);
+  font-weight: 600;
+}
+
+.choice-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  cursor: pointer;
+}
+
+.choice-option input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--toggle-active);
+}
+
+.choice-option input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.choice-option input:disabled {
+  cursor: wait;
+}
+
+.choice-option:has(input:disabled) {
+  opacity: 0.5;
+}
+
 .about-card {
   padding: 1.5rem;
   background:

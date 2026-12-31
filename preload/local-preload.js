@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('serverAPI', {
   getDiscordRpcStatus: () => ipcRenderer.invoke('get-discord-rpc-status'),
   getStaticPlayerBarEnabled: () => ipcRenderer.invoke('get-static-player-bar'),
   setStaticPlayerBarEnabled: enabled => ipcRenderer.invoke('set-static-player-bar', enabled),
+  getFocusedPlayView: () => ipcRenderer.invoke('get-focused-play-view'),
+  setFocusedPlayView: view => ipcRenderer.invoke('set-focused-play-view', view),
   onDiscordRpcStatus: callback => {
     const listener = (_, status) => callback(status);
     ipcRenderer.on('discord-rpc-status', listener);
