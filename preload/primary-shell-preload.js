@@ -17,7 +17,7 @@ if (ipcRenderer.sendSync('primary-shell-preload-authorized')) {
 
   const focusedPlayScrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
   const syncFocusedPlayBottom = () => {
-    const bar = document.querySelector('[data-part="player-bar"], [data-dn-empty-player]');
+    const bar = document.querySelector('[data-dn-live-player], [data-dn-empty-player], [data-part="player-bar"]:not([data-dn-player-husk])');
     const rect = bar?.getBoundingClientRect();
     const bottom = rect?.height > 0 ? Math.ceil(window.innerHeight - rect.top) : 0;
     document.documentElement.style.setProperty('--dn-focused-bottom', `${bottom}px`);

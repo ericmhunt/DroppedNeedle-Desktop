@@ -72,7 +72,7 @@ function readRemoteAppearancePreferences(fontSizeProbe) {
 // The source pill is sized by its text, which the stand-in's dashes do not fill. Its minimum width
 // holds the tools cluster in the same place in both states; the value is the playing snapshot's width
 // at the default root size, so rem keeps it scaled with it.
-const playerBarScope = ':root :is([data-part="player-bar"], [data-dn-empty-player])';
+const playerBarScope = ':root :is([data-part="player-bar"], [data-dn-empty-player], [data-dn-live-player])';
 const staticPlayerBarCss = `
     /* Visually removed without display:none, so the card stays laid out and in the viewport and the service still activates its player. */
     :root[data-dn-listening-room] [data-dn-listening-room-card] {
@@ -128,6 +128,12 @@ const staticPlayerBarCss = `
       box-shadow: none !important; outline: 0 !important;
       z-index: 56; border-top: 1px solid var(--dn-line); background: var(--color-base-200);
     }
+    /* With its blocks moved into the shell, the service's bar is kept in the viewport but invisible, as the card is above. */
+    :root [data-part="player-bar"][data-dn-player-husk] {
+      position: absolute !important; top: 0 !important; bottom: auto !important;
+      width: 1px !important; height: 1px !important; overflow: hidden !important;
+      opacity: 0 !important; pointer-events: none !important;
+    }
     :root [data-part="player-bar"] button[aria-label="Close player"] {
       display: none !important;
     }
@@ -141,6 +147,7 @@ const staticPlayerBarCss = `
     :root [data-part="player-bar-controls"] button[aria-label*="avourite" i] {
       display: none !important;
     }
+
     ${playerBarScope} .dn-player__grid {
       display: grid; height: 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center; gap: .75rem; padding: 0 .5rem;
@@ -153,6 +160,7 @@ const staticPlayerBarCss = `
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a:first-of-type { order: 1; }
     ${playerBarScope} .dn-player__link[href]:hover { text-decoration: underline; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > span[aria-hidden="true"] { display: none; }
+    :root [data-dn-live-player] .dn-player__genre { display: none !important; }
     :root [data-part="player-bar-now"] .dn-player__mono {
       display: none !important;
     }
@@ -387,7 +395,7 @@ ipcRenderer.on('focused-play-navigate', (_event, href) => {
   const card = document.querySelector('[data-dn-listening-room-card]');
   const links = card
     ? card.querySelectorAll('.dn-deck__artist a.dn-deck__link[href]')
-    : document.querySelectorAll('[data-part="player-bar"] .dn-player__link[href]');
+    : document.querySelectorAll(livePlayerLinkSelector);
   [...links].find(link => link.getAttribute('href') === href)?.click();
 });
 
@@ -543,7 +551,7 @@ function serviceVolumeControl() {
   const knob = card?.parentElement?.querySelector('[role="slider"][aria-label="Volume"]')
     || document.querySelector('[role="slider"][aria-label="Volume"]');
   if (knob) return knob;
-  const live = document.querySelector('[data-part="player-bar"]');
+  const live = livePlayerRoot();
   return live?.querySelector('input[aria-label="Volume"]') || null;
 }
 
@@ -595,7 +603,7 @@ function watchTurntableVolume(knob) {
 }
 
 function livePlayerVolumeInput() {
-  const live = document.querySelector('[data-part="player-bar"]');
+  const live = livePlayerRoot();
   return live ? live.querySelector('input[aria-label="Volume"]') : null;
 }
 
@@ -624,7 +632,7 @@ function handlePlayerVolumeInput(input) {
     }
     emptyPlayerVolumeDirty = true;
     syncPlayerVolume();
-  } else if (input.matches('[data-part="player-bar"] input[aria-label="Volume"]')) {
+  } else if (input.matches('[data-dn-live-player] input[aria-label="Volume"], [data-part="player-bar"] input[aria-label="Volume"]')) {
     playerVolume = readPlayerVolume(input);
     emptyPlayerVolumeDirty = false;
     lastLiveVolumeInput = input;
@@ -648,13 +656,92 @@ function listenForPlayerVolume(doc) {
 }
 
 // The service's own player controls: the Listening Room card while it replaces the bar, otherwise the live bar.
-function nativePlayerRoot() {
-  return document.querySelector('[data-dn-listening-room-card]') || document.querySelector('[data-part="player-bar"]');
+// On pages without the Listening Room card, the service's own controls move from its bar into this shell, one node at a
+// time, so the Enhanced Player lays out only what is listed here. Anything the service adds stays in the bar. The bar stays
+// mounted as a hidden husk, so the service keeps its player; the moved nodes keep the service's wiring and updates.
+const livePlayerControls = [
+  { slot: 'cover', selector: '[data-part="player-bar-now"] > div:first-child' },
+  { slot: 'now-text', selector: '[data-part="player-bar-now"] .min-w-0 > p' },
+  { slot: 'transport-buttons', selector: 'div:has(> button[aria-label="Skip by rating"])' },
+  { slot: 'transport-buttons', selector: 'button[aria-label="Toggle shuffle"]' },
+  { slot: 'transport-buttons', selector: 'button[aria-label="Previous"]' },
+  { slot: 'transport-buttons', selector: 'button[aria-label="Play"]' },
+  { slot: 'transport-buttons', selector: 'button[aria-label="Next"]' },
+  { slot: 'transport-buttons', selector: 'button[aria-label^="Repeat"]' },
+  { slot: 'transport', selector: '.dn-player__seek' },
+  { slot: 'tool-buttons', selector: '.dn-player__tools > div > span:has(> button[aria-label^="Toggle queue"])' },
+  { slot: 'tool-buttons', selector: '.dn-player__tools > div > button[aria-label="Toggle lyrics"]' },
+  { slot: 'tool-buttons', selector: '.dn-player__tools > div > span:has(> button[aria-label="Toggle sound"])' },
+  { slot: 'tool-meta', selector: '.dn-player__tool-meta > div' }
+];
+const livePlayerShellHtml = `
+  <div class="dn-player__grid">
+    <div class="dn-player__now" data-part="player-bar-now">
+      <div class="shrink-0" data-dn-slot="cover"></div>
+      <div class="min-w-0 flex-1" data-dn-slot="now-text"></div>
+    </div>
+    <div class="dn-player__transport" data-part="player-bar-controls" data-dn-slot="transport">
+      <div class="dn-player__buttons flex items-center gap-1" data-dn-slot="transport-buttons"></div>
+    </div>
+    <div class="dn-player__tools">
+      <div class="dn-player__tool-buttons flex items-center gap-2" data-dn-slot="tool-buttons"></div>
+      <span class="dn-player__rule"></span>
+      <div class="dn-player__tool-meta" data-dn-slot="tool-meta"></div>
+    </div>
+  </div>`;
+const livePlayerLinkSelector = '[data-dn-live-player] .dn-player__link[href], [data-part="player-bar"] .dn-player__link[href]';
+
+function livePlayerRoot() {
+  return document.querySelector('[data-dn-live-player]') || document.querySelector('[data-part="player-bar"]');
 }
 
-// The bar on screen, where the static clones are placed: the stand-in while it is shown, otherwise the live bar.
+// A moved node leaves a comment where it was in the bar, so returning the node puts it back where the service rendered it.
+function moveLivePlayerNode(shell, node, slotName, order) {
+  const marker = document.createComment('dn-live-player');
+  node.replaceWith(marker);
+  node._dnLiveMarker = marker;
+  node._dnLiveOrder = order;
+  const slot = shell.querySelector(`[data-dn-slot="${slotName}"]`);
+  const later = Array.from(slot.children).find(child => child._dnLiveOrder > order);
+  slot.insertBefore(node, later || null);
+}
+
+function syncLivePlayerShell(show) {
+  const bar = document.querySelector('[data-part="player-bar"]');
+  // The Listening Room card can be the service's bar, so controls are never returned into it.
+  const barGrid = bar && !bar.hasAttribute('data-dn-listening-room-card') ? bar.querySelector('.dn-player__grid') || bar : null;
+  let shell = document.querySelector('[data-dn-live-player]');
+  if (!show || !barGrid) {
+    bar?.removeAttribute('data-dn-player-husk');
+    if (shell) {
+      for (const node of shell.querySelectorAll('*')) node._dnLiveMarker?.replaceWith(node);
+      shell.remove();
+    }
+    return;
+  }
+  if (!shell) {
+    shell = document.createElement('section');
+    shell.setAttribute('data-dn-live-player', '');
+    shell.setAttribute('aria-label', 'Player');
+    shell.innerHTML = livePlayerShellHtml;
+    document.body.append(shell);
+  }
+  bar.setAttribute('data-dn-player-husk', '');
+  // A bar the service rebuilt takes its markers with it, so nodes moved from the old bar are dropped before the new ones move.
+  for (const node of shell.querySelectorAll('*')) if (node._dnLiveMarker && !node._dnLiveMarker.isConnected) node.remove();
+  let order = 0;
+  for (const { slot, selector } of livePlayerControls) {
+    for (const node of barGrid.querySelectorAll(selector)) moveLivePlayerNode(shell, node, slot, order++);
+  }
+}
+
+// Native lookups read the service's controls wherever they render now: the moved ones are in the shell, the rest in the bar.
+function nativePlayerRoot() {
+  return document.querySelector('[data-dn-listening-room-card]') || document.querySelector('[data-dn-live-player]') || document.querySelector('[data-part="player-bar"]');
+}
+
 function visiblePlayerRoot() {
-  return document.querySelector('[data-dn-empty-player]') || document.querySelector('[data-part="player-bar"]');
+  return document.querySelector('[data-dn-empty-player]') || livePlayerRoot();
 }
 
 function visibleStaticControl(selector) {
@@ -1647,7 +1734,7 @@ const staticMenuDotsHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill
 function staticMenuOriginal(item) {
   const card = document.querySelector('[data-dn-listening-room-card]');
   if (card) return listeningRoomSource(card, item.key);
-  const player = document.querySelector('[data-part="player-bar"]');
+  const player = nativePlayerRoot();
   const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
   return cluster ? cluster.querySelector(item.selector) : null;
 }
@@ -2004,7 +2091,7 @@ function holdListeningRoomHandoff(card) {
   if (card || !standIn?._dnMirrorCard || !standIn._dnHadTrack) return false;
   const now = Date.now();
   if (!standIn._dnLostAt) standIn._dnLostAt = now;
-  const live = document.querySelector('[data-part="player-bar"]');
+  const live = livePlayerRoot();
   if (live && liveBarReady(live)) return false;
   if (now - standIn._dnLostAt >= listeningRoomHandoffMs) return false;
   // Loading a cover changes no node, so the hold is re-checked on a short timer until the bar is ready or time is up.
@@ -2028,7 +2115,7 @@ function syncNowPlayingLinks() {
     links = { artistHref: now?.artistHref || '', albumHref: now?.albumHref || '' };
   } else {
     // The service bar lists the album link before the artist link, as the stand-in does.
-    const [album, artist] = document.querySelectorAll('[data-part="player-bar"] .dn-player__link');
+    const [album, artist] = document.querySelectorAll(livePlayerLinkSelector);
     links = { artistHref: artist?.getAttribute('href') || '', albumHref: album?.getAttribute('href') || '' };
   }
   const serialized = JSON.stringify(links);
@@ -2038,7 +2125,7 @@ function syncNowPlayingLinks() {
 }
 
 // The Enhanced Player bar stays clickable beside Focused Play, so a metadata link in it closes the overlay as it navigates.
-const playerBarLinkSelector = '[data-part="player-bar"] .dn-player__link[href], [data-dn-empty-player] .dn-player__link[href]';
+const playerBarLinkSelector = livePlayerLinkSelector + ', [data-dn-empty-player] .dn-player__link[href]';
 function closeFocusedPlayForBarLink(event) {
   if (event.target?.closest?.(playerBarLinkSelector)) ipcRenderer.send('focused-play-close');
 }
@@ -2049,12 +2136,14 @@ function syncPlayerBar() {
   // Leaving the Listening Room removes the card a moment before the service mounts its own bar. The last bar is kept
   // for that gap, instead of being rebuilt empty and then replaced, so the bar does not flash on the way to another page.
   if (visible && holdListeningRoomHandoff(card)) {
+    syncLivePlayerShell(false);
     syncEmptyPlayerContent(true, true);
     return;
   }
   // The hidden Listening Room card can itself be the service's player bar, so its presence there must not
   // suppress the stand-in that replaces it on screen.
   const standIn = visible && (Boolean(card) || !document.querySelector('[data-part="player-bar"]'));
+  syncLivePlayerShell(visible && !card);
   syncEmptyPlayerBar(standIn, card);
   syncPlayerVolume();
   syncEmptyPlayerContent(visible, standIn);
@@ -2092,7 +2181,7 @@ function setupOverlayScrollbar() {
   const topInset = 54;
   const bottomInset = () => {
     if (!playerBarVisible) return 14;
-    const bar = document.querySelector('[data-part="player-bar"], [data-dn-empty-player]');
+    const bar = document.querySelector('[data-dn-live-player], [data-dn-empty-player], [data-part="player-bar"]:not([data-dn-player-husk])');
     return 14 + (bar ? Math.max(0, window.innerHeight - bar.getBoundingClientRect().top) : 0);
   };
   let fadeTimer = null;
@@ -2520,8 +2609,9 @@ window.addEventListener('DOMContentLoaded', () => {
   if (document.addEventListener) listenForPlayerVolume(document);
   window.addEventListener('click', event => {
     if (!playerBarPreferenceEnabled) return;
-    const player = event.target?.closest?.('[data-part="player-bar"], [data-dn-empty-player]');
-    if (!player || event.target.closest('button, a, input, select, textarea, [role="button"]')) return;
+    const player = event.target?.closest?.('[data-dn-live-player], [data-part="player-bar"], [data-dn-empty-player]');
+    // The service's Skip by rating popover lives inside its button's wrapper, so its empty space must not open Focused Play.
+    if (!player || event.target.closest('button, a, input, select, textarea, [role="button"], [data-dn-static-ratings-popover], [data-dn-skip-rating]')) return;
     ipcRenderer.send('focused-play-toggle');
   }, true);
   window.addEventListener('click', closeFocusedPlayForBarLink, true);
@@ -2531,6 +2621,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // Render bursts can produce many mutation batches per frame. Syncing once per frame, before paint,
   // keeps the sync's layout reads from forcing a style/layout pass after every batch.
   let playerBarFrame = 0;
+  // A rating changes only the service's aria-pressed, with no node added or removed. Watching it keeps the stand-in's stars in step without waiting for the 1 s poll.
   new MutationObserver(() => {
     if (playerBarFrame) return;
     playerBarFrame = requestAnimationFrame(() => {
@@ -2542,7 +2633,7 @@ window.addEventListener('DOMContentLoaded', () => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['data-theme', 'href']
+    attributeFilter: ['data-theme', 'href', 'aria-pressed']
   });
   syncPlayerBar();
   syncNowPlayingLinks();

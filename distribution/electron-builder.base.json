@@ -10,6 +10,10 @@
     "!docs/**",
     "!distribution/**",
     "!packaging/**",
-    "!tests/**"
+    "!tests/**",
+    "!tmp-shots/**",
+    "!.zed/**",
+    "!**/*.map",
+    "!assets/screenshot.png"
   ]
 }
