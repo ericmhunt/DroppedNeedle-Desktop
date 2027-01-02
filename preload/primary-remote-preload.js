@@ -811,7 +811,7 @@ function setInputValue(input, value) {
 // reveal does, so one rule set covers every bar element. A leaving bar stays in the DOM until its drop ends.
 const playerBarMotionMs = 350;
 let playerBarMotionTimer = null;
-// True while the live bar and the stand-in trade places in one pass, so they fade in place rather than moving.
+// True while the live bar and the stand-in trade places in one pass, so the incoming bar appears in place with no motion.
 let playerBarSwapping = false;
 
 function runPlayerBarMotion(name) {
