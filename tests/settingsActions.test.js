@@ -1,15 +1,12 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const { createSenderGuards } = require('../lib/ipcSenders');
-
-const source = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-const start = source.indexOf('function registerIpcHandlers() {');
-const end = source.indexOf('\nfunction createWindow()', start);
-assert.ok(start >= 0 && end > start);
+const { createDiscordPresence } = require('../lib/discordPresence');
+const { registerAppIpcHandlers } = require('../main/ipc/app');
+const { registerAppearanceIpcHandlers } = require('../main/ipc/appearance');
+const { registerDiscordIpcHandlers } = require('../main/ipc/discord');
+const { createServerAppearance } = require('../main/serverAppearance');
 
 const releaseResponse = {
   data: {
@@ -56,23 +53,47 @@ function setup({ fetchRelease = async () => releaseResponse, updateService = cre
   const opened = [];
   const requests = [];
   const electronShell = { openExternal: async url => { opened.push(url); } };
-  vm.runInNewContext(`${source.slice(start, end)}\nregisterIpcHandlers();`, {
-    ipcMain: { handle: (name, handler) => handlers.set(name, handler), on() {} },
-    isSettingsSender: guards.isSettingsSender,
-    isLaunchSender: guards.isLaunchSender,
-    isLocalContentSender: guards.isLocalContentSender,
+  const ipcMain = { handle: (name, handler) => handlers.set(name, handler), on() {} };
+  const senders = {
     isShellSender: guards.isShellSender,
-    getServerAppearancePreferences: () => ({ noDecorations: true, largerText: true, squareCorners: true }),
-    getDiscordConnectionStatus: () => 'connected',
-    getAppImageUpdateService: () => updateService,
-    electronShell,
+    isLaunchSender: guards.isLaunchSender,
+    isSettingsSender: guards.isSettingsSender,
+    isLocalContentSender: guards.isLocalContentSender
+  };
+  registerAppIpcHandlers({
+    ipcMain,
     app: { getVersion: () => '1.6.1' },
+    shell: electronShell,
     axios: {
       get: async (url, options) => {
         requests.push({ url, options });
         return fetchRelease();
       }
-    }
+    },
+    senders,
+    getAppImageUpdateService: () => updateService,
+    openExternalUrl() { throw new Error('Unexpected external URL in this test.'); }
+  });
+  registerAppearanceIpcHandlers({
+    ipcMain,
+    senders,
+    serverConfig: {},
+    state: {},
+    getServerIdentity: () => null,
+    getServerAppearancePreferences: () => ({ noDecorations: true, largerText: true, squareCorners: true }),
+    notifyServerAppearancePreferences() {}
+  });
+  registerDiscordIpcHandlers({
+    ipcMain,
+    senders,
+    serverConfig: {},
+    state: {},
+    getDiscordConnectionStatus: () => 'connected',
+    enqueueDiscordWork() {},
+    initializeDiscord() {},
+    disableDiscord() {},
+    updateDiscordActivity() {},
+    notifyDiscordConnectionStatus() {}
   });
   return {
     handler: handlers.get('open-project-repository'),
@@ -264,45 +285,48 @@ test('appearance updates and server resets reach local views, skipping destroyed
   });
   let url = 'https://music.example.com/';
   const defaults = { noDecorations: false, largerText: false, squareCorners: false, theme: 'dark' };
-  const context = {
-    URL,
-    serverConfig: {
-      getServerUrl: () => url,
-      getServerTheme: identity => identity === 'https://other.example.com/' ? 'midnight' : 'dark'
-    },
+  const state = {
     launchView: view(0),
     settingsView: view(1),
     serverErrorView: view(2),
-    shellView: view(3),
-    defaultServerAppearancePreferences: defaults,
-    serverAppearanceServerIdentity: 'https://music.example.com/',
-    serverAppearancePreferences: { noDecorations: true, largerText: true, squareCorners: true }
+    shellView: view(3)
   };
-  const appearanceStart = source.indexOf('function getServerIdentity(');
-  const appearanceEnd = source.indexOf('// The native window title', appearanceStart);
-  vm.createContext(context);
-  vm.runInContext(source.slice(appearanceStart, appearanceEnd), context);
-  context.notifyServerAppearancePreferences();
+  const appearance = createServerAppearance({
+    state,
+    serverConfig: {
+      getServerUrl: () => url,
+      getServerTheme: identity => identity === 'https://other.example.com/' ? 'midnight' : 'dark'
+    }
+  });
+  appearance.selectAppearanceServer(url);
+  for (const sent of messages) sent.length = 0;
+  appearance.stateBindings.serverAppearancePreferences.set({
+    noDecorations: true, largerText: true, squareCorners: true, theme: 'dark'
+  });
+
+  appearance.notifyServerAppearancePreferences();
   assert.equal(messages[0][0].preferences.largerText, true);
   assert.equal(messages[1][0].preferences.squareCorners, true);
   url = 'https://other.example.com/';
-  context.selectAppearanceServer(url);
+  appearance.selectAppearanceServer(url);
   for (const sent of messages) {
     assert.equal(sent[1].channel, 'server-appearance-preferences');
     assert.deepEqual({ ...sent[1].preferences }, { ...defaults, theme: 'midnight' });
   }
-  context.settingsView.webContents.isDestroyed = () => true;
-  context.notifyServerAppearancePreferences();
+  state.settingsView.webContents.isDestroyed = () => true;
+  appearance.notifyServerAppearancePreferences();
   assert.equal(messages[0].length, 3);
   assert.equal(messages[1].length, 2);
 });
 
-function setupDiscord({ login = async () => {} } = {}) {
+function setupDiscord(t, { login = async () => {} } = {}) {
   let enabled = true;
   const clients = [];
   const statuses = [];
   const errors = [];
-  class Client extends EventEmitter {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', (...args) => errors.push(args));
+  class DiscordClient extends EventEmitter {
     constructor() {
       super();
       clients.push(this);
@@ -324,38 +348,23 @@ function setupDiscord({ login = async () => {} } = {}) {
       this.disconnect();
     }
   }
-  const discordStart = source.indexOf('function getDiscordConnectionStatus()');
-  const discordEnd = source.indexOf('async function updateDiscordActivity(', discordStart);
-  const context = {
-    Client,
+  const presence = createDiscordPresence({
     clientId: 'test-client',
     serverConfig: { getDiscordRichPresenceEnabled: () => enabled },
-    console: { log() {}, error: (...args) => errors.push(args) },
-    settingsView: {
-      webContents: {
-        isDestroyed: () => false,
-        send: (channel, state) => {
-          assert.equal(channel, 'discord-rpc-status');
-          statuses.push(state);
-        }
-      }
-    }
-  };
-  vm.createContext(context);
-  vm.runInContext(`let rpc = null; let discordConnectionState = 'disconnected';
-    let discordWork = Promise.resolve();
-    ${source.slice(discordStart, discordEnd)}`, context);
+    onStatusChange: () => statuses.push(presence.getDiscordConnectionStatus()),
+    DiscordClient
+  });
   return {
-    api: context, clients, statuses, errors,
+    api: presence, clients, statuses, errors,
     setEnabled(value) {
       enabled = value;
-      context.notifyDiscordConnectionStatus();
+      statuses.push(presence.getDiscordConnectionStatus());
     }
   };
 }
 
-test('Discord diagnostics follow connection, loss, retry, and disable without stale-client updates', async () => {
-  const { api, clients, statuses, setEnabled } = setupDiscord();
+test('Discord diagnostics follow connection, loss, retry, and disable without stale-client updates', async t => {
+  const { api, clients, statuses, setEnabled } = setupDiscord(t);
   assert.equal(api.getDiscordConnectionStatus(), 'disconnected');
   assert.equal(await api.initializeDiscord(), true);
   assert.deepEqual(statuses, ['connecting', 'connected']);
@@ -371,9 +380,9 @@ test('Discord diagnostics follow connection, loss, retry, and disable without st
   assert.ok(statuses.every(state => typeof state === 'string'));
 });
 
-test('failed Discord logins report disconnected, clean up, and remain retryable', async () => {
+test('failed Discord logins report disconnected, clean up, and remain retryable', async t => {
   let fail = true;
-  const { api, clients, statuses } = setupDiscord({
+  const { api, clients, statuses } = setupDiscord(t, {
     login: async () => { if (fail) throw new Error('Simulated missing IPC channel'); }
   });
   assert.equal(await api.initializeDiscord(), false);
@@ -384,9 +393,9 @@ test('failed Discord logins report disconnected, clean up, and remain retryable'
   assert.equal(api.getDiscordConnectionStatus(), 'connected');
 });
 
-test('disabling during a pending Discord login never reports connected', async () => {
+test('disabling during a pending Discord login never reports connected', async t => {
   let finish;
-  const { api, clients, statuses, setEnabled } = setupDiscord({
+  const { api, clients, statuses, setEnabled } = setupDiscord(t, {
     login: () => new Promise(resolve => { finish = resolve; })
   });
   const pending = api.initializeDiscord();
@@ -398,8 +407,8 @@ test('disabling during a pending Discord login never reports connected', async (
   assert.equal(statuses.includes('connected'), false);
 });
 
-test('Discord shutdown tolerates the IPC channel closing while activity is being cleared', async () => {
-  const { api, clients, errors } = setupDiscord();
+test('Discord shutdown tolerates the IPC channel closing while activity is being cleared', async t => {
+  const { api, clients, errors } = setupDiscord(t);
   await api.initializeDiscord();
   clients[0].user.clearActivity = async () => clients[0].disconnect();
   await api.disableDiscord();

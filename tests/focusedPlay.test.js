@@ -35,7 +35,7 @@ const artworkPalette = fills => {
 
 test('Focused Play is a primary-shell overlay with a title-bar-safe close control', () => {
   const shell = read('preload/primary-shell-preload.js');
-  const main = read('main.js');
+  const main = read('main/ipc/focusedPlay.js');
 
   assert.match(shell, /focusedPlay\.id = 'dn-focused-play';/);
   assert.match(shell, /focusedPlay\.setAttribute\('aria-label', 'Focused Play'\)/);
@@ -61,7 +61,7 @@ test('the service update notice is hidden under Focused Play and clears the top 
 
 test('Focused Play opens from the enhanced player negative space', () => {
   const remote = read('preload/primary-remote-preload.js');
-  const main = read('main.js');
+  const main = read('main/ipc/focusedPlay.js');
   const shell = read('preload/primary-shell-preload.js');
 
   assert.match(remote, /closest\?\.\('\[data-dn-live-player\], \[data-part="player-bar"\], \[data-dn-empty-player\]'\)/);
@@ -74,11 +74,12 @@ test('Focused Play opens from the enhanced player negative space', () => {
 
 test('Focused Play opens only from the Enhanced Media Player bar', () => {
   const remote = read('preload/primary-remote-preload.js');
-  const main = read('main.js');
+  const main = read('main/ipc/focusedPlay.js');
+  const player = read('main/ipc/player.js');
 
   assert.match(remote, /window\.addEventListener\('click', event => \{\s*if \(!playerBarPreferenceEnabled\) return;\s*const player = event\.target\?\.closest/);
-  assert.match(main, /focusedPlayOpen = !focusedPlayOpen && Boolean\(latestTrack\?\.title\) && serverConfig\.getStaticPlayerBarEnabled\(\);/);
-  assert.match(main, /if \(!isEnabled && focusedPlayOpen\) \{\s*focusedPlayOpen = false;\s*sendFocusedPlayState\(\);\s*\}/);
+  assert.match(main, /state\.focusedPlayOpen = !state\.focusedPlayOpen && Boolean\(state\.latestTrack\?\.title\) &&\s*serverConfig\.getStaticPlayerBarEnabled\(\);/);
+  assert.match(player, /if \(!isEnabled && state\.focusedPlayOpen\) \{\s*state\.focusedPlayOpen = false;\s*sendFocusedPlayState\(\);\s*\}/);
 });
 
 test('a separate toggle beside the close chevron turns the visualizer on inside Focused Play only', () => {
@@ -161,12 +162,14 @@ test('a stale or denied capture cannot leave a stream running or the meter on', 
 
 test('display capture is approved only for the open Focused Play page frame and returns its audio alone', () => {
   const main = read('main.js');
+  const trust = read('main/trust.js');
 
-  assert.match(main, /function isFocusedPlayCaptureRequest\(request\) \{\s*if \(!focusedPlayOpen \|\| !remoteView \|\| !mainWindow\) return false;/);
-  assert.match(main, /if \(!configuredIdentity \|\| configuredIdentity !== remoteServerIdentity\) return false;\s*try \{\s*return isDisplayCaptureFromOrigin\(request, remoteView\.webContents, new URL\(configuredUrl\)\.origin\);/);
-  assert.match(main, /setDisplayMediaRequestHandler\(\(request, callback\) => \{\s*if \(!isFocusedPlayCaptureRequest\(request\)\) \{\s*callback\(null\);\s*return;\s*\}/);
-  assert.match(main, /callback\(\{ video: request\.frame, audio: request\.frame, enableLocalEcho: true \}\);/);
-  assert.match(main, /registerPrimaryPreloads\(\);\s*registerDisplayMediaHandler\(\);\s*createWindow\(\);/);
+  assert.match(trust, /function isFocusedPlayCaptureRequest\(request\) \{\s*if \(!state\.focusedPlayOpen \|\| !state\.remoteView \|\| !state\.mainWindow\) return false;/);
+  assert.match(trust, /if \(!configuredIdentity \|\| configuredIdentity !== state\.remoteServerIdentity\) return false;\s*try \{\s*return isDisplayCaptureFromOrigin\(request, state\.remoteView\.webContents, new URL\(configuredUrl\)\.origin\);/);
+  assert.match(trust, /setDisplayMediaRequestHandler\(\(request, callback\) => \{\s*if \(!isFocusedPlayCaptureRequest\(request\)\) \{\s*callback\(null\);\s*return;\s*\}/);
+  assert.match(trust, /callback\(\{ video: request\.frame, audio: request\.frame, enableLocalEcho: true \}\);/);
+  assert.match(main, /createTrust\(\{\s*state: viewState,\s*serverConfig,\s*getServerIdentity,\s*session: electronSession\s*\}\);/);
+  assert.match(main, /registerPreloadScripts\(\{[\s\S]*?\}\);\s*registerDisplayMediaHandler\(\);\s*createWindow\(\);/);
 });
 
 test('the saved first view opens Focused Play on album art or the visualizer, and track updates keep the current view', () => {
@@ -184,12 +187,13 @@ test('the saved first view opens Focused Play on album art or the visualizer, an
 });
 
 test('main process sends the saved first view and guards both preference channels to local content', () => {
-  const main = read('main.js');
+  const focusedPlay = read('main/focusedPlay.js');
+  const focusedPlayIpc = read('main/ipc/focusedPlay.js');
   const localPreload = read('preload/local-preload.js');
 
-  assert.match(main, /function focusedPlayState\(\) \{\s*return \{ open: focusedPlayOpen, view: serverConfig\.getFocusedPlayView\(\),/);
-  assert.match(main, /ipcMain\.handle\('get-focused-play-view', event => \{\s*if \(!isLocalContentSender\(event\)\) \{\s*throw new Error\('Unauthorized Focused Play preference request\.'\);\s*\}\s*return serverConfig\.getFocusedPlayView\(\);/);
-  assert.match(main, /ipcMain\.handle\('set-focused-play-view', \(event, view\) => \{\s*if \(!isLocalContentSender\(event\)\) \{\s*throw new Error\('Unauthorized Focused Play preference update\.'\);\s*\}\s*serverConfig\.setFocusedPlayView\(view\);\s*return serverConfig\.getFocusedPlayView\(\);/);
+  assert.match(focusedPlay, /function focusedPlayState\(\) \{\s*return \{\s*open: state\.focusedPlayOpen,\s*view: serverConfig\.getFocusedPlayView\(\),/);
+  assert.match(focusedPlayIpc, /ipcMain\.handle\('get-focused-play-view', event => \{\s*if \(!isLocalContentSender\(event\)\) \{\s*throw new Error\('Unauthorized Focused Play preference request\.'\);\s*\}\s*return serverConfig\.getFocusedPlayView\(\);/);
+  assert.match(focusedPlayIpc, /ipcMain\.handle\('set-focused-play-view', \(event, view\) => \{\s*if \(!isLocalContentSender\(event\)\) \{\s*throw new Error\('Unauthorized Focused Play preference update\.'\);\s*\}\s*serverConfig\.setFocusedPlayView\(view\);\s*return serverConfig\.getFocusedPlayView\(\);/);
   assert.match(localPreload, /getFocusedPlayView: \(\) => ipcRenderer\.invoke\('get-focused-play-view'\)/);
   assert.match(localPreload, /setFocusedPlayView: view => ipcRenderer\.invoke\('set-focused-play-view', view\)/);
 });

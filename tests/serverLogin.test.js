@@ -45,7 +45,10 @@ test('server login navigation allows provider redirects and waits for server app
 
 test('server login is embedded in the app view instead of a popup window', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-  assert.match(main, /function loadServerLoginView\(rawUrl\)/);
-  assert.match(main, /createRemoteView\(rawUrl, \{ serverLogin: true \}\)/);
-  assert.doesNotMatch(main, /openServerLoginWindow|new BrowserWindow\(\{[\s\S]*DroppedNeedle server login/);
+  const serverPages = fs.readFileSync(path.join(__dirname, '..', 'main', 'serverPages.js'), 'utf8');
+  assert.match(serverPages, /function loadServerLoginView\(rawUrl\)/);
+  assert.match(serverPages, /createRemoteView\(rawUrl, \{ serverLogin: true \}\)/);
+  for (const source of [main, serverPages]) {
+    assert.doesNotMatch(source, /openServerLoginWindow|new BrowserWindow\(\{[\s\S]*DroppedNeedle server login/);
+  }
 });

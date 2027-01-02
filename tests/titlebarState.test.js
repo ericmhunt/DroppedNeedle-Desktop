@@ -3,15 +3,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
-const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+const serverPagesSource = fs.readFileSync(path.join(__dirname, '..', 'main', 'serverPages.js'), 'utf8');
 
 test('activating the remote view updates the shell state after leaving the launcher', () => {
-  const start = mainSource.indexOf('function loadRemoteView(url) {');
-  const end = mainSource.indexOf('\nfunction ', start + 1);
+  const start = serverPagesSource.indexOf('function loadRemoteView(url) {');
+  const end = serverPagesSource.indexOf('\n  function ', start + 1);
   assert.notEqual(start, -1, 'loadRemoteView should exist');
   assert.notEqual(end, -1, 'loadRemoteView should have a function boundary');
 
-  const loadRemoteView = mainSource.slice(start, end);
+  const loadRemoteView = serverPagesSource.slice(start, end);
   const activateView = loadRemoteView.indexOf('showContentView(view);');
   const updateShellState = loadRemoteView.indexOf('sendServerState();');
 

@@ -1,30 +1,16 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
-const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-const start = source.indexOf('function getServerApiUrl(');
-const end = source.indexOf('// Verification checks that the address serves', start);
-assert.ok(start >= 0 && end > start, 'authentication functions must exist');
+const { createServerAuth } = require('../lib/serverAuth');
 
 function createAuthentication({ get, fetch = async () => { throw new Error('unexpected login'); } }) {
-  const context = {
-    URL,
-    AbortController,
-    Buffer,
-    setTimeout,
-    clearTimeout,
+  return createServerAuth({
     axios: { get },
-    electronSession: { defaultSession: { fetch } },
-    serverConfig: { setServerUrl() {} },
-    selectAppearanceServer() {},
-    sendServerState() {}
-  };
-  return vm.runInNewContext(`${source.slice(start, end)}\n({ authenticateServer, resetServerPassword })`, context);
+    session: { defaultSession: { fetch } },
+    onSignedIn() {}
+  });
 }
 
 test('sign-in reports an unreachable server without sending credentials', async () => {

@@ -16,7 +16,9 @@ const DEB_ASAR_PATH = `${DEB_APP_DIR}/resources/app.asar`;
 const DEB_DESKTOP_PATH = 'usr/share/applications/io.github.ericmhunt.droppedneedle-desktop.desktop';
 const RPM_ASAR_PATH = DEB_ASAR_PATH;
 const REQUIRED_APP_FILES = [
-  'lib/ipcSenders.js', 'lib/linuxDesktopIntegration.js', 'lib/serverLogin.js', 'lib/packageKind.js',
+  'lib/discordPresence.js', 'lib/ipcSenders.js', 'lib/linuxDesktopIntegration.js', 'lib/serverLogin.js', 'lib/packageKind.js', 'lib/serverAuth.js',
+  'main/ipc/index.js', 'main/ipc/app.js', 'main/ipc/appearance.js', 'main/ipc/discord.js', 'main/ipc/focusedPlay.js', 'main/ipc/player.js',
+  'main/ipc/server.js', 'main/ipc/window.js', 'main/discord.js', 'main/externalLinks.js', 'main/focusedPlay.js', 'main/lifecycle.js', 'main/platformServices.js', 'main/serverAppearance.js', 'main/serverHealth.js', 'main/serverPages.js', 'main/trust.js', 'main/views.js', 'main/window.js',
   'lib/serverConfig.js', 'lib/serverUrlVerifications.js', 'lib/serverVerification.js',
   'preload/local-preload.js', 'preload/primary-remote-preload.js', 'preload/primary-shell-preload.js', 'preload/shell-preload.js',
   'assets/launch.html', 'assets/launch.css', 'assets/launch.js', 'assets/launch-flair.js', 'assets/icon-launch.png',

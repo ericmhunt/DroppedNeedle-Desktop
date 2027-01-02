@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { registerAppearanceIpcHandlers } = require('../main/ipc/appearance');
 
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -153,28 +154,26 @@ test('root theme changes are reported without waiting for the polling interval',
 });
 
 test('remote updates are authorized, allowlisted, persisted and broadcast without clearing on missing theme', () => {
-  const source = read('main.js');
-  const start = source.indexOf("  ipcMain.on('remote-appearance-preferences'");
-  const end = source.indexOf('\n  // External-link requests', start);
-  assert.ok(start >= 0 && end > start);
   const saved = [];
   const order = [];
   let handler;
   let notifications = 0;
-  const context = {
-    ipcMain: { on: (_name, callback) => { handler = callback; } },
-    isRemoteMainFrameSender: event => event.authorized,
+  const state = {
+    serverAppearanceServerIdentity: 'https://one.test/',
+    serverAppearancePreferences: { noDecorations: false, largerText: false, squareCorners: false, theme: 'dark' }
+  };
+  registerAppearanceIpcHandlers({
+    ipcMain: { handle() {}, on: (_name, callback) => { handler = callback; } },
+    senders: { isRemoteMainFrameSender: event => event.authorized },
     serverConfig: {
       getServerUrl: () => 'https://one.test/',
       setServerTheme: (...args) => { order.push('save'); saved.push(args); }
     },
+    state,
     getServerIdentity: url => url,
-    serverAppearanceServerIdentity: 'https://one.test/',
-    serverAppearancePreferences: { noDecorations: false, largerText: false, squareCorners: false, theme: 'dark' },
-    notifyServerAppearancePreferences: () => { order.push('notify'); notifications++; },
-    console
-  };
-  vm.runInNewContext(source.slice(start, end), context);
+    getServerAppearancePreferences: () => state.serverAppearancePreferences,
+    notifyServerAppearancePreferences: () => { order.push('notify'); notifications++; }
+  });
   handler({ authorized: false }, { theme: 'light' });
   assert.equal(saved.length, 0);
   handler({ authorized: true }, { theme: 'light' });
@@ -182,9 +181,9 @@ test('remote updates are authorized, allowlisted, persisted and broadcast withou
   assert.equal(notifications, 1);
   assert.deepEqual(order, ['notify', 'save']);
   handler({ authorized: true }, { theme: 'unexpected', largerText: true });
-  assert.equal(context.serverAppearancePreferences.theme, 'light');
+  assert.equal(state.serverAppearancePreferences.theme, 'light');
   assert.equal(saved.length, 1);
-  context.serverAppearanceServerIdentity = 'https://other.test/';
+  state.serverAppearanceServerIdentity = 'https://other.test/';
   handler({ authorized: true }, { theme: 'midnight' });
   assert.equal(saved.length, 1);
 });

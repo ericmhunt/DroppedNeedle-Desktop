@@ -6,6 +6,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const { createPlayerHarness } = require('./playerStateMatrix');
+const { registerFocusedPlayIpcHandlers } = require('../main/ipc/focusedPlay');
 
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -22,12 +23,46 @@ test('Focused Play backdrop blur is 30px', () => {
 
 test('Focused Play artist and album links send only the clicked deck link to the main process', () => {
   const shell = read('preload/primary-shell-preload.js');
-  const main = read('main.js');
 
   assert.match(shell, /ipcRenderer\.send\('focused-play-navigate', link\.dataset\.href\)/);
   assert.match(shell, /if \(event\.isTrusted\) navigateFocusedPlayLink\(link\)/);
   assert.match(shell, /event\.isTrusted && event\.key === 'Enter'/);
-  assert.match(main, /ipcMain\.on\('focused-play-navigate', \(event, href\) => \{[\s\S]*?isPrimaryShell[\s\S]*?isDeckLink[\s\S]*?focusedPlayOpen = false;[\s\S]*?remoteView\.webContents\.send\('focused-play-navigate', href\)/);
+});
+
+test('focused-play-navigate forwards only a deck link from the primary shell and closes Focused Play', () => {
+  const listeners = new Map();
+  const shellFrame = { url: 'file:///app/shell.html' };
+  const shellContents = { mainFrame: shellFrame, isDestroyed: () => false };
+  const remoteSent = [];
+  let stateUpdates = 0;
+  const state = {
+    mainWindow: { webContents: shellContents },
+    remoteView: { webContents: { isDestroyed: () => false, send: (channel, href) => remoteSent.push([channel, href]) } },
+    nowPlayingLinks: { artistHref: '/artist/1', albumHref: '/album/2' },
+    focusedPlayOpen: true
+  };
+  registerFocusedPlayIpcHandlers({
+    ipcMain: { handle() {}, on: (name, handler) => listeners.set(name, handler) },
+    senders: {},
+    serverConfig: {},
+    state,
+    focusedPlayState: () => ({}),
+    sendFocusedPlayState: () => { stateUpdates++; }
+  });
+  const navigate = listeners.get('focused-play-navigate');
+  const shellEvent = { sender: shellContents, senderFrame: shellFrame };
+
+  navigate({ sender: {}, senderFrame: {} }, '/artist/1');
+  navigate(shellEvent, 'https://untrusted.example/');
+  navigate(shellEvent, 42);
+  assert.deepEqual(remoteSent, []);
+  assert.equal(state.focusedPlayOpen, true);
+  assert.equal(stateUpdates, 0);
+
+  navigate(shellEvent, '/album/2');
+  assert.deepEqual(remoteSent, [['focused-play-navigate', '/album/2']]);
+  assert.equal(state.focusedPlayOpen, false);
+  assert.equal(stateUpdates, 1);
 });
 
 test('the remote page clicks only the service bar link that matches the requested href', () => {
