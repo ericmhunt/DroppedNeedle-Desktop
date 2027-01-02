@@ -62,26 +62,18 @@ function readRemoteAppearancePreferences(fontSizeProbe) {
 // It is inserted synchronously while the preload runs, before the service renders, so the
 // floating layout never paints. The service already pads the page, the sidebar footer and the
 // toasts by --ms-player-clearance whenever its player is visible, so that variable is redefined
-// to the bar plus its tabs rather than adding separate offsets. The bar's height matches the
-// floating player's own box at each breakpoint (--ms-player-height less 1.5rem on desktop, less
-// .75rem below 768px where the service's bottom nav sits under it), so its contents are unchanged.
-// Below 768px it rests on the bottom nav (--ms-bottom-nav-offset), which otherwise covers it.
+// to the bar plus its tabs rather than adding separate offsets. The bar is a fixed 5.625rem (90px) at
+// every width for both the live bar and the stand-in, so the two states share one height. Below
+// 768px it rests on the bottom nav (--ms-bottom-nav-offset), which otherwise covers it.
 // The overlay scrollbar is kept above the bar only while a signed-in service shell shows it.
 // The :root prefix keeps these selectors ahead of the service's own player rules. One rule set
 // styles both the service's player and the stand-in, so a layout change is made in one place.
 // The source pill is sized by its text, which the stand-in's dashes do not fill. Its minimum width
 // holds the tools cluster in the same place in both states; the value is the playing snapshot's width
 // at the default root size, so rem keeps it scaled with it.
-const playerBarScope = ':root :is([data-part="player-bar"], [data-dn-empty-player], [data-dn-live-player])';
+const playerBarElements = ':is([data-part="player-bar"], [data-dn-empty-player], [data-dn-live-player])';
+const playerBarScope = `:root ${playerBarElements}`;
 const staticPlayerBarCss = `
-    /* Visually removed without display:none, so the card stays laid out and in the viewport and the service still activates its player. */
-    :root[data-dn-listening-room] [data-dn-listening-room-card] {
-      position: absolute !important; top: auto !important; bottom: auto !important; left: auto !important; right: auto !important;
-      transform: none !important; translate: none !important;
-      width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: none !important;
-      margin: 0 !important; padding: 0 !important; border: 0 !important;
-      overflow: hidden !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
-    }
     :root[data-dn-listening-room] [data-dn-listening-room-sound] { display: none !important; }
     :root[data-dn-listening-room] [data-dn-listening-room-sound] ~ span { display: none !important; }
     :root[data-dn-listening-room] [data-dn-listening-room-colour] { display: none !important; }
@@ -110,17 +102,15 @@ const staticPlayerBarCss = `
       :root[data-dn-listening-room] .grid:has(> .min-w-0.self-start + .flex.flex-col.gap-4) { grid-template-columns: minmax(0, 1fr) 24rem; }
     }
 
+
     :root {
-      --dn-static-bar-height: calc(var(--ms-player-height) - 1.5rem);
+      --dn-static-bar-height: 5.625rem;
       --ms-player-clearance: calc(var(--dn-static-bar-height) + var(--ms-player-tabs-height)) !important;
     }
-    @media (max-width: 767.98px) {
-      :root { --dn-static-bar-height: calc(var(--ms-player-height) - .75rem); }
-    }
+
     ${playerBarScope} {
       position: fixed !important; top: auto !important;
       left: 0 !important; right: 0 !important; bottom: var(--ms-bottom-nav-offset) !important;
-      transform: none !important; translate: none !important;
       width: auto !important; max-width: none !important;
       height: var(--dn-static-bar-height) !important;
       margin: 0 !important; border-radius: 0 !important;
@@ -128,7 +118,53 @@ const staticPlayerBarCss = `
       box-shadow: none !important; outline: 0 !important;
       z-index: 56; border-top: 1px solid var(--dn-line); background: var(--color-base-200);
     }
-    /* With its blocks moved into the shell, the service's bar is kept in the viewport but invisible, as the card is above. */
+    /* Hidden until the service reports its playback state, then it rises once. The transform is pinned only while not rising,
+       because an !important declaration would override the rise animation. */
+    :root[data-dn-player-pending] ${playerBarElements} { opacity: 0 !important; pointer-events: none !important; }
+    :root:not([data-dn-player-rising]):not([data-dn-player-dropping]) ${playerBarElements} { transform: none !important; translate: none !important; }
+    :root[data-dn-player-rising] ${playerBarElements} { animation: dn-player-rise .35s ease-out both; }
+    :root[data-dn-player-dropping] ${playerBarElements} { animation: dn-player-drop .35s ease-in both; }
+    :root[data-dn-player-swapping] ${playerBarElements}:not([data-dn-player-dropping]) { animation: dn-player-fade-in .35s ease-out both; }
+    :root ${playerBarElements}[data-dn-player-leaving] { animation: dn-player-fade-out .35s ease-in both; }
+    /* The Music info button sits outside the bar, so it fades with the bar here while its position follows the Repeat control. */
+    :root[data-dn-player-pending] [data-dn-static-details-live] { opacity: 0 !important; pointer-events: none !important; }
+    :root[data-dn-player-rising] [data-dn-static-details-live] { animation: dn-static-details-fade-in .35s ease-out both; }
+    :root[data-dn-player-swapping] [data-dn-static-details-live] { animation: dn-static-details-fade-in .35s ease-out both; }
+    :root[data-dn-player-dropping] [data-dn-static-details-live] { animation: dn-static-details-fade-out .35s ease-in both; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) {
+      :root[data-dn-player-swapping] ${playerBarElements},
+      :root ${playerBarElements}[data-dn-player-leaving] { animation: none; }
+      :root[data-dn-player-rising] ${playerBarElements},
+      :root[data-dn-player-dropping] ${playerBarElements},
+      :root[data-dn-player-rising] [data-dn-static-details-live],
+      :root[data-dn-player-dropping] [data-dn-static-details-live],
+      :root[data-dn-player-swapping] [data-dn-static-details-live] { animation: none; }
+    }
+    @keyframes dn-player-rise {
+      from { opacity: 0; transform: translateY(100%); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes dn-player-drop {
+      from { opacity: 1; transform: none; }
+      to { opacity: 0; transform: translateY(100%); }
+    }
+    @keyframes dn-player-fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes dn-player-fade-out {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+    @keyframes dn-static-details-fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes dn-static-details-fade-out {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+    /* With its blocks moved into the shell, the service's bar is kept in the viewport but invisible. */
     :root [data-part="player-bar"][data-dn-player-husk] {
       position: absolute !important; top: 0 !important; bottom: auto !important;
       width: 1px !important; height: 1px !important; overflow: hidden !important;
@@ -156,7 +192,7 @@ const staticPlayerBarCss = `
     ${playerBarScope} .dn-player__now > .min-w-0 { display: block !important; visibility: visible !important; opacity: 1 !important; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p { display: block !important; visibility: visible !important; opacity: 1 !important; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) { display: flex !important; flex-direction: column; }
-    ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a { align-self: flex-start; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > a:first-of-type { order: 1; }
     ${playerBarScope} .dn-player__link[href]:hover { text-decoration: underline; }
     ${playerBarScope} .dn-player__now > .min-w-0 > p:nth-of-type(2) > span[aria-hidden="true"] { display: none; }
@@ -167,7 +203,6 @@ const staticPlayerBarCss = `
     ${playerBarScope} .dn-player__now .dn-player__cover { width: 3.25rem; height: 3.25rem; flex-shrink: 0; }
     :root [data-dn-empty-player] .dn-player__cover:not([data-dn-cover-art]) { border: 1px solid var(--dn-edge); background: var(--color-base-300); }
     :root [data-dn-empty-player] .dn-player__cover[data-dn-cover-art] [data-testid="cover-placeholder"] { display: none; }
-    :root [data-dn-empty-player][data-dn-art-pending] { opacity: 0 !important; pointer-events: none !important; }
     :root [data-dn-empty-player] [data-testid="cover-placeholder"] { color: var(--color-base-content) !important; opacity: .72; }
     ${playerBarScope} .dn-player__mono {
       font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em;
@@ -181,6 +216,9 @@ const staticPlayerBarCss = `
       width: 2.75rem; flex-shrink: 0; font-family: var(--font-mono); font-size: .75rem;
       font-variant-numeric: tabular-nums; color: var(--dn-muted);
     }
+    :root [data-dn-empty-player] .dn-seek { position: relative; display: flex; align-items: center; height: 1.5rem; min-width: 0; }
+    :root [data-dn-empty-player] .dn-seek__wave { position: absolute; inset: .125rem 0; width: 100%; height: calc(100% - .25rem); pointer-events: none; overflow: visible; }
+    :root [data-dn-empty-player] .dn-seek__wave-base { fill: var(--dn-line); }
     ${playerBarScope} .dn-player__tools { grid-column: 3; display: none; }
     ${playerBarScope} .dn-player__tools input[aria-label="Volume"] { width: 5rem; }
     ${playerBarScope} .dn-player__volume-head { display: none; }
@@ -341,7 +379,7 @@ const staticPlayerBarCss = `
     @media (min-width: 768px) and (max-width: 1279.98px) {
       ${playerBarScope} .dn-player__rule { display: none; }
       ${playerBarScope} .dn-player__tool-buttons { gap: .25rem; }
-      ${playerBarScope} [data-dn-empty-buttons] { gap: .125rem; }
+
     }
     @media (min-width: 1024px) {
       ${playerBarScope} .dn-player__tools { gap: 1rem; }
@@ -349,7 +387,7 @@ const staticPlayerBarCss = `
       ${playerBarScope} .dn-player__source { min-width: 8rem; }
     }
     @media (min-width: 1280px) {
-      ${playerBarScope} [data-dn-empty-buttons] { gap: clamp(.25rem, -2.75rem + 3.75vw, .625rem); }
+
       ${playerBarScope} .dn-player__tools { gap: 1.25rem; }
       ${playerBarScope} .dn-player__volume-head { display: flex; }
     }
@@ -399,13 +437,18 @@ ipcRenderer.on('focused-play-navigate', (_event, href) => {
   [...links].find(link => link.getAttribute('href') === href)?.click();
 });
 
+// The live tracker draws 80 bars on a 1000 x 100 grid. With no track there is no audio to read, so the stand-in
+// draws the same bars at one flat, idle level.
+const standInWavePath = Array.from({ length: 80 }, (_, i) => {
+  const x = 2 + i * 12.5;
+  return `M${x} 100V88H${x + 8.5}V100Z`;
+}).join('');
+
 // With nothing queued the service unmounts its player, so a stand-in takes its place. Its markup
 // and classes mirror the real player bar minus the tabs and phone-only pieces, so the scoped CSS
 // above reproduces the same layout. The service's own Svelte-scoped rules need a component hash
 // the stand-in lacks, which is why that CSS is repeated under [data-dn-empty-player]. Playback,
-// every control starts native disabled, so the service dims it as it does with no track. Listening Room enables them
-// from the hidden card only while the card shows a track title: transport, Seek, Shuffle, Repeat, Queue, Lyrics and Sound are mirrored, and favourite, ratings and
-// the More menu use the static helpers. Queue, Lyrics and Sound drive the service's own player drawer, as the real bar does. Skip by rating is not on the card and stays disabled. Seek is inert outside Listening Room. Volume mirrors the service's current value but is not wired to the service. Source and file type carry aria-disabled for
+// every control starts native disabled, so the service dims it as it does with no track. Source and file type carry aria-disabled for
 // assistive tech only. The stand-in sits on body, outside the service's Svelte tree, so the service
 // never reconciles or removes it.
 const emptyPlayerBarHtml = `
@@ -421,7 +464,7 @@ const emptyPlayerBarHtml = `
           </svg>
         </div>
       </div>
-      <div class="min-w-0">
+      <div class="min-w-0 flex-1">
         <p class="truncate text-[0.9375rem] leading-tight font-bold md:text-base">-</p>
         <p class="truncate text-xs text-muted md:text-[0.8125rem]"><a class="dn-player__link">-</a><span class="px-1" aria-hidden="true">·</span><a class="dn-player__link">-</a></p>
         <div class="mt-1 hidden items-center gap-1.5 sm:flex">
@@ -452,7 +495,7 @@ const emptyPlayerBarHtml = `
       </div>
       <div class="hidden w-full items-center gap-2.5 sm:flex">
         <span class="dn-player__time text-right">0:00</span>
-        <input type="range" class="dn-range min-w-0 flex-1" min="0" max="1" value="0" step="any" aria-label="Seek" inert>
+        <span class="dn-seek dn-seek--wave min-w-0 flex-1" aria-hidden="true"><svg class="dn-seek__wave" viewBox="0 0 1000 100" preserveAspectRatio="none" focusable="false"><path class="dn-seek__wave-base" d="${standInWavePath}"></path></svg></span>
         <span class="dn-player__time">0:00</span>
       </div>
     </div>
@@ -624,8 +667,7 @@ function handlePlayerVolumeInput(input) {
   if (input.matches(standInVolumeSelector)) {
     playerVolume = readPlayerVolume(input);
     storePlayerVolume(playerVolume);
-    // A knob drag made during the listener's own mouse drag takes the mouse's pointer capture and stops the slider after one step,
-    // so the knob follows when the drag is released, at the change event.
+
     if (standInVolumeDragging) {
       applyPlayerVolume(input, playerVolume);
       return;
@@ -655,8 +697,7 @@ function listenForPlayerVolume(doc) {
   doc.addEventListener('pointercancel', () => { standInVolumeDragging = false; }, true);
 }
 
-// The service's own player controls: the Listening Room card while it replaces the bar, otherwise the live bar.
-// On pages without the Listening Room card, the service's own controls move from its bar into this shell, one node at a
+// The service's own player controls move from its bar into this shell, one node at a
 // time, so the Enhanced Player lays out only what is listed here. Anything the service adds stays in the bar. The bar stays
 // mounted as a hidden husk, so the service keeps its player; the moved nodes keep the service's wiring and updates.
 const livePlayerControls = [
@@ -706,18 +747,23 @@ function moveLivePlayerNode(shell, node, slotName, order) {
   slot.insertBefore(node, later || null);
 }
 
+function returnLivePlayerNodes(shell) {
+  for (const node of shell.querySelectorAll('*')) node._dnLiveMarker?.replaceWith(node);
+}
+
 function syncLivePlayerShell(show) {
   const bar = document.querySelector('[data-part="player-bar"]');
-  // The Listening Room card can be the service's bar, so controls are never returned into it.
-  const barGrid = bar && !bar.hasAttribute('data-dn-listening-room-card') ? bar.querySelector('.dn-player__grid') || bar : null;
+  const barGrid = bar ? bar.querySelector('.dn-player__grid') || bar : null;
   let shell = document.querySelector('[data-dn-live-player]');
   if (!show || !barGrid) {
     bar?.removeAttribute('data-dn-player-husk');
-    if (shell) {
-      for (const node of shell.querySelectorAll('*')) node._dnLiveMarker?.replaceWith(node);
-      shell.remove();
-    }
+    if (shell) dropPlayerBar(shell, () => returnLivePlayerNodes(shell));
     return;
+  }
+  if (shell?.hasAttribute('data-dn-player-dropping')) {
+    returnLivePlayerNodes(shell);
+    shell.remove();
+    shell = null;
   }
   if (!shell) {
     shell = document.createElement('section');
@@ -725,6 +771,8 @@ function syncLivePlayerShell(show) {
     shell.setAttribute('aria-label', 'Player');
     shell.innerHTML = livePlayerShellHtml;
     document.body.append(shell);
+    // A bar that takes over from the other appears in place with no motion.
+    if (!startupPlayerPending && !playerBarSwapping) runPlayerBarMotion('data-dn-player-rising');
   }
   bar.setAttribute('data-dn-player-husk', '');
   // A bar the service rebuilt takes its markers with it, so nodes moved from the old bar are dropped before the new ones move.
@@ -737,7 +785,7 @@ function syncLivePlayerShell(show) {
 
 // Native lookups read the service's controls wherever they render now: the moved ones are in the shell, the rest in the bar.
 function nativePlayerRoot() {
-  return document.querySelector('[data-dn-listening-room-card]') || document.querySelector('[data-dn-live-player]') || document.querySelector('[data-part="player-bar"]');
+  return document.querySelector('[data-dn-live-player]') || document.querySelector('[data-part="player-bar"]');
 }
 
 function visiblePlayerRoot() {
@@ -749,95 +797,59 @@ function visibleStaticControl(selector) {
   return root ? root.querySelector(selector) : null;
 }
 
-// The Listening Room card's controls stay enabled even with nothing playing, so a track counts as playing only
-// while the card's deck shows a track title. The live bar keeps its own disabled states.
 function nativeTrackActive() {
-  const card = document.querySelector('[data-dn-listening-room-card]');
-  if (card) return Boolean(listeningRoomNowPlaying(card));
   return Boolean(document.querySelector('[data-part="player-bar"]'));
 }
 
-// The deck's artist line is the artist, then a span holding the middle dot and the album. Each name is a link only when
-// the service has an id for it, so each is read from its own place in the line, with its link target.
-function listeningRoomDeckNames(card) {
-  const line = card.querySelector('.dn-deck__artist');
-  const albumWrap = line?.querySelector(':scope > span') || null;
-  const artistLink = line?.querySelector(':scope > a.dn-deck__link') || null;
-  const albumLink = albumWrap?.querySelector('a.dn-deck__link') || null;
-  const lineText = line?.textContent || '';
-  const artistText = artistLink ? artistLink.textContent : lineText.slice(0, lineText.length - (albumWrap?.textContent.length || 0));
-  const albumText = albumLink ? albumLink.textContent : (albumWrap?.textContent || '').replace(/^\s*·/, '');
-  const clean = text => text.replace(/\s+/g, ' ').trim();
-  return {
-    artist: { text: clean(artistText), href: artistLink?.getAttribute('href') || '' },
-    album: { text: clean(albumText), href: albumLink?.getAttribute('href') || '' }
-  };
+function setInputValue(input, value) {
+  const descriptor = input.constructor && Object.getOwnPropertyDescriptor(input.constructor.prototype, 'value');
+  if (descriptor && descriptor.set) descriptor.set.call(input, value);
+  else input.value = value;
 }
 
-// The Enhanced Player card keeps its track in its own deck markup, so the stand-in reads the card rather than Media Session.
-function listeningRoomNowPlaying(card) {
-  const title = card.querySelector('.dn-deck__track .truncate')?.textContent.trim() || '';
-  if (!title) return null;
-  const { artist, album } = listeningRoomDeckNames(card);
-  // The service's images start as a 1x1 placeholder and keep the real address in data-src, so that is never copied.
-  const thumb = card.querySelector('.dn-deck__thumb img');
-  const thumbSrc = thumb?.getAttribute('src') || '';
-  const artwork = thumbSrc && !thumbSrc.startsWith('data:') ? thumbSrc : (thumb?.getAttribute('data-src') || '');
-  return { title, artist: artist.text, album: album.text, artistHref: artist.href, albumHref: album.href, artwork };
+// The bar rises into place when it appears and drops out when it leaves. The motion runs on the root, as the startup
+// reveal does, so one rule set covers every bar element. A leaving bar stays in the DOM until its drop ends.
+const playerBarMotionMs = 350;
+let playerBarMotionTimer = null;
+// True while the live bar and the stand-in trade places in one pass, so they fade in place rather than moving.
+let playerBarSwapping = false;
+
+function runPlayerBarMotion(name) {
+  const root = document.documentElement;
+  if (playerBarSwapping && name === 'data-dn-player-rising') name = 'data-dn-player-swapping';
+  clearTimeout(playerBarMotionTimer);
+  root.removeAttribute('data-dn-player-rising');
+  root.removeAttribute('data-dn-player-dropping');
+  root.removeAttribute('data-dn-player-swapping');
+  root.setAttribute(name, '');
+  playerBarMotionTimer = setTimeout(() => root.removeAttribute(name), playerBarMotionMs);
+  startPlayerBarMotionFollow();
 }
 
-// Listening Room mirrors the embedded card into the stand-in. A stand-in is rebuilt whenever the card it
-// mirrors changes, so no mirrored value or listener outlives its card.
-function syncEmptyPlayerBar(show, card = null) {
-  let standIn = document.querySelector('[data-dn-empty-player]');
-  if (standIn && (!show || standIn._dnMirrorCard !== card)) {
-    standIn._dnCardObserver?.disconnect();
-    standIn.remove();
-    standIn = null;
-  }
-  if (!show) return;
-  if (!standIn) {
-    standIn = createEmptyPlayerBar();
-    standIn._dnMirrorCard = card;
-    // Over a bar that is already showing, the new bar stays invisible until its artwork is drawn, so the swap
-    // never shows the cover empty. A timer ends the wait if the artwork never arrives.
-    if (card && document.querySelector('[data-part="player-bar"]')) {
-      standIn.setAttribute('data-dn-art-pending', '');
-      if (typeof setTimeout === 'function') setTimeout(() => revealStandIn(standIn), listeningRoomArtWaitMs);
-    }
-    document.body.append(standIn);
-    if (card) watchListeningRoomCard(standIn, card);
-  }
-  if (card) mirrorListeningRoomCard(standIn, card);
+// The Music info button is positioned from the Repeat control, which the bar's motion moves every frame. It is
+// re-placed on each frame while the motion runs, and stops once the root's motion attribute is gone.
+let playerBarMotionFrame = 0;
+
+function startPlayerBarMotionFollow() {
+  if (!playerBarMotionFrame) playerBarMotionFrame = requestAnimationFrame(followPlayerBarMotion);
 }
 
-const listeningRoomArtWaitMs = 600;
-function revealStandIn(standIn) {
-  if (standIn.hasAttribute('data-dn-art-pending')) standIn.removeAttribute('data-dn-art-pending');
+function followPlayerBarMotion() {
+  positionStaticDetailsOverlays();
+  const root = document.documentElement;
+  const moving = root.hasAttribute('data-dn-player-rising') || root.hasAttribute('data-dn-player-dropping');
+  playerBarMotionFrame = moving ? requestAnimationFrame(followPlayerBarMotion) : 0;
 }
 
-// The document observer sees only added and removed nodes, so a pressed Shuffle or Repeat, a changed label, or a new
-// queue count on the card would not reach the stand-in until something else changed. The card is watched for those
-// itself, once per frame. The Sound control is beside the card in the same deck, so its EQ state (the class on the
-// button) is watched through the card's parent. The mirror only writes to the stand-in, so it cannot retrigger this.
-function watchListeningRoomCard(standIn, card) {
-  if (typeof MutationObserver !== 'function' || typeof requestAnimationFrame !== 'function') return;
-  let frame = 0;
-  const observer = new MutationObserver(() => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (standIn._dnMirrorCard === card && !standIn._dnLostAt && standIn.isConnected !== false) mirrorListeningRoomCard(standIn, card);
-    });
-  });
-  observer.observe(card.parentElement || card, {
-    subtree: true,
-    childList: true,
-    characterData: true,
-    attributes: true,
-    attributeFilter: ['aria-pressed', 'aria-label', 'disabled', 'class', 'src', 'data-src']
-  });
-  standIn._dnCardObserver = observer;
+function dropPlayerBar(bar, beforeRemove = () => {}) {
+  if (bar.hasAttribute('data-dn-player-dropping')) return;
+  bar.setAttribute('data-dn-player-dropping', '');
+  if (playerBarSwapping) bar.setAttribute('data-dn-player-leaving', '');
+  else runPlayerBarMotion('data-dn-player-dropping');
+  setTimeout(() => {
+    beforeRemove();
+    bar.remove();
+  }, playerBarMotionMs);
 }
 
 function createEmptyPlayerBar() {
@@ -847,280 +859,29 @@ function createEmptyPlayerBar() {
   bar.innerHTML = emptyPlayerBarHtml;
   // The service's CSP blocks style attributes in HTML, so the stand-in's inline values are set through CSSOM.
   bar.querySelector('[data-testid="cover-placeholder"]').style.backgroundImage = 'linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2))';
-  const seek = bar.querySelector('input[aria-label="Seek"]');
-  seek.style.setProperty('--fill', '0%');
-  bar.addEventListener('click', event => forwardListeningRoomClick(bar, event));
-  seek.addEventListener('input', () => forwardListeningRoomSeek(bar, 'input'));
-  seek.addEventListener('change', () => {
-    forwardListeningRoomSeek(bar, 'change');
-    seek._dnScrubbing = false;
-  });
-  // The change event follows the release in the same task, so the drag only ends after it has been forwarded.
-  seek.addEventListener('pointerdown', () => { seek._dnScrubbing = true; });
-  seek.addEventListener('pointerup', () => setTimeout(() => { seek._dnScrubbing = false; }, 0));
-  seek.addEventListener('pointercancel', () => { seek._dnScrubbing = false; });
-  seek.addEventListener('blur', () => { seek._dnScrubbing = false; });
   return bar;
 }
 
-function setInputValue(input, value) {
-  const descriptor = input.constructor && Object.getOwnPropertyDescriptor(input.constructor.prototype, 'value');
-  if (descriptor && descriptor.set) descriptor.set.call(input, value);
-  else input.value = value;
-}
-
-const listeningRoomMirrorKeys = {
-  previous: /^previous$/i,
-  play: /^(?:play|pause)$/i,
-  next: /^next$/i,
-  shuffle: /^(?:toggle )?shuffle$/i,
-  repeat: /^repeat\b/i,
-  // The card's Repeat button reads "Repeat: queue" in that mode and comes first, so Queue is matched by its own label.
-  queue: /^(?:open|toggle) queue\b/i,
-  lyrics: /lyrics/i
-};
-
-// Sound sits in the Turntable beside the card, so it is never found on the card itself.
-function listeningRoomSource(card, key) {
-  if (key === 'sound') return listeningRoomSoundButton();
-  return Array.from(card.querySelectorAll('button')).find(button =>
-    listeningRoomMirrorKeys[key].test(button.getAttribute('aria-label') || '')) || null;
-}
-
-
-// The Enhanced Player card's only range input is its progress slider.
-function listeningRoomSeekSource(card) {
-  return card.querySelector('input[aria-label="Seek"]') || card.querySelector('input[type="range"]');
-}
-
-function rangeFill(input) {
-  const min = Number(input.getAttribute('min') ?? 0);
-  const max = Number(input.getAttribute('max') ?? 100);
-  const fraction = (Number(input.value) - min) / (max - min);
-  return Number.isFinite(fraction) ? `${Math.min(1, Math.max(0, fraction)) * 100}%` : '0%';
-}
-
-const listeningRoomSkipTitle = 'Disabled in this View';
-const listeningRoomToggleKeys = ['shuffle', 'repeat'];
-const listeningRoomToggleClass = 'btn btn-ghost dn-btn-ghost dn-btn-md btn-circle hidden sm:inline-flex';
-const listeningRoomIconSize = { previous: 'size-5', play: 'size-6', next: 'size-5', shuffle: 'size-5', repeat: 'size-5' };
-
-// Every write is guarded, since these run from the document observer.
-function mirrorListeningRoomCard(standIn, card) {
-  // A card that is back, or a new one, ends any hand-off.
-  standIn._dnLostAt = 0;
-  // The Enhanced Player card has no player-bar markup, so its deck supplies the track, artwork, and times.
-  const now = listeningRoomNowPlaying(card);
-  standIn._dnHadTrack = Boolean(now);
-  setAttrIfChanged(standIn, 'aria-label', now ? 'Player' : 'Player, nothing playing');
-  const standNow = standIn.querySelector('[data-part="player-bar-now"]');
-  setTextIfChanged(standNow.querySelector('p'), now?.title || '-');
-  const standLinks = standNow.querySelectorAll('.dn-player__link');
-  setTextIfChanged(standLinks[0], now?.album || '-');
-  setTextIfChanged(standLinks[1], now?.artist || '-');
-  // A name the service has no page for stays plain text, so the stand-in has no link to follow for it.
-  setLinkHref(standLinks[0], now?.albumHref);
-  setLinkHref(standLinks[1], now?.artistHref);
-
-  const standCover = standNow.querySelector('.dn-player__cover');
-  let standImage = standCover.querySelector('img');
-  const artworkSrc = now?.artwork || '';
-  if (artworkSrc && standCover._dnArtFailed !== artworkSrc) {
-    if (!standImage) {
-      const image = document.createElement('img');
-      image.className = 'relative w-full h-full object-cover';
-      // A cover that fails to load is dropped and not retried until its URL changes, since this runs from the observer.
-      image.addEventListener('error', () => {
-        standCover._dnArtFailed = image.getAttribute('src');
-        image.remove();
-        standCover.removeAttribute('data-dn-cover-art');
-        revealStandIn(standIn);
-      });
-      image.addEventListener('load', () => revealStandIn(standIn));
-      standCover.append(image);
-      standImage = image;
-    }
-    setAttrIfChanged(standImage, 'alt', now?.album || 'Album');
-    setAttrIfChanged(standImage, 'src', artworkSrc);
-    if (standImage.complete && standImage.naturalWidth > 0) revealStandIn(standIn);
-    // Real artwork is drawn like the live bar's, without the outline that frames the empty placeholder.
-    setAttrIfChanged(standCover, 'data-dn-cover-art', '');
-  } else {
-    if (standImage) standImage.remove();
-    if (standCover.hasAttribute('data-dn-cover-art')) standCover.removeAttribute('data-dn-cover-art');
-    revealStandIn(standIn);
-  }
-
-  const standTimes = standIn.querySelectorAll('.dn-player__time');
-  const cardTimes = card.querySelectorAll('.dn-deck__seek > span');
-  setTextIfChanged(standTimes[0], cardTimes[0]?.textContent.trim() || '0:00');
-  setTextIfChanged(standTimes[1], cardTimes[1]?.textContent.trim() || '0:00');
-
-  const active = Boolean(now);
-  // Skip by rating lives only in the player bar, which the service does not draw while the deck is on screen.
-  const skip = standIn.querySelector('[data-dn-control="skip"]');
-  if (skip) {
-    setAttrIfChanged(skip, 'title', listeningRoomSkipTitle);
-    // A disabled button may not receive hover, so the tooltip is also on the wrapper that holds it.
-    if (skip.parentElement) setAttrIfChanged(skip.parentElement, 'title', listeningRoomSkipTitle);
-  }
-  const seek = standIn.querySelector('input[aria-label="Seek"]');
-  const sourceSeek = listeningRoomSeekSource(card);
-  setPropIfChanged(seek, 'disabled', !active || !sourceSeek || sourceSeek.disabled);
-  setPropIfChanged(seek, 'inert', !sourceSeek);
-  if (sourceSeek) {
-    // An attribute the card leaves unset is removed, so the stand-in's template range (max="1") cannot clamp the mirrored value.
-    for (const name of ['min', 'max', 'step']) {
-      const value = sourceSeek.getAttribute(name);
-      if (value !== null) setAttrIfChanged(seek, name, value);
-      else if (seek.hasAttribute(name)) seek.removeAttribute(name);
-    }
-    // A position the listener is dragging is left alone until the drag ends.
-    // Only a drag in progress is left alone. Focus is not a drag: a slider that was dragged stays focused, and would
-    // otherwise stop following the card, for example when Repeat restarts the track.
-    if (!seek._dnScrubbing && seek.value !== sourceSeek.value) seek.value = sourceSeek.value;
-    const fill = rangeFill(seek);
-    if (seek.style.getPropertyValue('--fill') !== fill) seek.style.setProperty('--fill', fill);
-  }
-
-  const drawerTab = playerDrawerShownTab();
-  for (const key of [...Object.keys(listeningRoomMirrorKeys), 'sound']) {
-    const control = standIn.querySelector(`[data-dn-mirror="${key}"]`);
-    const source = listeningRoomSource(card, key);
-    setPropIfChanged(control, 'disabled', !active || !source || source.disabled);
-    // The card's own Queue, Lyrics and Sound only open something (Lyrics in a panel of its own), so these three keep the
-    // bar's label and icon and show whether the player drawer is open on their tab.
-    if (listeningRoomDrawerTabs[key]) {
-      const open = drawerTab === listeningRoomDrawerTabs[key];
-      setAttrIfChanged(control, 'aria-pressed', open ? 'true' : 'false');
-      setClassIfChanged(control, `btn ${open ? 'dn-btn-action' : 'dn-btn-neutral'} dn-btn-md btn-square`);
-      continue;
-    }
-    if (!source) continue;
-    const label = source.getAttribute('aria-label') || '';
-    setAttrIfChanged(control, 'aria-label', label);
-    setAttrIfChanged(control, 'title', label);
-    const pressed = source.getAttribute('aria-pressed') === 'true';
-    if (source.hasAttribute('aria-pressed')) setAttrIfChanged(control, 'aria-pressed', source.getAttribute('aria-pressed'));
-    // The bar shows a pressed toggle as a soft disc through the .btn-active class, which aria-pressed alone does not give.
-    if (listeningRoomToggleKeys.includes(key)) setClassIfChanged(control, pressed ? `${listeningRoomToggleClass} btn-active` : listeningRoomToggleClass);
-    // The card draws its Shuffle and Repeat one size smaller than the bar, so the copied icon takes the bar's size.
-    const icon = source.querySelector('svg');
-    if (icon) setHtmlIfChanged(control, icon.outerHTML.replace(/\bsize-\d+(?:\.\d+)?\b/, listeningRoomIconSize[key] || '$&'));
-  }
-
-  // The service shows an EQ dot on Sound while EQ is on, and hides it while the EQ drawer is open. The Sound button is
-  // outside the card, so its own btn-active class is the EQ state; the selected drawer tab alone never shows the dot.
-  const soundWrap = standIn.querySelector('[data-dn-mirror="sound"]')?.parentElement;
-  const eqOn = drawerTab !== 'eq' && Boolean(listeningRoomSource(card, 'sound')?.classList?.contains('btn-active'));
-  let eqDot = soundWrap?.querySelector('[data-dn-eq-dot]') || null;
-  if (soundWrap && eqOn) {
-    if (!eqDot) {
-      eqDot = document.createElement('span');
-      eqDot.setAttribute('data-dn-eq-dot', '');
-      eqDot.setAttribute('aria-hidden', 'true');
-      soundWrap.append(eqDot);
-    }
-  } else if (eqDot) {
-    eqDot.remove();
-  }
-
-  const queueControl = standIn.querySelector('[data-dn-mirror="queue"]');
-  const count = active ? listeningRoomQueueCount(card) : '';
-  const wrap = queueControl?.parentElement;
-  let badge = wrap?.querySelector('[data-dn-queue-count]') || null;
-  if (wrap && count) {
-    if (!badge) {
-      badge = document.createElement('span');
-      badge.setAttribute('data-dn-queue-count', '');
-      wrap.append(badge);
-    }
-    setAttrIfChanged(badge, 'aria-label', `${count} upcoming`);
-    setTextIfChanged(badge, count);
-    if (drawerTab === 'queue') setAttrIfChanged(badge, 'data-dn-on', '');
-    else if (badge.hasAttribute('data-dn-on')) badge.removeAttribute('data-dn-on');
-  } else if (badge) {
-    badge.remove();
-  }
-}
-
-// The card's Queue button carries its count as a sibling badge inside an .indicator wrapper.
-function listeningRoomQueueCount(card) {
-  const button = listeningRoomSource(card, 'queue');
-  const text = button?.closest?.('.indicator')?.querySelector('.indicator-item')?.textContent.trim() || '';
-  return /^\d+$/.test(text) ? text : '';
-}
-
-// The service's player drawer is one panel with Queue, Lyrics and Sound tabs. The real player bar toggles it, but the
-// bar is not rendered while the Listening Room deck is on screen and the card's own buttons only ever open it. Its
-// own tab ids are the stable hook, so another drawer (run details, Jam) is never mistaken for it.
-const listeningRoomDrawerTabs = { queue: 'queue', lyrics: 'lyrics', sound: 'eq' };
-const playerDrawerTabPrefix = 'player-drawer-tab-';
-
-function playerDrawerShownTab() {
-  const selected = document.querySelector(`.dn-side-drawer [id^="${playerDrawerTabPrefix}"][aria-selected="true"]`);
-  const tab = selected?.id?.slice(playerDrawerTabPrefix.length);
-  return Object.values(listeningRoomDrawerTabs).includes(tab) ? tab : null;
-}
-
-function selectPlayerDrawerTab(tab, tries) {
-  const button = document.getElementById(`${playerDrawerTabPrefix}${tab}`);
-  if (button) {
-    button.click();
+function syncEmptyPlayerBar(show) {
+  let standIn = document.querySelector('[data-dn-empty-player]');
+  if (standIn && !startupPlayerPending) standIn._dnBuiltPending = false;
+  if (!show) {
+    // A stand-in built while the startup reveal waited was never shown, so the live bar takes its place without a drop.
+    if (standIn?._dnBuiltPending) standIn.remove();
+    else if (standIn) dropPlayerBar(standIn);
     return;
   }
-  if (tries > 0) setTimeout(() => selectPlayerDrawerTab(tab, tries - 1), 30);
-}
-
-// Opens the drawer on a tab, switches it, or closes it when that tab is already showing, as the bar's own buttons do.
-function toggleListeningRoomDrawer(card, key) {
-  const tab = listeningRoomDrawerTabs[key];
-  const shown = playerDrawerShownTab();
-  if (shown === tab) {
-    document.querySelector('.dn-side-drawer button[aria-label^="Close"]')?.click();
-  } else if (shown) {
-    document.getElementById(`${playerDrawerTabPrefix}${tab}`)?.click();
-  } else if (key === 'lyrics') {
-    // The card's Lyrics opens a panel of its own, so the drawer is opened from the Queue button and switched to Lyrics.
-    const queue = listeningRoomSource(card, 'queue');
-    if (!queue || queue.disabled) return;
-    queue.click();
-    selectPlayerDrawerTab('lyrics', 8);
-  } else {
-    const source = listeningRoomSource(card, key);
-    if (source && !source.disabled) source.click();
+  if (standIn?.hasAttribute('data-dn-player-dropping')) {
+    standIn.remove();
+    standIn = null;
   }
-}
-
-// The stand-in only acts through the card's own controls and the service's own drawer, so the service keeps owning playback.
-function forwardListeningRoomClick(standIn, event) {
-  // Nothing is forwarded to a card that has gone, while the bar is held for the hand-off.
-  if (standIn._dnLostAt) return;
-  const key = event.target.closest?.('[data-dn-mirror]')?.getAttribute('data-dn-mirror');
-  const card = standIn._dnMirrorCard;
-  if (!card || !key) return;
-  const source = listeningRoomSource(card, key);
-  if (!source || source.disabled) return;
-  if (listeningRoomDrawerTabs[key]) toggleListeningRoomDrawer(card, key);
-  else source.click();
-}
-
-function forwardListeningRoomSeek(standIn, type) {
-  if (standIn._dnLostAt) return;
-  const seek = standIn.querySelector('input[aria-label="Seek"]');
-  const source = standIn._dnMirrorCard && listeningRoomSeekSource(standIn._dnMirrorCard);
-  if (!source) return;
-  setInputValue(source, seek.value);
-  seek.style.setProperty('--fill', rangeFill(seek));
-  source.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
-}
-
-// Media events keep the stand-in's times and progress current between card mutations.
-for (const type of ['timeupdate', 'durationchange', 'loadedmetadata', 'play', 'pause', 'emptied']) {
-  document.addEventListener(type, () => {
-    const standIn = document.querySelector('[data-dn-empty-player]');
-    if (standIn?._dnMirrorCard && !standIn._dnLostAt) mirrorListeningRoomCard(standIn, standIn._dnMirrorCard);
-  }, true);
+  if (!standIn) {
+    standIn = createEmptyPlayerBar();
+    standIn._dnBuiltPending = startupPlayerPending;
+    document.body.append(standIn);
+    // A bar that takes over from the other appears in place with no motion.
+    if (!startupPlayerPending && !playerBarSwapping) runPlayerBarMotion('data-dn-player-rising');
+  }
 }
 
 // The service pads its page and sidebar footer for the player only while its own player is mounted
@@ -1148,235 +909,6 @@ function syncEmptyPlayerContent(visible, standIn) {
     emptyPlayerClaims.clear();
   }
 }
-
-function listeningRoomButton(label) {
-  return /(?:colour|color) the record/i.test(label || '');
-}
-
-// The black record is a second way to press Colour the Record in the same deck, so a click on it presses that control.
-function forwardRecordClick(event) {
-  const record = event.target?.closest?.('.dn-platter__record');
-  const deck = record?.closest('.dn-deck');
-  if (!deck) return;
-  const colour = Array.from(deck.querySelectorAll('button'))
-    .find(button => listeningRoomButton(button.getAttribute('aria-label')));
-  if (colour && !colour.disabled) colour.click();
-}
-document.addEventListener('click', forwardRecordClick);
-
-// Turntable's knobs are role="slider" elements and its Sound control sits in a data-tip wrapper, so a
-// control is matched by its label on the element or on the tooltip wrapper that holds it.
-const listeningRoomControlSelector = 'button, [role="button"], [role="slider"], input[type="range"], [data-tip]';
-const listeningRoomLabels = {
-  volume: /^volume$/i,
-  bass: /^bass$/i,
-  treble: /^treble$/i,
-  sound: /^(?:open |toggle )?sound$/i
-};
-function listeningRoomLabelled(element, pattern) {
-  const tip = element.closest?.('[data-tip]');
-  if (tip && pattern.test(tip.getAttribute('data-tip') || '')) return tip;
-  const labels = [element.getAttribute?.('aria-label'), element.getAttribute?.('title')];
-  return labels.some(label => pattern.test(label || '')) ? element : null;
-}
-
-function listeningRoomControls(ancestor) {
-  return typeof ancestor.querySelectorAll === 'function'
-    ? Array.from(ancestor.querySelectorAll(listeningRoomControlSelector))
-    : [];
-}
-
-function holdsTurntableControl(element) {
-  const patterns = [listeningRoomLabels.volume, listeningRoomLabels.bass, listeningRoomLabels.treble, listeningRoomLabels.sound];
-  return listeningRoomControls(element).some(control => patterns.some(pattern => listeningRoomLabelled(control, pattern)));
-}
-
-// With an empty queue Colour the Record is not drawn and the card is the "Drop the needle" panel. Its knob column
-// still holds the knobs, so the Turntable is found from the Volume knob, and the card is the child that holds the cue
-// and no Turntable control.
-function isEmptyQueueCard(element) {
-  return !holdsTurntableControl(element) && Boolean(element.querySelector?.('.dn-deck__cue'));
-}
-
-function listeningRoomTurntable() {
-  if (typeof document.querySelectorAll !== 'function') return null;
-  const buttons = Array.from(document.querySelectorAll('button'));
-  const isColour = button => listeningRoomButton(
-    [button.getAttribute?.('aria-label'), button.getAttribute?.('title'), button.textContent].filter(Boolean).join(' ')
-  );
-  // A deck can hold two Colour the Record buttons. Moving one into the knob column changes which one comes first in
-  // document order, so the lookup would alternate between them on every sync. The tracked button is kept while it is
-  // still on the page.
-  const tracked = listeningRoomColour?.isConnected && isColour(listeningRoomColour) ? listeningRoomColour : null;
-  const colour = tracked || buttons.find(isColour) || null;
-  const volume = colour ? null : Array.from(document.querySelectorAll('[role="slider"]'))
-    .find(knob => listeningRoomLabelled(knob, listeningRoomLabels.volume));
-  const anchor = colour || volume;
-  if (!anchor) return null;
-
-  // The body is never searched, so a page-wide match cannot pick up controls outside the Turntable.
-  let ancestor = anchor.parentElement;
-  while (ancestor && ancestor !== document.body) {
-    const controls = listeningRoomControls(ancestor);
-    const has = label => controls.some(control => listeningRoomLabelled(control, listeningRoomLabels[label]));
-    const hasCard = colour || Array.from(ancestor.children || []).some(isEmptyQueueCard);
-    // The service's own player bar is never treated as the Turntable.
-    if (has('volume') && has('bass') && has('treble') && hasCard && !ancestor.querySelector?.('[data-part="player-bar"]')) {
-      return { colour, knobs: ancestor, controls };
-    }
-    ancestor = ancestor.parentElement;
-  }
-  return null;
-}
-
-// The embedded Enhanced Player card is the child of the knob column that holds Colour the Record. A child
-// that also holds a knob is never chosen, so Volume, Bass, and Treble are never hidden with it. Without Colour
-// the Record the card is the knob column's empty-queue child.
-function listeningRoomCard(colour, knobs) {
-  if (!colour) return Array.from(knobs.children || []).find(isEmptyQueueCard) || null;
-  let card = colour;
-  while (card && card.parentElement !== knobs) card = card.parentElement;
-  if (!card) return null;
-  // Colour the Record already in the knob column means its card was removed, so a deck mounted since is the card.
-  if (card === colour) return Array.from(knobs.children || []).find(child => child.querySelector?.('.dn-deck')) || null;
-  // A card carrying the player's own now-playing markup is the Enhanced Player, so it is never a knob column.
-  if (card.querySelector('[data-part="player-bar-now"]')) return card;
-  const knobLabels = [listeningRoomLabels.volume, listeningRoomLabels.bass, listeningRoomLabels.treble];
-  const holdsKnob = listeningRoomControls(card).some(control =>
-    knobLabels.some(pattern => listeningRoomLabelled(control, pattern)));
-  return holdsKnob ? null : card;
-}
-
-// Listening Room hides the embedded card, moves Colour the Record out of it into the knob column, and hides the Sound
-// and Colour the Record controls. The knobs stay where the service put them, and the black record still presses Colour.
-let listeningRoomPlacement = null;
-function restoreListeningRoom() {
-  const placement = listeningRoomPlacement;
-  if (!placement) return;
-  const { colour, knobs, home, next, card } = placement;
-  // Colour the Record only goes back to a card still on the page. If the service removed the card but kept the
-  // knob column, Colour the Record stays in the knob column rather than moving into a detached card.
-  if (colour && home) {
-    const homeAttached = home.isConnected || !knobs.isConnected;
-    if (homeAttached && colour.parentElement === knobs && home !== knobs) {
-      if (next && next.parentElement === home) home.insertBefore(colour, next);
-      else home.append(colour);
-    }
-  }
-  card?.removeAttribute?.('data-dn-listening-room-card');
-  listeningRoomPlacement = null;
-}
-
-function placeListeningRoom({ colour, knobs }) {
-  const home = colour?.parentElement || null;
-  const next = colour?.nextSibling || null;
-  const card = listeningRoomCard(colour, knobs);
-  if (card) {
-    setAttrIfChanged(card, 'data-dn-listening-room-card', '');
-    if (colour) knobs.append(colour);
-  }
-  return { colour, knobs, home, next, card };
-}
-
-let listeningRoomSound = null;
-// The Sound control may be a tooltip wrapper, and only its inner button responds to a click.
-function listeningRoomSoundButton() {
-  if (!listeningRoomSound) return null;
-  return listeningRoomSound.querySelector?.('button, [role="button"]') || listeningRoomSound;
-}
-
-function clearListeningRoomSound() {
-  if (!listeningRoomSound) return;
-  listeningRoomSound.removeAttribute?.('data-dn-listening-room-sound');
-  listeningRoomSound = null;
-}
-
-let listeningRoomColour = null;
-function clearListeningRoomColour() {
-  if (!listeningRoomColour) return;
-  listeningRoomColour.removeAttribute?.('data-dn-listening-room-colour');
-  listeningRoomColour = null;
-}
-
-// Bass and Treble are drawn at the Volume knob's size. The size is read from Volume's own style rather than copied from
-// the Turntable's container breakpoints, and a resize is watched because a container change writes no DOM mutation.
-let listeningRoomToneKnobs = [];
-let listeningRoomSizeWatch = null;
-function listeningRoomKnob(controls, pattern) {
-  return controls.find(control => listeningRoomLabelled(control, pattern))?.closest?.('.dn-knob') || null;
-}
-
-function syncListeningRoomToneSize(controls) {
-  const volume = listeningRoomKnob(controls, listeningRoomLabels.volume);
-  const size = volume && typeof getComputedStyle === 'function'
-    ? getComputedStyle(volume).getPropertyValue('--knob-size').trim()
-    : '';
-  const tone = size
-    ? [listeningRoomLabels.bass, listeningRoomLabels.treble].map(pattern => listeningRoomKnob(controls, pattern)).filter(Boolean)
-    : [];
-  for (const knob of listeningRoomToneKnobs) {
-    if (!tone.includes(knob)) knob.style.removeProperty('--knob-size');
-  }
-  for (const knob of tone) {
-    if (knob.style.getPropertyValue('--knob-size') !== size) knob.style.setProperty('--knob-size', size);
-  }
-  listeningRoomToneKnobs = tone;
-  watchListeningRoomSize(volume);
-}
-
-function watchListeningRoomSize(knob) {
-  if (listeningRoomSizeWatch?.knob === knob || typeof ResizeObserver !== 'function') return;
-  listeningRoomSizeWatch?.observer.disconnect();
-  listeningRoomSizeWatch = null;
-  if (!knob) return;
-  const observer = new ResizeObserver(() => syncListeningRoom());
-  observer.observe(knob);
-  listeningRoomSizeWatch = { knob, observer };
-}
-
-function clearListeningRoomToneSize() {
-  for (const knob of listeningRoomToneKnobs) knob.style.removeProperty('--knob-size');
-  listeningRoomToneKnobs = [];
-  listeningRoomSizeWatch?.observer.disconnect();
-  listeningRoomSizeWatch = null;
-}
-
-function syncListeningRoom() {
-  const turntable = playerBarPreferenceEnabled ? listeningRoomTurntable() : null;
-  const root = document.documentElement;
-  if (!turntable) {
-    restoreListeningRoom();
-    root?.removeAttribute?.('data-dn-listening-room');
-    clearListeningRoomSound();
-    clearListeningRoomColour();
-    clearListeningRoomToneSize();
-    return null;
-  }
-
-  // A placement is kept while the same Colour the Record and knob column are present, so the moved
-  // Colour the Record is not mistaken for a new layout on the observer's next pass. A card the service
-  // removed ends the placement, so nothing is mirrored from a detached card.
-  const placement = listeningRoomPlacement;
-  const cardRemoved = Boolean(placement?.card && !placement.card.isConnected);
-  // A placement left without a card is placed again once the service mounts a deck in the knob column.
-  const cardMounted = Boolean(placement && !placement.card && listeningRoomCard(turntable.colour, turntable.knobs));
-  if (!placement || cardRemoved || cardMounted || placement.colour !== turntable.colour || placement.knobs !== turntable.knobs) {
-    restoreListeningRoom();
-    listeningRoomPlacement = placeListeningRoom(turntable);
-  }
-  setAttrIfChanged(root, 'data-dn-listening-room', '');
-  const sound = turntable.controls.map(control => listeningRoomLabelled(control, listeningRoomLabels.sound)).find(Boolean) || null;
-  // A re-rendered Turntable leaves the previous Sound control marked, so it is unmarked before the new one is.
-  if (listeningRoomSound !== sound) clearListeningRoomSound();
-  listeningRoomSound = sound;
-  if (sound) setAttrIfChanged(sound, 'data-dn-listening-room-sound', '');
-  if (listeningRoomColour !== turntable.colour) clearListeningRoomColour();
-  listeningRoomColour = turntable.colour;
-  if (turntable.colour) setAttrIfChanged(turntable.colour, 'data-dn-listening-room-colour', '');
-  syncListeningRoomToneSize(turntable.controls);
-  return listeningRoomPlacement.card;
-}
-
 
 // These sync functions run from a MutationObserver that watches childList and attributes of the
 // whole document. Any write they make re-triggers the observer, so every write must be skipped when
@@ -1414,7 +946,7 @@ function setStyleIfChanged(element, name, value) {
 }
 
 const staticFavouriteSelector = '[data-part="player-bar-now"] button[aria-label*="favour" i], [data-part="player-bar-now"] button[aria-label*="favorite" i], [data-part="player-bar-controls"] button[aria-label*="favour" i], [data-part="player-bar-controls"] button[aria-label*="favorite" i]';
-// The Listening Room card may lack the player's data-part markup, so its favourite is also found by label.
+
 const staticFavouriteFallbackSelector = 'button[aria-label*="favour" i]:not([data-dn-static-favourite]), button[aria-label*="favorite" i]:not([data-dn-static-favourite])';
 function nativeFavouriteButton(root) {
   if (!root) return null;
@@ -1426,15 +958,16 @@ function staticFavouriteHeartHtml(filled) {
 const staticDetailsMusicHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-music size-5" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
 
 function syncStaticFavouriteButton() {
-  const player = nativePlayerRoot();
   const visible = visiblePlayerRoot();
-  if (!player || !visible) return;
+  if (!visible) return;
 
   const tools = visible.querySelector('.dn-player__tools');
   const cluster = tools && tools.firstElementChild;
   if (!cluster) return;
 
-  const original = nativeFavouriteButton(player);
+  // The native button can outlive its track while the bar hands off to the stand-in, so only a playing track may show its favourite state.
+  const trackActive = nativeTrackActive();
+  const original = nativeFavouriteButton(nativePlayerRoot());
   let button = visible.querySelector('[data-dn-static-favourite]');
   if (!button) {
     button = document.createElement('button');
@@ -1443,12 +976,12 @@ function syncStaticFavouriteButton() {
     button.setAttribute('data-part', 'button');
   }
 
-  const label = original ? (original.getAttribute('aria-label') || 'Toggle favourite') : 'Favourite';
-  const isActive = Boolean(original && (/remove|unfavourite/i.test(label) || (typeof original.className === 'string' && original.className.includes('text-error'))));
+  const label = trackActive && original ? (original.getAttribute('aria-label') || 'Toggle favourite') : 'Favourite';
+  const isActive = Boolean(trackActive && original && (/remove|unfavourite/i.test(label) || (typeof original.className === 'string' && original.className.includes('text-error'))));
   setAttrIfChanged(button, 'aria-label', label);
   setAttrIfChanged(button, 'title', label);
   if (button.hasAttribute('aria-pressed')) button.removeAttribute('aria-pressed');
-  const disabled = !nativeTrackActive() || !original || Boolean(original.disabled);
+  const disabled = !trackActive || !original || Boolean(original.disabled);
   if (button.disabled !== disabled) button.disabled = disabled;
   setClassIfChanged(button, 'btn dn-btn-neutral dn-btn-md btn-square');
   setHtmlIfChanged(button, staticFavouriteHeartHtml(isActive));
@@ -1470,14 +1003,14 @@ function syncStaticFavouriteButton() {
   }
 }
 
-// The Enhanced Player card keeps its format badge and scrobble status in the row beside its Colour the Record button.
+
 function nowPlayingMarkup(player) {
   return player.querySelector('[data-part="player-bar-now"]')
     || player.querySelector('.dn-deck__tray .ml-auto')
     || player.querySelector('.dn-deck__display');
 }
 
-// The card has no source label, but it shows the drag-a-record hint only for a local track.
+
 const staticLocalSourceIconHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon lucide lucide-folder-open size-4" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path></svg>';
 function deckLocalSource(player) {
   return Boolean(player.querySelector('.dn-deck__track') && player.querySelector('.dn-deck__hint'));
@@ -1732,8 +1265,6 @@ const staticMenuItems = [
 const staticMenuDotsHtml = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide-icon size-5" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>';
 
 function staticMenuOriginal(item) {
-  const card = document.querySelector('[data-dn-listening-room-card]');
-  if (card) return listeningRoomSource(card, item.key);
   const player = nativePlayerRoot();
   const cluster = player && player.querySelector('.dn-player__tools')?.firstElementChild;
   return cluster ? cluster.querySelector(item.selector) : null;
@@ -1755,17 +1286,12 @@ function refreshStaticMenuItems() {
     if (!entry) continue;
     const original = staticMenuOriginal(item);
     const icon = original?.querySelector?.('svg')?.outerHTML || '';
-    const card = document.querySelector('[data-dn-listening-room-card]');
     const badge = original?.nextElementSibling;
-    const count = card
-      ? (item.key === 'queue' ? listeningRoomQueueCount(card) : '')
-      : (badge?.classList?.contains('dn-player__count') ? badge.textContent.trim() : '');
+    const count = badge?.classList?.contains('dn-player__count') ? badge.textContent.trim() : '';
     setHtmlIfChanged(entry, `${icon}<span>${item.label}</span>${count ? `<span data-dn-menu-count>${count}</span>` : ''}`);
     const disabled = !nativeTrackActive() || !original || Boolean(original.disabled);
     if (entry.disabled !== disabled) entry.disabled = disabled;
-    const checked = card && listeningRoomDrawerTabs[item.key]
-      ? playerDrawerShownTab() === listeningRoomDrawerTabs[item.key]
-      : Boolean(original && original.getAttribute('aria-pressed') === 'true');
+    const checked = Boolean(original && original.getAttribute('aria-pressed') === 'true');
     setAttrIfChanged(entry, 'aria-checked', checked ? 'true' : 'false');
   }
 }
@@ -1824,11 +1350,7 @@ function syncStaticMenu() {
       entry.setAttribute('data-part', 'button');
       entry.addEventListener('click', () => {
         const original = staticMenuOriginal(item);
-        const card = document.querySelector('[data-dn-listening-room-card]');
-        if (original && !original.disabled) {
-          if (card && listeningRoomDrawerTabs[item.key]) toggleListeningRoomDrawer(card, item.key);
-          else original.click();
-        }
+        if (original && !original.disabled) original.click();
         setStaticMenuOpen(false);
       });
       panel.append(entry);
@@ -2066,11 +1588,6 @@ function removeStaticFavouriteButton() {
   if (button && button.parentElement) button.remove();
 }
 
-// How long the last Listening Room bar is kept once its card is gone. The service mounts its own bar within a few
-// frames, so a bar still missing after this means nothing is playing, and the empty bar takes over.
-const listeningRoomHandoffMs = 1500;
-const listeningRoomHandoffPollMs = 50;
-let listeningRoomHandoffTimer = null;
 
 // The service's bar is ready to be shown when it has its title and its cover is drawn: a real address (not the 1x1
 // placeholder), loaded, and past the 300 ms fade-in its cover component starts from transparent. Shown any earlier,
@@ -2086,38 +1603,13 @@ function liveBarReady(bar) {
   return Number(getComputedStyle(cover).opacity) >= 0.99;
 }
 
-function holdListeningRoomHandoff(card) {
-  const standIn = document.querySelector('[data-dn-empty-player]');
-  if (card || !standIn?._dnMirrorCard || !standIn._dnHadTrack) return false;
-  const now = Date.now();
-  if (!standIn._dnLostAt) standIn._dnLostAt = now;
-  const live = livePlayerRoot();
-  if (live && liveBarReady(live)) return false;
-  if (now - standIn._dnLostAt >= listeningRoomHandoffMs) return false;
-  // Loading a cover changes no node, so the hold is re-checked on a short timer until the bar is ready or time is up.
-  if (!listeningRoomHandoffTimer && typeof setTimeout === 'function') {
-    listeningRoomHandoffTimer = setTimeout(() => {
-      listeningRoomHandoffTimer = null;
-      syncPlayerBar();
-    }, listeningRoomHandoffPollMs);
-  }
-  return true;
-}
 
 let lastNowPlayingLinks = '';
 // Sends the artist and album links of the player on screen only when they change, so Focused Play can link to them.
-// The deck supplies them while the Listening Room card is shown; otherwise the service bar does.
 function syncNowPlayingLinks() {
-  const card = document.querySelector('[data-dn-listening-room-card]');
-  let links = { artistHref: '', albumHref: '' };
-  if (card) {
-    const now = listeningRoomNowPlaying(card);
-    links = { artistHref: now?.artistHref || '', albumHref: now?.albumHref || '' };
-  } else {
-    // The service bar lists the album link before the artist link, as the stand-in does.
-    const [album, artist] = document.querySelectorAll(livePlayerLinkSelector);
-    links = { artistHref: artist?.getAttribute('href') || '', albumHref: album?.getAttribute('href') || '' };
-  }
+  // The service bar lists the album link before the artist link, as the stand-in does.
+  const [album, artist] = document.querySelectorAll(livePlayerLinkSelector);
+  const links = { artistHref: artist?.getAttribute('href') || '', albumHref: album?.getAttribute('href') || '' };
   const serialized = JSON.stringify(links);
   if (serialized === lastNowPlayingLinks) return;
   lastNowPlayingLinks = serialized;
@@ -2130,21 +1622,286 @@ function closeFocusedPlayForBarLink(event) {
   if (event.target?.closest?.(playerBarLinkSelector)) ipcRenderer.send('focused-play-close');
 }
 
-function syncPlayerBar() {
-  const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
-  const card = syncListeningRoom();
-  // Leaving the Listening Room removes the card a moment before the service mounts its own bar. The last bar is kept
-  // for that gap, instead of being rebuilt empty and then replaced, so the bar does not flash on the way to another page.
-  if (visible && holdListeningRoomHandoff(card)) {
-    syncLivePlayerShell(false);
-    syncEmptyPlayerContent(true, true);
-    return;
+// The service restores its playback state after its shell is up. Until it reports a ready track, or the wait runs out
+// for a genuinely empty queue, the Enhanced Player stays hidden rather than showing an empty bar that then fills in.
+// Once revealed it rises into place, and the rise class is dropped after the animation.
+const startupSettleMs = 3000;
+const startupPollMs = 50;
+const startupRiseMs = 400;
+let startupPlayerPending = playerBarPreferenceEnabled;
+let startupDeadline = 0;
+let startupPollTimer = null;
+
+function startupPlayerSettled() {
+  const bar = document.querySelector('[data-part="player-bar"]');
+  return Boolean(bar) && liveBarReady(bar);
+}
+
+function syncStartupReveal(visible) {
+  const root = document.documentElement;
+  if (startupPlayerPending && visible) {
+    const now = Date.now();
+    if (!startupDeadline) startupDeadline = now + startupSettleMs;
+    if (now >= startupDeadline || startupPlayerSettled()) {
+      startupPlayerPending = false;
+      root.setAttribute('data-dn-player-rising', '');
+      setTimeout(() => root.removeAttribute('data-dn-player-rising'), startupRiseMs);
+      startPlayerBarMotionFollow();
+    } else if (!startupPollTimer) {
+      startupPollTimer = setTimeout(() => {
+        startupPollTimer = null;
+        syncPlayerBar();
+      }, startupPollMs);
+    }
   }
-  // The hidden Listening Room card can itself be the service's player bar, so its presence there must not
-  // suppress the stand-in that replaces it on screen.
-  const standIn = visible && (Boolean(card) || !document.querySelector('[data-part="player-bar"]'));
-  syncLivePlayerShell(visible && !card);
-  syncEmptyPlayerBar(standIn, card);
+  root.toggleAttribute('data-dn-player-pending', startupPlayerPending && visible);
+}
+
+function listeningRoomButton(label) {
+  return /(?:colour|color) the record/i.test(label || '');
+}
+
+// The black record is a second way to press Colour the Record in the same deck, so a click on it presses that control.
+function forwardRecordClick(event) {
+  const record = event.target?.closest?.('.dn-platter__record');
+  const deck = record?.closest('.dn-deck');
+  if (!deck) return;
+  const colour = Array.from(deck.querySelectorAll('button'))
+    .find(button => listeningRoomButton(button.getAttribute('aria-label')));
+  if (colour && !colour.disabled) colour.click();
+}
+document.addEventListener('click', forwardRecordClick);
+
+// Turntable's knobs are role="slider" elements and its Sound control sits in a data-tip wrapper, so a
+// control is matched by its label on the element or on the tooltip wrapper that holds it.
+const listeningRoomControlSelector = 'button, [role="button"], [role="slider"], input[type="range"], [data-tip]';
+const listeningRoomLabels = {
+  volume: /^volume$/i,
+  bass: /^bass$/i,
+  treble: /^treble$/i,
+  sound: /^(?:open |toggle )?sound$/i
+};
+function listeningRoomLabelled(element, pattern) {
+  const tip = element.closest?.('[data-tip]');
+  if (tip && pattern.test(tip.getAttribute('data-tip') || '')) return tip;
+  const labels = [element.getAttribute?.('aria-label'), element.getAttribute?.('title')];
+  return labels.some(label => pattern.test(label || '')) ? element : null;
+}
+
+function listeningRoomControls(ancestor) {
+  return typeof ancestor.querySelectorAll === 'function'
+    ? Array.from(ancestor.querySelectorAll(listeningRoomControlSelector))
+    : [];
+}
+
+function holdsTurntableControl(element) {
+  const patterns = [listeningRoomLabels.volume, listeningRoomLabels.bass, listeningRoomLabels.treble, listeningRoomLabels.sound];
+  return listeningRoomControls(element).some(control => patterns.some(pattern => listeningRoomLabelled(control, pattern)));
+}
+
+// With an empty queue Colour the Record is not drawn and the card is the "Drop the needle" panel. Its knob column
+// still holds the knobs, so the Turntable is found from the Volume knob, and the card is the child that holds the cue
+// and no Turntable control.
+function isEmptyQueueCard(element) {
+  return !holdsTurntableControl(element) && Boolean(element.querySelector?.('.dn-deck__cue'));
+}
+
+function listeningRoomTurntable() {
+  if (typeof document.querySelectorAll !== 'function') return null;
+  const buttons = Array.from(document.querySelectorAll('button'));
+  const isColour = button => listeningRoomButton(
+    [button.getAttribute?.('aria-label'), button.getAttribute?.('title'), button.textContent].filter(Boolean).join(' ')
+  );
+  // A deck can hold two Colour the Record buttons. Moving one into the knob column changes which one comes first in
+  // document order, so the lookup would alternate between them on every sync. The tracked button is kept while it is
+  // still on the page.
+  const tracked = listeningRoomColour?.isConnected && isColour(listeningRoomColour) ? listeningRoomColour : null;
+  const colour = tracked || buttons.find(isColour) || null;
+  const volume = colour ? null : Array.from(document.querySelectorAll('[role="slider"]'))
+    .find(knob => listeningRoomLabelled(knob, listeningRoomLabels.volume));
+  const anchor = colour || volume;
+  if (!anchor) return null;
+
+  // The body is never searched, so a page-wide match cannot pick up controls outside the Turntable.
+  let ancestor = anchor.parentElement;
+  while (ancestor && ancestor !== document.body) {
+    const controls = listeningRoomControls(ancestor);
+    const has = label => controls.some(control => listeningRoomLabelled(control, listeningRoomLabels[label]));
+    const hasCard = colour || Array.from(ancestor.children || []).some(isEmptyQueueCard);
+    // The service's own player bar is never treated as the Turntable.
+    if (has('volume') && has('bass') && has('treble') && hasCard && !ancestor.querySelector?.('[data-part="player-bar"]')) {
+      return { colour, knobs: ancestor, controls };
+    }
+    ancestor = ancestor.parentElement;
+  }
+  return null;
+}
+
+// The embedded Enhanced Player card is the child of the knob column that holds Colour the Record. A child
+// that also holds a knob is never chosen, so Volume, Bass, and Treble are never hidden with it. Without Colour
+// the Record the card is the knob column's empty-queue child.
+function listeningRoomCard(colour, knobs) {
+  if (!colour) return Array.from(knobs.children || []).find(isEmptyQueueCard) || null;
+  let card = colour;
+  while (card && card.parentElement !== knobs) card = card.parentElement;
+  if (!card) return null;
+  // Colour the Record already in the knob column means its card was removed, so a deck mounted since is the card.
+  if (card === colour) return Array.from(knobs.children || []).find(child => child.querySelector?.('.dn-deck')) || null;
+  // A card carrying the player's own now-playing markup is the Enhanced Player, so it is never a knob column.
+  if (card.querySelector('[data-part="player-bar-now"]')) return card;
+  const knobLabels = [listeningRoomLabels.volume, listeningRoomLabels.bass, listeningRoomLabels.treble];
+  const holdsKnob = listeningRoomControls(card).some(control =>
+    knobLabels.some(pattern => listeningRoomLabelled(control, pattern)));
+  return holdsKnob ? null : card;
+}
+
+// Listening Room hides the embedded card, moves Colour the Record out of it into the knob column, and hides the Sound
+// and Colour the Record controls. The knobs stay where the service put them, and the black record still presses Colour.
+let listeningRoomPlacement = null;
+function restoreListeningRoom() {
+  const placement = listeningRoomPlacement;
+  if (!placement) return;
+  const { colour, knobs, home, next, card } = placement;
+  // Colour the Record only goes back to a card still on the page. If the service removed the card but kept the
+  // knob column, Colour the Record stays in the knob column rather than moving into a detached card.
+  if (colour && home) {
+    const homeAttached = home.isConnected || !knobs.isConnected;
+    if (homeAttached && colour.parentElement === knobs && home !== knobs) {
+      if (next && next.parentElement === home) home.insertBefore(colour, next);
+      else home.append(colour);
+    }
+  }
+  card?.removeAttribute?.('data-dn-listening-room-card');
+  listeningRoomPlacement = null;
+}
+
+function placeListeningRoom({ colour, knobs }) {
+  const home = colour?.parentElement || null;
+  const next = colour?.nextSibling || null;
+  const card = listeningRoomCard(colour, knobs);
+  if (card) {
+    setAttrIfChanged(card, 'data-dn-listening-room-card', '');
+    if (colour) knobs.append(colour);
+  }
+  return { colour, knobs, home, next, card };
+}
+
+let listeningRoomSound = null;
+// The Sound control may be a tooltip wrapper, and only its inner button responds to a click.
+function listeningRoomSoundButton() {
+  if (!listeningRoomSound) return null;
+  return listeningRoomSound.querySelector?.('button, [role="button"]') || listeningRoomSound;
+}
+
+function clearListeningRoomSound() {
+  if (!listeningRoomSound) return;
+  listeningRoomSound.removeAttribute?.('data-dn-listening-room-sound');
+  listeningRoomSound = null;
+}
+
+let listeningRoomColour = null;
+function clearListeningRoomColour() {
+  if (!listeningRoomColour) return;
+  listeningRoomColour.removeAttribute?.('data-dn-listening-room-colour');
+  listeningRoomColour = null;
+}
+
+// Bass and Treble are drawn at the Volume knob's size. The size is read from Volume's own style rather than copied from
+// the Turntable's container breakpoints, and a resize is watched because a container change writes no DOM mutation.
+let listeningRoomToneKnobs = [];
+let listeningRoomSizeWatch = null;
+function listeningRoomKnob(controls, pattern) {
+  return controls.find(control => listeningRoomLabelled(control, pattern))?.closest?.('.dn-knob') || null;
+}
+
+function syncListeningRoomToneSize(controls) {
+  const volume = listeningRoomKnob(controls, listeningRoomLabels.volume);
+  const size = volume && typeof getComputedStyle === 'function'
+    ? getComputedStyle(volume).getPropertyValue('--knob-size').trim()
+    : '';
+  const tone = size
+    ? [listeningRoomLabels.bass, listeningRoomLabels.treble].map(pattern => listeningRoomKnob(controls, pattern)).filter(Boolean)
+    : [];
+  for (const knob of listeningRoomToneKnobs) {
+    if (!tone.includes(knob)) knob.style.removeProperty('--knob-size');
+  }
+  for (const knob of tone) {
+    if (knob.style.getPropertyValue('--knob-size') !== size) knob.style.setProperty('--knob-size', size);
+  }
+  listeningRoomToneKnobs = tone;
+  watchListeningRoomSize(volume);
+}
+
+function watchListeningRoomSize(knob) {
+  if (listeningRoomSizeWatch?.knob === knob || typeof ResizeObserver !== 'function') return;
+  listeningRoomSizeWatch?.observer.disconnect();
+  listeningRoomSizeWatch = null;
+  if (!knob) return;
+  const observer = new ResizeObserver(() => syncListeningRoom());
+  observer.observe(knob);
+  listeningRoomSizeWatch = { knob, observer };
+}
+
+function clearListeningRoomToneSize() {
+  for (const knob of listeningRoomToneKnobs) knob.style.removeProperty('--knob-size');
+  listeningRoomToneKnobs = [];
+  listeningRoomSizeWatch?.observer.disconnect();
+  listeningRoomSizeWatch = null;
+}
+
+function syncListeningRoom() {
+  const turntable = playerBarPreferenceEnabled ? listeningRoomTurntable() : null;
+  const root = document.documentElement;
+  if (!turntable) {
+    restoreListeningRoom();
+    root?.removeAttribute?.('data-dn-listening-room');
+    clearListeningRoomSound();
+    clearListeningRoomColour();
+    clearListeningRoomToneSize();
+    return null;
+  }
+
+  // A placement is kept while the same Colour the Record and knob column are present, so the moved
+  // Colour the Record is not mistaken for a new layout on the observer's next pass. A card the service
+  // removed ends the placement, so nothing is mirrored from a detached card.
+  const placement = listeningRoomPlacement;
+  const cardRemoved = Boolean(placement?.card && !placement.card.isConnected);
+  // A placement left without a card is placed again once the service mounts a deck in the knob column.
+  const cardMounted = Boolean(placement && !placement.card && listeningRoomCard(turntable.colour, turntable.knobs));
+  if (!placement || cardRemoved || cardMounted || placement.colour !== turntable.colour || placement.knobs !== turntable.knobs) {
+    restoreListeningRoom();
+    listeningRoomPlacement = placeListeningRoom(turntable);
+  }
+  setAttrIfChanged(root, 'data-dn-listening-room', '');
+  const sound = turntable.controls.map(control => listeningRoomLabelled(control, listeningRoomLabels.sound)).find(Boolean) || null;
+  // A re-rendered Turntable leaves the previous Sound control marked, so it is unmarked before the new one is.
+  if (listeningRoomSound !== sound) clearListeningRoomSound();
+  listeningRoomSound = sound;
+  if (sound) setAttrIfChanged(sound, 'data-dn-listening-room-sound', '');
+  if (listeningRoomColour !== turntable.colour) clearListeningRoomColour();
+  listeningRoomColour = turntable.colour;
+  if (turntable.colour) setAttrIfChanged(turntable.colour, 'data-dn-listening-room-colour', '');
+  syncListeningRoomToneSize(turntable.controls);
+  return listeningRoomPlacement.card;
+}
+
+
+// On the Listening Room the service mounts its bar only while the page's lower content is shown, and unmounts it
+// when scrolled back up. The stand-in never appears there, so the bar follows the service's own mount alone.
+const listeningRoomPath = '/library/local';
+
+function syncPlayerBar() {
+  const serviceBar = document.querySelector('[data-part="player-bar"]');
+  const visible = playerBarPreferenceEnabled && isAuthenticatedServiceShell();
+  syncListeningRoom();
+  syncStartupReveal(visible);
+  const standIn = visible && !serviceBar && location.pathname !== listeningRoomPath;
+  const liveShown = !!document.querySelector('[data-dn-live-player]:not([data-dn-player-dropping])');
+  const standInShown = !!document.querySelector('[data-dn-empty-player]:not([data-dn-player-dropping])');
+  playerBarSwapping = visible && (standIn ? liveShown : standInShown && !!serviceBar);
+  syncLivePlayerShell(visible);
+  syncEmptyPlayerBar(standIn);
+  playerBarSwapping = false;
   syncPlayerVolume();
   syncEmptyPlayerContent(visible, standIn);
   if (visible) {

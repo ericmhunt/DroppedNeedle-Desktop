@@ -17,9 +17,8 @@ function playerBarBlock(source) {
 }
 
 // A small DOM fake for the three-dot menu. It models only the selectors, events and layout reads the menu uses.
-// The page shows either the service player bar or the Enhanced Player stand-in, which ships its own More button, and
-// can hold a hidden Listening Room card that the stand-in mirrors.
-function menuDom({ queuePressed = 'false', queueCount = '11', soundDisabled = true, standIn = false, card = null } = {}) {
+// The page shows either the service player bar or the Enhanced Player stand-in, which ships its own More button.
+function menuDom({ queuePressed = 'false', queueCount = '11', soundDisabled = true, standIn = false } = {}) {
   const counter = { writes: 0 };
 
   class El {
@@ -168,7 +167,7 @@ function menuDom({ queuePressed = 'false', queueCount = '11', soundDisabled = tr
     cluster.append(lyrics);
     cluster.append(sound);
     if (asStandIn) {
-      // The stand-in's own More button is disabled until a card track plays, as on the service bar.
+      // The stand-in's own More button is disabled until a track plays, as on the service bar.
       const more = new El('button', { 'aria-label': 'More player options', 'aria-expanded': 'false', 'aria-haspopup': 'menu', 'data-dn-static-menu': '', 'data-part': 'button' });
       more.disabled = true;
       cluster.append(more);
@@ -178,44 +177,13 @@ function menuDom({ queuePressed = 'false', queueCount = '11', soundDisabled = tr
     return { player, cluster, queue, count };
   }
 
-  // The Listening Room card as the stand-in reads it: a track title, the Queue and Lyrics buttons, and a Queue count.
-  function buildCard({ track, queueCount: cardQueueCount }) {
-    const root = new El('div', { 'data-dn-listening-room-card': '' });
-    const deck = new El('div');
-    deck.className = 'dn-deck__track';
-    const title = new El('span');
-    title.className = 'truncate';
-    title.textContent = track;
-    deck.append(title);
-    root.append(deck);
-    const indicator = new El('span');
-    indicator.className = 'indicator';
-    const queue = new El('button', { 'aria-label': 'Open queue', 'aria-pressed': 'false' });
-    const indicatorItem = new El('span');
-    indicatorItem.className = 'indicator-item';
-    indicatorItem.textContent = cardQueueCount;
-    indicator.append(queue);
-    indicator.append(indicatorItem);
-    root.append(indicator);
-    const lyrics = new El('button', { 'aria-label': 'Open lyrics' });
-    root.append(lyrics);
-    return { root, queue, lyrics };
-  }
-
   let current = buildPlayer(standIn);
-  let cardView = null;
   body.append(current.player);
-  const setCard = options => {
-    if (cardView) cardView.root.remove();
-    cardView = options ? buildCard(options) : null;
-    if (cardView) body.append(cardView.root);
-  };
   const setPlayer = asStandIn => {
     current.player.remove();
     current = buildPlayer(asStandIn);
     body.append(current.player);
   };
-  setCard(card);
 
   return {
     counter,
@@ -225,8 +193,6 @@ function menuDom({ queuePressed = 'false', queueCount = '11', soundDisabled = tr
     get cluster() { return current.cluster; },
     get queue() { return current.queue; },
     get count() { return current.count; },
-    get cardQueue() { return cardView && cardView.queue; },
-    setCard,
     setPlayer,
     click: node => { if (!node.disabled) dispatch(node, 'click', {}); },
     key: (target, key) => dispatch(target, 'keydown', { key })
@@ -358,25 +324,4 @@ test('the stand-in keeps its own More button with no service player, and it stay
   more.rect = { left: 600, right: 640, top: 60, width: 40, height: 40 };
   dom.click(more);
   assert.equal(panel.hidden, true, 'a disabled More button does not open the menu');
-});
-
-test('the stand-in More button mirrors a playing Listening Room card: enabled, counted, and wired to the card', () => {
-  const dom = menuDom({ standIn: true, card: { track: 'Song', queueCount: '5' } });
-  const context = staticMenuContext(dom);
-  vm.runInContext('syncStaticMenu()', context);
-
-  const more = dom.cluster.querySelector('[data-dn-static-menu]');
-  const panel = dom.document.querySelector('[data-dn-static-menu-popover]');
-  const entry = key => panel.querySelector(`[data-dn-static-menu-item="${key}"]`);
-  assert.equal(more.disabled, false, 'a playing card enables More');
-  assert.match(entry('queue').innerHTML, /<span data-dn-menu-count>5<\/span>/, 'Playlist shows the card queue count');
-  assert.equal(entry('queue').disabled, false);
-  assert.equal(entry('lyrics').disabled, false, 'Lyrics is available from the card');
-
-  more.rect = { left: 600, right: 640, top: 60, width: 40, height: 40 };
-  dom.click(more);
-  assert.equal(panel.hidden, false, 'the More button opens the menu');
-  dom.click(entry('queue'));
-  assert.equal(dom.cardQueue.clicks, 1, 'Playlist clicks the card Queue control, which the stand-in is mirroring');
-  assert.equal(panel.hidden, true, 'choosing an item closes the menu');
 });

@@ -29,6 +29,11 @@ function createPage() {
 
     setAttribute(name, value) { this.attributes[name] = value; }
     hasAttribute(name) { return Object.hasOwn(this.attributes, name); }
+    toggleAttribute(name, force = !this.hasAttribute(name)) {
+      if (force) this.setAttribute(name, '');
+      else delete this.attributes[name];
+      return Boolean(force);
+    }
     append(...children) {
       for (const child of children) {
         child.parentElement = this;
