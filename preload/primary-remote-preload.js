@@ -565,7 +565,7 @@ function applyPlayerVolume(input, value = playerVolume) {
   input.value = String(value);
   input.style.setProperty('--fill', `${value}%`);
   const label = input.parentElement && input.parentElement.querySelector('.dn-player__mono');
-  if (label) label.textContent = String(value);
+  if (label) setTextIfChanged(label, String(value));
 }
 function syncPlayerVolume() {
   const control = serviceVolumeControl();
