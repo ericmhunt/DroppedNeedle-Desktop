@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'preload', 'primary-shell-preload.js'), 'utf8');
 
-async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) {
+async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380, rootless = false, player = true } = {}) {
   const inserted = [];
   const observers = [];
   const domReady = [];
@@ -16,6 +16,7 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
   const documentListeners = [];
   const sideDrawers = [];
   const sheets = [];
+  const frames = [];
   const classes = new Set();
   const classList = {
     contains: name => classes.has(name),
@@ -32,7 +33,25 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
   const ipcRenderer = { sendSync: () => true, invoke: () => Promise.resolve(null), on() {}, send() {} };
   const webFrame = { insertCSS: css => { inserted.push(css); return Promise.resolve(); } };
   const dataset = {};
-  const shell = { classes, inserted, sheets, sideDrawers, windowWidth, drawerWidth, events: [], dataset };
+  const rootAttributes = new Set();
+  const root = {
+    classList,
+    dataset,
+    style: { setProperty() {} },
+    append() {},
+    hasAttribute: name => rootAttributes.has(name),
+    setAttribute: name => rootAttributes.add(name),
+    removeAttribute: name => rootAttributes.delete(name)
+  };
+  const shell = { classes, inserted, sheets, sideDrawers, windowWidth, drawerWidth, events: [], dataset, tab: null, closes: 0, player };
+  const playerBar = { closest: () => null };
+  const closeButton = {
+    closest: selector => (selector === '.dn-side-drawer' ? sideDrawers[0] : null),
+    click() {
+      shell.closes += 1;
+      sideDrawers.length = 0;
+    }
+  };
   const context = {
     require: name => {
       assert.equal(name, 'electron');
@@ -41,20 +60,30 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
     ipcRenderer,
     webFrame,
     document: {
-      documentElement: { classList, dataset, append() {} },
+      documentElement: rootless ? null : root,
       styleSheets: sheets,
       getElementById: () => null,
       getElementsByClassName: name => (name === 'dn-side-drawer' ? sideDrawers : []),
-      querySelector: selector => (selector === '.dn-side-drawer' && sideDrawers.length > 0
-        ? { getBoundingClientRect: () => ({ width: shell.drawerWidth }) }
-        : null),
+      querySelector: selector => {
+        const drawerOpen = sideDrawers.length > 0;
+        if (selector === '[data-dn-live-player], [data-dn-empty-player]' && shell.player) return playerBar;
+        if (selector === '.dn-side-drawer' && drawerOpen) return { getBoundingClientRect: () => ({ width: shell.drawerWidth }) };
+        if (selector === '.dn-side-drawer [id^="player-drawer-tab-"][aria-selected="true"]' && drawerOpen && shell.tab) {
+          return { id: `player-drawer-tab-${shell.tab}` };
+        }
+        if (selector === '.dn-side-drawer button[aria-label^="Close"]' && drawerOpen) return closeButton;
+        return null;
+      },
       addEventListener(type, callback, capture) {
         if (capture) documentListeners.push({ type, callback });
       },
       createElement: element,
       createElementNS: element
     },
-    requestAnimationFrame: () => 0,
+    requestAnimationFrame: callback => {
+      frames.push(callback);
+      return frames.length;
+    },
     location: { protocol: 'https:', pathname: '/' },
     Event: class {
       constructor(type) {
@@ -74,9 +103,12 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
     },
     MutationObserver: class {
       constructor(callback) {
-        observers.push(callback);
+        this.entry = { callback, target: null, options: null };
+        observers.push(this.entry);
       }
-      observe() {}
+      observe(target, options) {
+        Object.assign(this.entry, { target, options });
+      }
     },
     ResizeObserver: class {
       observe() {}
@@ -84,9 +116,28 @@ async function loadShellPreload({ windowWidth = 1280, drawerWidth = 380 } = {}) 
     }
   };
   vm.runInNewContext(source, context);
-  for (const callback of domReady) await callback();
+  shell.domReady = domReady;
+  if (!rootless) for (const callback of domReady) await callback();
+  // A browser paints between animation frames, so each mutation batch is followed by the frames it scheduled.
+  shell.frame = () => {
+    for (const callback of frames.splice(0)) callback();
+  };
+  shell.settle = () => {
+    while (frames.length) shell.frame();
+  };
+  shell.mutateNow = (records = []) => {
+    for (const { callback } of observers) callback(records);
+  };
+  shell.setRootAttribute = (name, on) => {
+    if (on) rootAttributes.add(name);
+    else rootAttributes.delete(name);
+    for (const { callback, target, options } of observers) {
+      if (target === root && options?.attributeFilter?.includes(name)) callback([{ target: root, attributeName: name }]);
+    }
+  };
   shell.mutate = (records = []) => {
-    for (const callback of observers) callback(records);
+    shell.mutateNow(records);
+    shell.settle();
   };
   shell.resize = () => {
     for (const callback of resizeListeners) callback();
@@ -411,4 +462,82 @@ test('the shift is published for the page-world matchMedia override only when it
   shell.mutate();
   assert.equal(shell.events.length, 2, 'closing the drawer announces the restored shift');
   assert.deepEqual(shell.events, ['dn-page-shift', 'dn-page-shift']);
+});
+
+test('opening a docked drawer shifts the page after its first paint, not inside the observer callback', async () => {
+  const shell = await loadShellPreload({ windowWidth: 1280, drawerWidth: 380 });
+  shell.classes.add('dn-enhanced-player');
+  shell.sideDrawers.push({});
+  const rule = media('(min-width: 768px)');
+  shell.sheets.push(sheet(rule));
+
+  shell.mutateNow();
+  assert.equal(rule.media.mediaText, '(min-width: 768px)', 'the observer callback does not rewrite the page width rules');
+  assert.equal(shell.events.length, 0, 'the observer callback does not announce the shift');
+
+  shell.frame();
+  assert.equal(rule.media.mediaText, '(min-width: 768px)', 'the first frame lets the drawer paint before the shift');
+
+  shell.frame();
+  assert.equal(rule.media.mediaText, '(min-width: 1148px)', 'the shift applies on the following frame');
+  assert.equal(shell.dataset.dnPageShift, '380', 'the published shift is the measured drawer width');
+});
+
+test('the docked layout waits for the Enhanced Player bar or its stand-in to mount', async () => {
+  const shell = await loadShellPreload({ windowWidth: 1280, drawerWidth: 380, player: false });
+  shell.classes.add('dn-enhanced-player');
+  shell.sideDrawers.push({});
+  const rule = media('(min-width: 768px)');
+  shell.sheets.push(sheet(rule));
+
+  shell.mutate();
+  assert.equal(rule.media.mediaText, '(min-width: 768px)', 'a drawer with no bar beside it does not dock the page');
+
+  shell.player = true;
+  shell.mutate();
+  assert.equal(rule.media.mediaText, '(min-width: 1148px)', 'the page docks once the bar is mounted');
+});
+
+test('entering the Listening Room closes an open side drawer once, and the card can reopen it', async () => {
+  const shell = await loadShellPreload();
+  shell.sideDrawers.push({});
+  shell.tab = 'queue';
+
+  shell.setRootAttribute('data-dn-listening-room', true);
+  assert.equal(shell.closes, 1, 'entering the room closes the drawer');
+  assert.equal(shell.sideDrawers.length, 0);
+
+  shell.sideDrawers.push({});
+  shell.tab = 'queue';
+  shell.mutate();
+  assert.equal(shell.closes, 1, 'a drawer the card reopens stays open while the room is entered');
+});
+
+test('inside the Listening Room the drawer closes when the Enhanced Player starts to drop', async () => {
+  for (const tab of ['queue', 'lyrics', 'eq']) {
+    const shell = await loadShellPreload();
+    shell.setRootAttribute('data-dn-listening-room', true);
+    shell.sideDrawers.push({});
+    shell.tab = tab;
+
+    shell.setRootAttribute('data-dn-player-dropping', true);
+    assert.equal(shell.closes, 1, `the ${tab} drawer closes when the bar drops`);
+    assert.equal(shell.sideDrawers.length, 0);
+  }
+});
+
+test('a drop outside the Listening Room leaves the side drawer open', async () => {
+  const shell = await loadShellPreload();
+  shell.sideDrawers.push({});
+  shell.tab = 'queue';
+
+  shell.setRootAttribute('data-dn-player-dropping', true);
+  assert.equal(shell.closes, 0, 'the drawer stays open outside the room');
+  assert.equal(shell.sideDrawers.length, 1);
+});
+
+test('the shell preload loads before the document root exists and defers its root work to DOM ready', async () => {
+  const shell = await loadShellPreload({ rootless: true });
+  assert.ok(shell.domReady.length > 0, 'the DOM-ready work is registered');
+  assert.equal(shell.classes.has('dn-side-drawer-open'), false);
 });

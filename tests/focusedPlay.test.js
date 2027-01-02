@@ -64,7 +64,7 @@ test('Focused Play opens from the enhanced player negative space', () => {
   const main = read('main.js');
   const shell = read('preload/primary-shell-preload.js');
 
-  assert.match(remote, /closest\?\.\('\[data-part="player-bar"\], \[data-dn-empty-player\]'\)/);
+  assert.match(remote, /closest\?\.\('\[data-dn-live-player\], \[data-part="player-bar"\], \[data-dn-empty-player\]'\)/);
   assert.match(remote, /ipcRenderer\.send\('focused-play-toggle'\)/);
   assert.match(main, /ipcMain\.on\('focused-play-toggle'/);
   assert.match(main, /sendFocusedPlayState\(\)/);

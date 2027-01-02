@@ -17,7 +17,7 @@ if (ipcRenderer.sendSync('primary-shell-preload-authorized')) {
 
   const focusedPlayScrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
   const syncFocusedPlayBottom = () => {
-    const bar = document.querySelector('[data-part="player-bar"], [data-dn-empty-player]');
+    const bar = document.querySelector('[data-dn-live-player], [data-dn-empty-player], [data-part="player-bar"]:not([data-dn-player-husk])');
     const rect = bar?.getBoundingClientRect();
     const bottom = rect?.height > 0 ? Math.ceil(window.innerHeight - rect.top) : 0;
     document.documentElement.style.setProperty('--dn-focused-bottom', `${bottom}px`);
@@ -610,6 +610,20 @@ if (ipcRenderer.sendSync('primary-shell-preload-authorized')) {
     }
     if (root && !open && !root.classList.contains('dn-focused-play-open')) root.classList.remove('dn-focused-page-full');
   };
+  // Entering the Listening Room closes an open side drawer once. Only the entry edge closes it, so the card's own
+  // Queue, Lyrics and Sound buttons can still open the drawer there. Inside the room, the drawer also closes when the
+  // Enhanced Player starts to drop, which the service's scroll-up unmount triggers, so the drawer never outlives its bar.
+  let listeningRoomEntered = false;
+  const syncListeningRoomDrawer = () => {
+    const root = document.documentElement;
+    const inListeningRoom = root.hasAttribute('data-dn-listening-room');
+    if (inListeningRoom !== listeningRoomEntered) {
+      listeningRoomEntered = inListeningRoom;
+      if (inListeningRoom) closeListeningRoomDrawer();
+    } else if (inListeningRoom && root.hasAttribute('data-dn-player-dropping')) {
+      closeListeningRoomDrawer();
+    }
+  };
   const syncShellState = () => {
     markMainDrawer();
     markSideDrawerOpen();
@@ -679,16 +693,30 @@ if (ipcRenderer.sendSync('primary-shell-preload-authorized')) {
     document.documentElement.dataset.dnPageShift = String(shift);
     window.dispatchEvent(new Event('dn-page-shift'));
   };
-  // Reads layout only when the docked state changes or the window resizes, so ordinary DOM mutations never force one.
+  // The shift reads layout and rewrites the page's width rules, which reflows the whole page. Running it two frames
+  // later lets the docked drawer paint first and keeps the document observer's callback free of layout reads.
+  let pageShiftFrame = 0;
+  const schedulePageShift = () => {
+    if (pageShiftFrame) return;
+    pageShiftFrame = requestAnimationFrame(() => {
+      pageShiftFrame = requestAnimationFrame(() => {
+        pageShiftFrame = 0;
+        measurePageShift();
+      });
+    });
+  };
+  // Reads the docked state only when it changes or the window resizes, so ordinary DOM mutations never force layout.
   // Focused Play is a full-window view, so the page keeps its full-width layout while it is open, and until a drawer that dropped with it is gone.
+  // The dock waits for the Enhanced Player bar or its stand-in to be mounted, so the page never yields width to a drawer with no bar beside it.
+  const enhancedPlayerShowing = () => !!document.querySelector('[data-dn-live-player], [data-dn-empty-player]');
   const syncDockedLayout = () => {
     const root = document.documentElement;
     const docked = root.classList.contains('dn-enhanced-player') &&
-      root.classList.contains('dn-side-drawer-open') &&
+      root.classList.contains('dn-side-drawer-open') && enhancedPlayerShowing() &&
       !root.classList.contains('dn-focused-page-full') && dockBreakpoint.matches;
     if (docked === dockedLayout) return;
     dockedLayout = docked;
-    measurePageShift();
+    schedulePageShift();
   };
   window.addEventListener('resize', () => {
     syncDockedLayout();
@@ -716,6 +744,10 @@ if (ipcRenderer.sendSync('primary-shell-preload-authorized')) {
   new MutationObserver(onDocumentMutations).observe(document, { childList: true, subtree: true });
   syncShellState();
   window.addEventListener('DOMContentLoaded', async () => {
+    // The Listening Room flag is a root attribute, which the document observer does not watch. The root exists only
+    // once the page is parsing, so this observer is set up here with the docked-layout observer, not at preload time.
+    new MutationObserver(syncListeningRoomDrawer).observe(document.documentElement, { attributes: true, attributeFilter: ['data-dn-listening-room', 'data-dn-player-dropping'] });
+    syncListeningRoomDrawer();
     new MutationObserver(syncDockedLayout).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     syncDockedLayout();
     const backgroundPage = location.protocol === 'file:' &&

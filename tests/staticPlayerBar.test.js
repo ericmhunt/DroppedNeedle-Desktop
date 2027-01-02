@@ -67,6 +67,11 @@ function fakeNode({ attributes = {}, text = '', children = {} } = {}) {
     hasAttribute(name) { return name in this.attributes; },
     setAttribute(name, value) { this.attributes[name] = String(value); },
     removeAttribute(name) { delete this.attributes[name]; },
+    toggleAttribute(name, force) {
+      const on = force ?? !this.hasAttribute(name);
+      if (on) this.setAttribute(name, ''); else this.removeAttribute(name);
+      return on;
+    },
     addEventListener(type, handler) { this.handlers[type] = handler; },
     dispatchEvent(event) { if (this.handlers[event.type]) this.handlers[event.type](event); },
     click() { this.dispatchEvent({ type: 'click', target: this }); },
@@ -89,7 +94,6 @@ function coverNode() {
 function standInChildren() {
   const children = {
     '[data-testid="cover-placeholder"]': [fakeNode()],
-    'input[aria-label="Seek"]': [fakeNode()],
     'input[aria-label="Volume"]': [fakeNode()],
     '[data-part="player-bar-now"]': [fakeNode({ children: { p: [fakeNode()], '.dn-player__cover': [coverNode()], '.dn-player__link': [fakeNode(), fakeNode()] } })],
     '.dn-player__time': [fakeNode(), fakeNode()]
@@ -162,19 +166,20 @@ test('the Turntable Sound button is hidden in every mode, outside the preference
   assert.equal(source.split('dn-deck__eq').length - 1, 1, 'the rule is inserted once');
 });
 
-test('enhanced player hides only the Listening Room card and Sound control', () => {
+test('enhanced player hides only the Sound control and leaves the Listening Room card laid out', () => {
   const block = playerBarBlock(read('preload/primary-remote-preload.js'));
-  assert.match(block, /data-dn-listening-room-card\] \{\s*position: absolute !important;[\s\S]*?visibility: hidden !important;/, 'the card is visually removed but stays laid out, so the service keeps its player active');
+  assert.doesNotMatch(block, /data-dn-listening-room-card\] \{/, 'the service card is not hidden, so the Listening Room keeps its track information');
   assert.match(block, /data-dn-listening-room-sound\] \{ display: none !important; \}/);
   assert.doesNotMatch(block, /data-dn-listening-room-inset/, 'the Turntable inset is not hidden');
   assert.match(block, /has\('volume'\) && has\('bass'\) && has\('treble'\)/);
 });
 
-test('the Enhanced Player stand-in follows the normal DOM player in every view, with no Listening Room suppression', () => {
+test('the Enhanced Player stand-in is kept off the Listening Room, where the service bar alone drives the player', () => {
   const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.doesNotMatch(block, /listeningRoomHasQueue/, 'Listening Room does not sniff for a queue');
-  assert.doesNotMatch(block, /effectiveStandIn/, 'the stand-in is not suppressed by Listening Room');
-  assert.match(block, /const card = syncListeningRoom\(\);[\s\S]*?const standIn = visible && \(Boolean\(card\) \|\| !document\.querySelector\('\[data-part="player-bar"\]'\)\);\s*syncEmptyPlayerBar\(standIn, card\);/);
+  assert.doesNotMatch(block, /effectiveStandIn/, 'the stand-in is not suppressed by a queue check');
+  assert.match(block, /const listeningRoomPath = '\/library\/local';/);
+  assert.match(block, /const standIn = visible && !serviceBar && location\.pathname !== listeningRoomPath;[\s\S]*?syncEmptyPlayerBar\(standIn\);/);
   assert.match(block, /syncEmptyPlayerContent\(visible, standIn\);/);
 });
 
@@ -310,7 +315,7 @@ test('Listening Room hides the service Toggle sound button and its EQ dot on the
   assert.match(playerBarBlock(read('preload/primary-remote-preload.js')), /\[data-dn-listening-room-sound\] ~ span \{ display: none !important; \}/, 'the EQ dot span after it is hidden with it');
 });
 
-test('Listening Room hides the embedded card, keeps the knobs, and moves Colour the Record out of it', () => {
+test('Listening Room marks the embedded card, keeps the knobs, and moves Colour the Record out of it', () => {
   const dom = listeningRoomDom();
   const turntable = dom.turntable();
   dom.page.append(turntable.root);
@@ -318,7 +323,7 @@ test('Listening Room hides the embedded card, keeps the knobs, and moves Colour 
 
   bar.run('syncListeningRoom()');
   assert.equal(dom.html.getAttribute('data-dn-listening-room'), '');
-  assert.equal(turntable.knobRow.getAttribute('data-dn-listening-room-card'), '', 'the embedded card is hidden');
+  assert.equal(turntable.knobRow.getAttribute('data-dn-listening-room-card'), '', 'the embedded card is marked');
   assert.equal(turntable.sound.getAttribute('data-dn-listening-room-sound'), '', 'the Sound control is hidden');
   assert.equal(turntable.sound.parentElement, turntable.root, 'the Sound wrapper stays in the Turntable');
   assert.equal(turntable.colour.parentElement, turntable.root, 'Colour the Record moves out of the card into the knob column');
@@ -394,8 +399,8 @@ test('two Colour the Record buttons in one deck keep the tracked one across sync
 });
 
 // The queue emptied and the service removed the deck, but the knob column stayed. Colour the Record was moved out of the
-// removed deck and is still in the column, so the next deck the service mounts there must still be placed and hidden.
-test('a deck mounted after its card is removed is placed and hidden, with the stale Colour control still in the knob column', () => {
+// removed deck and is still in the column, so the next deck the service mounts there must still be placed and marked.
+test('a deck mounted after its card is removed is placed and marked, with the stale Colour control still in the knob column', () => {
   const dom = listeningRoomDom();
   const turntable = dom.turntable();
   dom.page.append(turntable.root);
@@ -412,12 +417,12 @@ test('a deck mounted after its card is removed is placed and hidden, with the st
   card.append(deck);
   turntable.root.append(card);
   bar.run('syncListeningRoom()');
-  assert.equal(card.getAttribute('data-dn-listening-room-card'), '', 'the new deck is the hidden card');
+  assert.equal(card.getAttribute('data-dn-listening-room-card'), '', 'the new deck is the marked card');
   assert.equal(dom.html.getAttribute('data-dn-listening-room'), '', 'Listening Room stays on');
 });
 
 // With an empty queue the service draws no Colour the Record, and its Drop the needle panel is the card. The knobs
-// stay, so the Turntable is still found and the panel is hidden.
+// stay, so the Turntable is still found and the panel is marked.
 function emptyQueueDeck(dom) {
   const turntable = dom.turntable();
   turntable.knobRow.remove();
@@ -428,7 +433,7 @@ function emptyQueueDeck(dom) {
   return { turntable, cue };
 }
 
-test('Listening Room hides the Drop the needle card on an empty queue', () => {
+test('Listening Room marks the Drop the needle card on an empty queue', () => {
   const dom = listeningRoomDom();
   const { turntable, cue } = emptyQueueDeck(dom);
   dom.page.append(turntable.root);
@@ -436,14 +441,14 @@ test('Listening Room hides the Drop the needle card on an empty queue', () => {
 
   bar.run('syncListeningRoom()');
   assert.equal(dom.html.getAttribute('data-dn-listening-room'), '', 'Listening Room is on');
-  assert.equal(cue.getAttribute('data-dn-listening-room-card'), '', 'the Drop the needle card is hidden');
+  assert.equal(cue.getAttribute('data-dn-listening-room-card'), '', 'the Drop the needle card is marked');
   assert.equal(turntable.sound.getAttribute('data-dn-listening-room-sound'), '', 'the Sound control is hidden');
   assert.equal(turntable.root.getAttribute('data-dn-listening-room-card'), null, 'the knob column is not hidden');
 });
 
 // The queue ran out and Home removed the deck. Coming back mounts it again with the queue still empty, and the card
-// must stay hidden rather than reappear.
-test('the empty-queue card stays hidden after navigating Home and back to the Listening Room', () => {
+// must stay marked rather than reappear.
+test('the empty-queue card stays marked after navigating Home and back to the Listening Room', () => {
   const dom = listeningRoomDom();
   const first = emptyQueueDeck(dom);
   dom.page.append(first.turntable.root);
@@ -458,7 +463,7 @@ test('the empty-queue card stays hidden after navigating Home and back to the Li
   dom.page.append(second.turntable.root);
   bar.run('syncListeningRoom()');
   assert.equal(dom.html.getAttribute('data-dn-listening-room'), '', 'Listening Room is on again');
-  assert.equal(second.cue.getAttribute('data-dn-listening-room-card'), '', 'the card is hidden after navigating back');
+  assert.equal(second.cue.getAttribute('data-dn-listening-room-card'), '', 'the card is marked after navigating back');
 });
 
 test('a refilled queue brings Colour the Record back and the card follows it', () => {
@@ -474,7 +479,7 @@ test('a refilled queue brings Colour the Record back and the card follows it', (
   knobRow.append(colour);
   turntable.root.append(knobRow);
   bar.run('syncListeningRoom()');
-  assert.equal(knobRow.getAttribute('data-dn-listening-room-card'), '', 'the card with Colour the Record is hidden');
+  assert.equal(knobRow.getAttribute('data-dn-listening-room-card'), '', 'the card with Colour the Record is marked');
   assert.equal(colour.parentElement, turntable.root, 'Colour the Record moves out of the card into the knob column');
   assert.equal(colour.getAttribute('data-dn-listening-room-colour'), '', 'Colour the Record is hidden');
 });
@@ -611,531 +616,12 @@ test('Bass and Treble take the Volume knob size, follow it on resize, and are cl
 });
 
 // The Listening Room card is stubbed in place of the Turntable DOM walk; these tests cover the stand-in's mirror only.
-function listeningRoomHarness({ card = null, hasPlayer = false } = {}) {
-  let playerPresent = hasPlayer;
-  const bar = playerBarContext({ enabled: true, signedIn: () => true, hasPlayer: () => playerPresent });
-  bar.setPlayer = present => { playerPresent = present; };
-  // The service's own bar, once present: its title, and its cover while that has not finished loading.
-  bar.live = { title: 'Song', cover: null };
-  const liveBar = { querySelector: selector => {
-    if (selector === '[data-part="player-bar-now"] p') return bar.live.title ? { textContent: bar.live.title } : null;
-    if (selector === '.dn-player__cover img') return bar.live.cover;
-    return null;
-  } };
-  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
-  bar.context.Event = class { constructor(type, options = {}) { this.type = type; this.bubbles = options.bubbles; this.composed = options.composed; } };
-  bar.context.hiddenCard = card;
-  bar.run('syncListeningRoom = () => hiddenCard;');
-  // The service's player drawer: which tab it shows, the clicks on its tabs, and its Close button.
-  const drawer = { shown: null, closes: 0, tabClicks: [], tabs: ['queue', 'lyrics', 'eq'] };
-  const baseQuery = bar.context.document.querySelector;
-  bar.context.document.querySelector = selector => {
-    if (selector === '.dn-side-drawer [id^="player-drawer-tab-"][aria-selected="true"]') {
-      return drawer.shown ? { id: `player-drawer-tab-${drawer.shown}` } : null;
-    }
-    if (selector === '.dn-side-drawer button[aria-label^="Close"]') {
-      return drawer.shown ? { click() { drawer.closes += 1; } } : null;
-    }
-    if (selector === '[data-part="player-bar"]' && playerPresent) return liveBar;
-    return baseQuery(selector);
-  };
-  bar.context.document.getElementById = id => {
-    const tab = id.replace('player-drawer-tab-', '');
-    return drawer.shown && drawer.tabs.includes(tab) ? { click() { drawer.tabClicks.push(tab); drawer.shown = tab; } } : null;
-  };
-  bar.drawer = drawer;
-  return bar;
-}
-
-test('the Listening Room card does not suppress the stand-in, even when the card is itself the service player bar', () => {
-  const bar = listeningRoomHarness({ card: listeningRoomCardNode(), hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  assert.ok(stand, 'the stand-in replaces the hidden card on screen');
-  assert.equal(stand.attributes['aria-label'], 'Player');
-});
-
-test('the Listening Room stand-in mirrors the hidden card metadata, times, Seek and control state', () => {
-  const bar = listeningRoomHarness({ card: listeningRoomCardNode({ title: 'Song', seek: '50', nextDisabled: true }), hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  const now = stand.querySelector('[data-part="player-bar-now"]');
-  assert.equal(now.querySelector('p').textContent, 'Song');
-  assert.deepEqual(now.querySelectorAll('.dn-player__link').map(link => link.textContent), ['Landfall', 'Wage War'], 'album then artist, matching the live DOM order that the CSS reorders');
-  assert.deepEqual(stand.querySelectorAll('.dn-player__time').map(time => time.textContent), ['1:02', '3:45']);
-
-  const seek = stand.querySelector('input[aria-label="Seek"]');
-  assert.equal(seek.value, '50');
-  assert.equal(seek.attributes.max, '200', 'Seek range is copied from the card');
-  assert.equal(seek.style['--fill'], '25%');
-  assert.equal(seek.disabled, false);
-
-  const control = key => stand.querySelector(`[data-dn-mirror="${key}"]`);
-  assert.equal(control('play').attributes['aria-label'], 'Pause', 'Play follows the card label');
-  assert.equal(control('play').attributes.title, 'Pause');
-  assert.equal(control('play').innerHTML, '<svg data-icon="play"></svg>', 'the icon is copied from the card');
-  assert.equal(control('next').disabled, true, 'a disabled card control is disabled on the stand-in');
-  assert.equal(control('previous').disabled, false);
-  assert.equal(control('shuffle').attributes['aria-pressed'], 'false');
-  assert.equal(control('repeat').attributes['aria-label'], 'Repeat: off');
-});
-
-test('the Listening Room metadata reads song, artist, then album, and never repeats the artist as the album', () => {
-  const metadata = cardOptions => {
-    const card = listeningRoomCardNode(cardOptions);
-    const bar = listeningRoomHarness({ card, hasPlayer: true });
-    bar.run('syncPlayerBar()');
-    return bar.emptyPlayer().querySelector('[data-part="player-bar-now"]');
-  };
-  const linksOf = now => now.querySelectorAll('.dn-player__link');
-
-  const linked = metadata({ title: 'Fever', artist: 'DeathbyRomy', album: 'Fever Deluxe' });
-  assert.equal(linked.querySelector('p').textContent, 'Fever');
-  assert.deepEqual(linksOf(linked).map(link => link.textContent), ['Fever Deluxe', 'DeathbyRomy'], 'album then artist, with the album taken from its own link');
-
-  const artistPlain = metadata({ artist: 'DeathbyRomy', album: 'Fever Deluxe', artistHref: '' });
-  assert.deepEqual(linksOf(artistPlain).map(link => link.textContent), ['Fever Deluxe', 'DeathbyRomy'], 'an artist without a page is read from the text before the album');
-
-  const albumPlain = metadata({ artist: 'DeathbyRomy', album: 'Fever Deluxe', albumHref: '' });
-  assert.deepEqual(linksOf(albumPlain).map(link => link.textContent), ['Fever Deluxe', 'DeathbyRomy'], 'an album without a page is read from the text after the middle dot');
-
-  const albumless = metadata({ artist: 'DeathbyRomy', album: '' });
-  assert.deepEqual(linksOf(albumless).map(link => link.textContent), ['-', 'DeathbyRomy'], 'a track without an album shows the dash for it');
-});
-
-test('the Listening Room stand-in copies the card link targets and drops a target the card no longer has', () => {
-  const card = listeningRoomCardNode({ artist: 'DeathbyRomy', album: 'Fever' });
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const links = () => bar.emptyPlayer().querySelector('[data-part="player-bar-now"]').querySelectorAll('.dn-player__link');
-  assert.equal(links()[0].getAttribute('href'), '/album/l1', 'the album link keeps its album page');
-  assert.equal(links()[1].getAttribute('href'), '/artist/w1', 'the artist link keeps its artist page');
-
-  // A name without a page is plain text in the deck, so the stand-in is left without that target as well.
-  const artistLine = card.querySelector('.dn-deck__artist');
-  artistLine.children[':scope > a.dn-deck__link'] = [];
-  artistLine.querySelector(':scope > span').children['a.dn-deck__link'] = [];
-  bar.run('syncPlayerBar()');
-  assert.equal(links()[0].getAttribute('href'), null);
-  assert.equal(links()[1].getAttribute('href'), null);
-  assert.deepEqual(links().map(link => link.textContent), ['Fever', 'DeathbyRomy']);
-});
-
-test('the Listening Room stand-in underlines a metadata link on hover only while it has a target', () => {
-  assert.match(playerBarBlock(read('preload/primary-remote-preload.js')), /\$\{playerBarScope\} \.dn-player__link\[href\]:hover \{ text-decoration: underline; \}/, 'the stand-in has no service hover rule, so its linked names underline here');
-});
-
-test('the Listening Room stand-in forwards clicks and Seek to the hidden card, and skips disabled controls', () => {
-  const card = listeningRoomCardNode({ nextDisabled: true });
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-
-  const clicks = [];
-  card.children.button.forEach((button, index) => button.addEventListener('click', () => clicks.push(index)));
-  const control = key => stand.querySelector(`[data-dn-mirror="${key}"]`);
-  stand.dispatchEvent({ type: 'click', target: control('play') });
-  stand.dispatchEvent({ type: 'click', target: control('next') });
-  assert.deepEqual(clicks, [1], 'Play reaches the card; disabled Next does not');
-
-  const seek = stand.querySelector('input[aria-label="Seek"]');
-  const cardSeek = card.querySelector('input[aria-label="Seek"]');
-  const seen = [];
-  cardSeek.addEventListener('input', () => seen.push(cardSeek.value));
-  cardSeek.addEventListener('change', () => seen.push(`change:${cardSeek.value}`));
-  seek.value = '120';
-  seek.dispatchEvent({ type: 'input', target: seek });
-  seek.dispatchEvent({ type: 'change', target: seek });
-  assert.equal(cardSeek.value, '120', 'the card Seek follows the stand-in');
-  assert.deepEqual(seen, ['120', 'change:120']);
-});
-
-test('the Listening Room stand-in shows the queue count from the card and which drawer tab is open', () => {
-  const bar = listeningRoomHarness({ card: listeningRoomCardNode({ queueCount: '8' }), hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  const wrap = stand.querySelector('[data-dn-mirror="queue"]').parentElement;
-  const badge = () => wrap.querySelector('[data-dn-queue-count]');
-  assert.equal(badge().textContent, '8', 'the count is read from the .indicator-item badge on the card');
-  assert.equal(badge().attributes['aria-label'], '8 upcoming');
-  assert.equal(badge().attributes['data-dn-on'], undefined);
-  assert.equal(stand.querySelector('[data-dn-mirror="queue"]').attributes['aria-pressed'], 'false');
-
-  bar.drawer.shown = 'queue';
-  bar.run('syncPlayerBar()');
-  assert.equal(stand.querySelector('[data-dn-mirror="queue"]').attributes['aria-pressed'], 'true', 'the drawer on Queue marks Queue pressed');
-  assert.equal(stand.querySelector('[data-dn-mirror="lyrics"]').attributes['aria-pressed'], 'false');
-  assert.equal(badge().attributes['data-dn-on'], '', 'the badge takes the open look');
-
-  bar.drawer.shown = 'eq';
-  bar.run('syncPlayerBar()');
-  assert.equal(stand.querySelector('[data-dn-mirror="sound"]').attributes['aria-pressed'], 'true', 'the drawer on Sound marks Sound pressed');
-  assert.equal(badge().attributes['data-dn-on'], undefined);
-
-  bar.context.hiddenCard.children.button[5].closest = () => null;
-  bar.run('syncPlayerBar()');
-  assert.equal(badge(), null, 'no count on the card means no badge');
-});
-
-test('the Listening Room stand-in drives the service drawer like the player bar, so Queue, Lyrics and Sound toggle it', () => {
-  const card = listeningRoomCardNode();
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  const cardClicks = [];
-  const [, , , , , queue, lyrics] = card.children.button;
-  queue.addEventListener('click', () => { cardClicks.push('queue'); bar.drawer.shown = 'queue'; });
-  lyrics.addEventListener('click', () => cardClicks.push('lyrics'));
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  const press = key => stand.dispatchEvent({ type: 'click', target: stand.querySelector(`[data-dn-mirror="${key}"]`) });
-
-  press('queue');
-  assert.deepEqual(cardClicks, ['queue'], 'a closed drawer is opened by the Queue button on the card');
-
-  press('queue');
-  assert.equal(bar.drawer.closes, 1, 'Queue again closes the open drawer');
-  assert.deepEqual(cardClicks, ['queue']);
-
-  press('lyrics');
-  assert.deepEqual(bar.drawer.tabClicks, ['lyrics'], 'Lyrics switches the open drawer to its tab');
-  assert.deepEqual(cardClicks, ['queue'], 'the Lyrics panel of the card itself is never opened');
-
-  press('lyrics');
-  assert.equal(bar.drawer.closes, 2, 'Lyrics again closes the drawer');
-
-  bar.drawer.shown = null;
-  bar.drawer.tabClicks.length = 0;
-  press('lyrics');
-  assert.deepEqual(cardClicks, ['queue', 'queue'], 'from closed, Lyrics opens the drawer through Queue');
-  assert.deepEqual(bar.drawer.tabClicks, ['lyrics'], 'then selects the Lyrics tab');
-
-  bar.drawer.shown = 'eq';
-  press('queue');
-  assert.deepEqual(bar.drawer.tabClicks, ['lyrics', 'queue'], 'another tab is switched to without closing');
-  assert.equal(bar.drawer.closes, 2);
-});
-
-test('the Listening Room stand-in shows Shuffle and Repeat toggled, at the size of the player bar icons', () => {
-  const card = listeningRoomCardNode();
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  const [, , , shuffle, repeat] = card.children.button;
-  // The card draws these two one size smaller (size-4) than the bar (size-5).
-  card.children.button.forEach(button => { button.children.svg[0] = Object.assign(fakeNode(), { outerHTML: '<svg class="lucide size-4"></svg>' }); });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  const control = key => stand.querySelector(`[data-dn-mirror="${key}"]`);
-  assert.equal(control('shuffle').innerHTML, '<svg class="lucide size-5"></svg>', 'Shuffle is drawn at the bar size');
-  assert.equal(control('repeat').innerHTML, '<svg class="lucide size-5"></svg>');
-  assert.equal(control('play').innerHTML, '<svg class="lucide size-6"></svg>', 'Play keeps its larger size');
-  assert.doesNotMatch(control('shuffle').className, /btn-active/);
-
-  shuffle.attributes['aria-pressed'] = 'true';
-  repeat.attributes['aria-pressed'] = 'true';
-  repeat.attributes['aria-label'] = 'Repeat: this track';
-  bar.run('syncPlayerBar()');
-  assert.equal(control('shuffle').attributes['aria-pressed'], 'true');
-  assert.match(control('shuffle').className, /\bbtn-active\b/, 'a pressed Shuffle shows as the bar shows it');
-  assert.match(control('repeat').className, /\bbtn-active\b/, 'a pressed Repeat shows as the bar shows it');
-  assert.equal(control('repeat').attributes.title, 'Repeat: this track');
-
-  shuffle.attributes['aria-pressed'] = 'false';
-  bar.run('syncPlayerBar()');
-  assert.doesNotMatch(control('shuffle').className, /btn-active/, 'the pressed look is removed again');
-});
-
-test('Repeat set to queue is never mistaken for the Queue button, so the count stays and Queue still opens the drawer', () => {
-  const card = listeningRoomCardNode({ queueCount: '5' });
-  const [, , , , repeat, queue] = card.children.button;
-  repeat.attributes['aria-label'] = 'Repeat: queue';
-  repeat.attributes['aria-pressed'] = 'true';
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  const clicks = [];
-  repeat.addEventListener('click', () => clicks.push('repeat'));
-  queue.addEventListener('click', () => { clicks.push('queue'); bar.drawer.shown = 'queue'; });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  const wrap = stand.querySelector('[data-dn-mirror="queue"]').parentElement;
-  assert.equal(wrap.querySelector('[data-dn-queue-count]')?.textContent, '5', 'the badge is still shown with Repeat on');
-  stand.dispatchEvent({ type: 'click', target: stand.querySelector('[data-dn-mirror="queue"]') });
-  assert.deepEqual(clicks, ['queue'], 'Queue reaches the Queue button, not Repeat');
-  stand.dispatchEvent({ type: 'click', target: stand.querySelector('[data-dn-mirror="repeat"]') });
-  assert.deepEqual(clicks, ['queue', 'repeat'], 'Repeat still reaches Repeat');
-});
-
-test('the Listening Room Seek follows the card after a drag, and only a drag in progress is left alone', () => {
-  const card = listeningRoomCardNode({ seek: '200' });
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  const seek = stand.querySelector('input[aria-label="Seek"]');
-  const cardSeek = card.querySelector('input[aria-label="Seek"]');
-  assert.equal(seek.value, '200');
-
-  // The slider was dragged to the end earlier and keeps focus; Repeat then restarts the track on the card.
-  bar.context.document.activeElement = seek;
-  cardSeek.value = '3';
-  bar.run('syncPlayerBar()');
-  assert.equal(seek.value, '3', 'focus alone does not freeze the slider');
-  assert.equal(seek.style['--fill'], `${(3 / 200) * 100}%`);
-
-  seek.dispatchEvent({ type: 'pointerdown', target: seek });
-  cardSeek.value = '10';
-  bar.run('syncPlayerBar()');
-  assert.equal(seek.value, '3', 'the thumb being dragged is not pulled back to the card');
-
-  seek.value = '120';
-  seek.dispatchEvent({ type: 'change', target: seek });
-  assert.equal(cardSeek.value, '120', 'the release is forwarded to the card');
-  cardSeek.value = '121';
-  bar.run('syncPlayerBar()');
-  assert.equal(seek.value, '121', 'the slider follows the card again once the drag ends');
-
-  seek.dispatchEvent({ type: 'pointerdown', target: seek });
-  seek.dispatchEvent({ type: 'blur', target: seek });
-  cardSeek.value = '122';
-  bar.run('syncPlayerBar()');
-  assert.equal(seek.value, '122', 'a drag that loses focus or is cancelled ends too');
-});
-
-test('the Listening Room cover has no outline once real artwork shows, and keeps the placeholder outline without it', () => {
-  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
-  assert.match(block, /\[data-dn-empty-player\] \.dn-player__cover:not\(\[data-dn-cover-art\]\) \{ border: 1px solid var\(--dn-edge\);/, 'the outline is only for the placeholder');
-  assert.match(block, /\.dn-player__cover\[data-dn-cover-art\] \[data-testid="cover-placeholder"\] \{ display: none; \}/, 'the placeholder does not blink under artwork that is still loading');
-
-  const bar = listeningRoomHarness({ card: listeningRoomCardNode({ artwork: '/cover.jpg' }), hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const cover = bar.emptyPlayer().querySelector('[data-part="player-bar-now"]').querySelector('.dn-player__cover');
-  assert.equal(cover.getAttribute('data-dn-cover-art'), '', 'artwork marks the cover');
-
-  bar.context.hiddenCard = listeningRoomCardNode({ artwork: '' });
-  bar.run('syncPlayerBar()');
-  const bare = bar.emptyPlayer().querySelector('[data-part="player-bar-now"]').querySelector('.dn-player__cover');
-  assert.equal(bare.hasAttribute('data-dn-cover-art'), false, 'no artwork keeps the placeholder look');
-});
-
-test('leaving the Listening Room keeps the last bar until the service mounts its own, so the bar does not flash empty', () => {
-  const harness = () => {
-    const bar = listeningRoomHarness({ card: listeningRoomCardNode({ title: 'Song' }), hasPlayer: false });
-    const clock = { now: 1000 };
-    const timers = [];
-    bar.context.Date = { now: () => clock.now };
-    bar.context.setTimeout = (callback, ms) => { timers.push({ callback, ms }); return timers.length; };
-    bar.run('syncPlayerBar()');
-    return { bar, clock, timers, first: bar.emptyPlayer() };
-  };
-  const title = stand => stand.querySelector('[data-part="player-bar-now"]').querySelector('p').textContent;
-
-  // The card goes first; the service's own bar follows a few frames later.
-  let { bar, clock, timers, first } = harness();
-  assert.equal(title(first), 'Song');
-  bar.context.hiddenCard = null;
-  clock.now += 100;
-  bar.run('syncPlayerBar()');
-  bar.run('syncPlayerBar()');
-  assert.equal(bar.emptyPlayer(), first, 'the same bar stays up, with the track still on it, rather than being rebuilt empty');
-  assert.equal(title(bar.emptyPlayer()), 'Song');
-  assert.equal(timers.length, 1, 'one timer re-checks the hold');
-  assert.equal(first.attributes['aria-label'], 'Player');
-  // Clicks are not forwarded to the card that has gone.
-  first.dispatchEvent({ type: 'click', target: first.querySelector('[data-dn-mirror="play"]') });
-  // The service's bar is in the page, but its cover is still loading: the held bar stays until it is ready.
-  const cover = (src, extra = {}) => ({ complete: true, naturalWidth: 250, getAttribute: name => (name === 'src' ? src : null), ...extra });
-  bar.live.cover = cover('/c.jpg', { complete: false, naturalWidth: 0 });
-  bar.setPlayer(true);
-  bar.run('syncPlayerBar()');
-  assert.equal(bar.emptyPlayer(), first, 'a service bar that is not ready is not shown yet');
-  assert.ok(timers.length >= 1, 'a timer re-checks, since a loading cover changes no node');
-  bar.live.cover = cover('data:image/gif;base64,R0lGOD', { naturalWidth: 1 });
-  bar.run('syncPlayerBar()');
-  assert.equal(bar.emptyPlayer(), first, 'the 1x1 placeholder the service starts its covers with is not a drawn cover');
-  bar.context.getComputedStyle = () => ({ opacity: '0.4' });
-  bar.live.cover = cover('/c.jpg');
-  bar.run('syncPlayerBar()');
-  assert.equal(bar.emptyPlayer(), first, 'a cover still fading in is not ready');
-  bar.context.getComputedStyle = () => ({ opacity: '1' });
-  bar.run('syncPlayerBar()');
-  assert.equal(bar.emptyPlayer(), null, 'the service bar replaces the held bar once its cover is fully drawn');
-
-  // Nothing ever mounts: the hold ends and the empty bar takes over.
-  ({ bar, clock, timers, first } = harness());
-  bar.context.hiddenCard = null;
-  clock.now += 100;
-  bar.run('syncPlayerBar()');
-  assert.equal(bar.emptyPlayer(), first);
-  clock.now += 1500;
-  bar.run('syncPlayerBar()');
-  assert.notEqual(bar.emptyPlayer(), first, 'after the hold the bar is rebuilt empty');
-  assert.equal(bar.emptyPlayer().attributes['aria-label'], 'Player, nothing playing');
-
-  // A bar that never showed a track has nothing to hold.
-  const idle = listeningRoomHarness({ card: listeningRoomCardNode({ title: '' }), hasPlayer: false });
-  idle.run('syncPlayerBar()');
-  const idleFirst = idle.emptyPlayer();
-  idle.context.hiddenCard = null;
-  idle.run('syncPlayerBar()');
-  assert.notEqual(idle.emptyPlayer(), idleFirst, 'an empty bar is simply rebuilt');
-});
-
-test('the Listening Room bar never copies the service 1x1 placeholder as artwork, and stays invisible over a showing bar until its artwork is drawn', () => {
-  const card = listeningRoomCardNode({ artwork: 'data:image/gif;base64,R0lGOD' });
-  card.children['.dn-deck__thumb img'][0].attributes['data-src'] = '/api/v3/covers/album/1?size=250';
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  const image = stand.querySelector('[data-part="player-bar-now"]').querySelector('.dn-player__cover').querySelector('img');
-  assert.equal(image.attributes.src, '/api/v3/covers/album/1?size=250', 'the real address is used, not the placeholder');
-  assert.equal(stand.getAttribute('data-dn-art-pending'), '', 'over the service bar, the new bar waits for its artwork');
-  image.dispatchEvent({ type: 'load', target: image });
-  assert.equal(stand.hasAttribute('data-dn-art-pending'), false, 'it shows once the artwork is drawn');
-
-  const failing = listeningRoomHarness({ card: listeningRoomCardNode(), hasPlayer: true });
-  failing.run('syncPlayerBar()');
-  const failStand = failing.emptyPlayer();
-  assert.equal(failStand.hasAttribute('data-dn-art-pending'), true);
-  const failImage = failStand.querySelector('[data-part="player-bar-now"]').querySelector('.dn-player__cover').querySelector('img');
-  failImage.dispatchEvent({ type: 'error', target: failImage });
-  assert.equal(failStand.hasAttribute('data-dn-art-pending'), false, 'a cover that fails to load does not keep the bar hidden');
-
-  const noArt = listeningRoomHarness({ card: listeningRoomCardNode({ artwork: '' }), hasPlayer: true });
-  noArt.run('syncPlayerBar()');
-  assert.equal(noArt.emptyPlayer().hasAttribute('data-dn-art-pending'), false, 'no artwork means nothing to wait for');
-
-  const cold = listeningRoomHarness({ card: listeningRoomCardNode(), hasPlayer: false });
-  cold.run('syncPlayerBar()');
-  assert.equal(cold.emptyPlayer().hasAttribute('data-dn-art-pending'), false, 'with no bar showing there is nothing to flash over');
-
-  const block = playerBarBlock(read('preload/primary-remote-preload.js'));
-  assert.match(block, /\[data-dn-empty-player\]\[data-dn-art-pending\] \{ opacity: 0 !important; pointer-events: none !important; \}/, 'opacity rather than visibility, since the bar sets its own visibility on its parts');
-});
-
-test('Skip by rating explains why it is disabled while the Listening Room card is mirrored', () => {
-  const bar = listeningRoomHarness({ card: listeningRoomCardNode(), hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const skip = bar.emptyPlayer().querySelector('[data-dn-control="skip"]');
-  assert.equal(skip.attributes.title, 'Disabled in this View');
-  assert.equal(skip.parentElement.attributes.title, 'Disabled in this View', 'the wrapper carries it too, since a disabled button may not take hover');
-
-  const plain = listeningRoomHarness({ card: null, hasPlayer: false });
-  plain.run('syncPlayerBar()');
-  assert.equal(plain.emptyPlayer().querySelector('[data-dn-control="skip"]').attributes.title, 'Skip by rating', 'other views keep the ordinary title');
-});
-
-test('the Listening Room stand-in shows the EQ dot on Sound only while EQ is on and the EQ drawer is closed', () => {
-  const card = listeningRoomCardNode();
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  // The Turntable's Sound button is what the card mirror reads, so it is set as the Sound source.
-  const sound = fakeNode({ attributes: { 'aria-label': 'Open sound' } });
-  sound.className = 'btn dn-btn-neutral dn-btn-md btn-square';
-  bar.run('listeningRoomSound = sound', { sound });
-  const mirror = () => bar.run('mirrorListeningRoomCard(stand, card)', { stand, card });
-  const dot = () => stand.querySelector('[data-dn-mirror="sound"]').parentElement.querySelector('[data-dn-eq-dot]');
-
-  mirror();
-  assert.equal(dot(), null, 'EQ off: no dot');
-  bar.drawer.shown = 'eq';
-  mirror();
-  assert.equal(dot(), null, 'the EQ drawer tab alone does not show the dot');
-
-  bar.drawer.shown = null;
-  sound.className = 'btn dn-btn-action btn-active';
-  mirror();
-  assert.equal(dot().attributes['aria-hidden'], 'true', 'EQ on shows the dot');
-  bar.drawer.shown = 'eq';
-  mirror();
-  assert.equal(dot(), null, 'the service hides the dot while the EQ drawer is open');
-
-  bar.drawer.shown = null;
-  mirror();
-  assert.ok(dot(), 'closing the drawer shows it again');
-  bar.run('listeningRoomSound = null');
-  mirror();
-  assert.equal(dot(), null, 'a Sound control the service removes takes the dot with it');
-});
-
-test('the Listening Room stand-in follows attribute and text changes on the card, not only added nodes', () => {
-  const card = listeningRoomCardNode({ queueCount: '2' });
-  const bar = listeningRoomHarness({ card, hasPlayer: true });
-  card.parentElement = fakeNode();
-  const observers = [];
-  const frames = [];
-  bar.context.MutationObserver = class {
-    constructor(callback) { this.callback = callback; this.disconnected = false; observers.push(this); }
-    observe(target, options) { this.target = target; this.options = options; }
-    disconnect() { this.disconnected = true; }
-  };
-  bar.context.requestAnimationFrame = callback => { frames.push(callback); return frames.length; };
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  assert.equal(observers.length, 1, 'the card is watched');
-  assert.equal(observers[0].target, card.parentElement, 'the watch covers the deck, so the Sound control beside the card is seen too');
-  assert.equal(observers[0].options.characterData, true, 'a changed count or time is a text change, not a new node');
-  assert.equal(observers[0].options.subtree, true);
-  assert.ok(observers[0].options.attributeFilter.includes('aria-pressed'), 'a pressed toggle is an attribute change');
-
-  const wrap = stand.querySelector('[data-dn-mirror="queue"]').parentElement;
-  assert.equal(wrap.querySelector('[data-dn-queue-count]').textContent, '2');
-  card.children.button[5].closest('.indicator').children['.indicator-item'][0].textContent = '5';
-  card.children.button[3].attributes['aria-pressed'] = 'true';
-  observers[0].callback();
-  observers[0].callback();
-  assert.equal(frames.length, 1, 'a burst of changes is mirrored once per frame');
-  frames.shift()();
-  assert.equal(wrap.querySelector('[data-dn-queue-count]').textContent, '5', 'the queue count follows the card');
-  assert.equal(stand.querySelector('[data-dn-mirror="shuffle"]').attributes['aria-pressed'], 'true');
-  const sound = fakeNode({ attributes: { 'aria-label': 'Open sound' } });
-  bar.run('listeningRoomSound = sound', { sound });
-  sound.className = 'btn dn-btn-action btn-active';
-  observers[0].callback();
-  frames.shift()();
-  assert.ok(stand.querySelector('[data-dn-mirror="sound"]').parentElement.querySelector('[data-dn-eq-dot]'), 'turning EQ on shows the dot without any change to the card');
-
-  bar.context.hiddenCard = null;
-  bar.run('syncPlayerBar()');
-  assert.equal(observers[0].disconnected, true, 'the watch ends with the stand-in');
-});
-
 test('the Track details popup reads the card format badge row and shows Local for a local track', () => {
   const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(block, /player\.querySelector\('\.dn-deck__tray \.ml-auto'\)/, 'the badge and scrobble status are read from the row they sit in on the card');
   assert.match(block, /function deckLocalSource\(player\) \{\s*return Boolean\(player\.querySelector\('\.dn-deck__track'\) && player\.querySelector\('\.dn-deck__hint'\)\);/);
   assert.match(block, /const sourceText = source \? [^\n]*: \(deckLocal \? 'Local' : '-'\);/, 'a card with no source label shows Local when the deck is playing a local track');
   assert.match(block, /else if \(copiedIcon && deckLocal\) \{\s*setStyleIfChanged\(copiedIcon, 'color', 'rgb\(var\(--brand-localfiles\)\)'\);/, 'the local icon takes the service local-files colour, which is defined as a raw brand variable');
-});
-
-test('the Listening Room stand-in is rebuilt for a re-rendered card and is removed with the card', () => {
-  const bar = listeningRoomHarness({ card: listeningRoomCardNode({ title: 'First' }), hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const firstStand = bar.emptyPlayer();
-
-  bar.context.hiddenCard = listeningRoomCardNode({ title: 'Second' });
-  bar.run('syncPlayerBar()');
-  const secondStand = bar.emptyPlayer();
-  assert.notEqual(secondStand, firstStand, 'a new card gets a new stand-in, so no mirrored listener outlives its card');
-  assert.equal(secondStand.querySelector('[data-part="player-bar-now"]').querySelector('p').textContent, 'Second');
-
-  bar.context.hiddenCard = null;
-  bar.run('syncPlayerBar()');
-  assert.equal(bar.emptyPlayer(), null, 'the stand-in is removed with the card while the real player is present');
-});
-
-test('a Listening Room card with no track title keeps the stand-in empty and its controls disabled', () => {
-  const bar = listeningRoomHarness({ card: listeningRoomCardNode({ title: '' }), hasPlayer: true });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  assert.equal(stand.attributes['aria-label'], 'Player, nothing playing');
-  assert.equal(stand.querySelector('[data-part="player-bar-now"]').querySelector('p').textContent, '-');
-  assert.equal(stand.querySelector('input[aria-label="Seek"]').disabled, true);
-  assert.equal(stand.querySelector('[data-dn-mirror="play"]').disabled, true, 'no track means no playback control');
-  assert.equal(stand.querySelector('[data-dn-mirror="next"]').disabled, true);
-});
-
-test('without a Listening Room card the stand-in keeps its ordinary labels', () => {
-  const bar = listeningRoomHarness({ card: null, hasPlayer: false });
-  bar.run('syncPlayerBar()');
-  const stand = bar.emptyPlayer();
-  assert.equal(stand.attributes['aria-label'], 'Player, nothing playing');
-  assert.equal(stand.querySelector('[data-dn-mirror="play"]').attributes['aria-label'], undefined, 'nothing is mirrored');
 });
 
 function contentNode(initialClasses = []) {
@@ -1161,6 +647,20 @@ function fakeStorage(initial = {}) {
     getItem: key => (items.has(key) ? items.get(key) : null),
     setItem: (key, value) => { items.set(key, String(value)); }
   };
+}
+
+// The preload sets and clears its motion, pending and husk flags as attributes on the root and the service bar.
+function withAttributes(root) {
+  const attributes = new Set();
+  return Object.assign(root, {
+    hasAttribute: name => attributes.has(name),
+    setAttribute: name => { attributes.add(name); },
+    removeAttribute: name => { attributes.delete(name); },
+    toggleAttribute: (name, force = !attributes.has(name)) => {
+      if (force) attributes.add(name); else attributes.delete(name);
+      return force;
+    }
+  });
 }
 
 function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => true, onRefresh = () => {}, storage = fakeStorage() }) {
@@ -1193,7 +693,7 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
       // The preload runs before the service renders, so the document root may not exist yet.
       documentElement: null,
       body: {
-        append: element => { emptyPlayer = element; }
+        append: element => { if (element.hasAttribute('data-dn-empty-player')) emptyPlayer = element; }
       },
       addEventListener(type, handler) { (documentListeners[type] ||= []).push(handler); },
       createElement: () => {
@@ -1208,16 +708,22 @@ function playerBarContext({ enabled, signedIn = () => false, hasPlayer = () => t
       querySelector: selector => {
         if (selector === '[data-dn-empty-player]') return emptyPlayer;
         if (selector === '[data-part="sidebar"]') return signedIn() ? {} : null;
-        if (selector === '[data-part="player-bar"]') return hasPlayer() ? {
-          querySelector: () => null
-        } : null;
+        if (selector === '[data-part="player-bar"]') return hasPlayer() ? withAttributes({
+          querySelector: () => null,
+          querySelectorAll: () => []
+        }) : null;
         if (selector === '.droppedneedle-main-content') return mainContent;
         if (selector === '.dn-rail__footer') return sidebarFooter;
         return null;
       }
     },
     onRefresh,
-    localStorage: storage
+    localStorage: storage,
+    location: { pathname: '/' },
+    setTimeout,
+    clearTimeout,
+    // Motion frames are not run: the tests read the settled state, never an animation frame.
+    requestAnimationFrame: () => 0
   };
   vm.createContext(context);
   vm.runInContext(playerBarBlock(read('preload/primary-remote-preload.js')), context);
@@ -1269,7 +775,7 @@ test('static player bar CSS is inserted during preload, before any document root
   const bar = playerBarContext({ enabled: true });
   assert.equal(bar.insertions.size, 1, 'the preference applies at preload');
   const [css] = bar.insertions.values();
-  assert.match(css, /:root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\]\) \{/);
+  assert.match(css, /:root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\], \[data-dn-live-player\]\) \{/);
   assert.equal(bar.context.document.documentElement, null, 'no DOM was needed for the first paint');
 });
 
@@ -1297,10 +803,10 @@ test('static player bar CSS follows the preference and re-measures the scrollbar
     onRefresh: () => { refreshes += 1; }
   });
   bar.run('refreshOverlayScrollbar = onRefresh;');
-  bar.context.document.documentElement = {
+  bar.context.document.documentElement = withAttributes({
     dataset: { theme: 'dark' },
     classList: { toggle() {} }
-  };
+  });
   const shown = () => bar.insertions.size === 1;
   const barVisible = () => bar.run('playerBarVisible');
 
@@ -1349,10 +855,29 @@ test('static player bar CSS follows the preference and re-measures the scrollbar
   assert.equal(bar.insertions.size, 1, 'repeating the same preference does not stack CSS');
 });
 
+test('the Listening Room never shows the stand-in, so the service bar alone drives the player there', () => {
+  let hasPlayer = false;
+  const bar = playerBarContext({ enabled: true, signedIn: () => true, hasPlayer: () => hasPlayer });
+  bar.context.document.documentElement = withAttributes({ dataset: { theme: 'dark' }, classList: { toggle() {} } });
+  bar.context.location.pathname = '/library/local';
+
+  bar.run('syncPlayerBar()');
+  assert.equal(bar.emptyPlayer(), null, 'no stand-in at the top of the Listening Room');
+
+  hasPlayer = true;
+  bar.run('syncPlayerBar()');
+  assert.equal(bar.emptyPlayer(), null, 'the mounted service bar is the only player');
+
+  hasPlayer = false;
+  bar.context.location.pathname = '/library/search';
+  bar.run('syncPlayerBar()');
+  assert.notEqual(bar.emptyPlayer(), null, 'the stand-in still covers an empty queue elsewhere');
+});
+
 test('the enhanced player root class follows the preference so the docked drawer applies only with the bar', () => {
   const bar = playerBarContext({ enabled: true });
   const classes = new Set();
-  bar.context.document.documentElement = {
+  bar.context.document.documentElement = withAttributes({
     dataset: { theme: 'dark' },
     classList: {
       toggle: (name, force) => {
@@ -1360,7 +885,7 @@ test('the enhanced player root class follows the preference so the docked drawer
         else classes.delete(name);
       }
     }
-  };
+  });
   bar.run('syncEnhancedPlayerRootClass()');
   assert.equal(classes.has('dn-enhanced-player'), true, 'an enabled preference marks the root');
 
@@ -1380,7 +905,7 @@ test('empty player stand-in mirrors the real player bar with dashes, placeholder
     signedIn: () => true,
     hasPlayer: () => false
   });
-  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
+  bar.context.document.documentElement = withAttributes({ dataset: { theme: 'dark' }, classList: { toggle() {} } });
   bar.run('syncPlayerBar()');
 
   const stand = bar.emptyPlayer();
@@ -1388,7 +913,7 @@ test('empty player stand-in mirrors the real player bar with dashes, placeholder
   assert.equal(stand.attributes['data-dn-empty-player'], '');
   assert.equal(stand.attributes['aria-label'], 'Player, nothing playing');
   assert.equal(stand.querySelector('[data-testid="cover-placeholder"]').style.backgroundImage, 'linear-gradient(315deg, var(--color-cover-3), var(--color-cover-2))', 'placeholder art is set through CSSOM');
-  assert.equal(stand.querySelector('input[aria-label="Seek"]').style['--fill'], '0%', 'Seek fill is set through CSSOM');
+  assert.equal(stand.querySelector('input[aria-label="Seek"]'), null, 'the stand-in has no Seek range; its waveform is decorative');
   assert.equal(stand.querySelector('input[aria-label="Volume"]').style['--fill'], '75%', 'Volume fill follows the service default when nothing is saved');
 
   const html = bar.run('emptyPlayerBarHtml');
@@ -1410,8 +935,8 @@ test('empty player stand-in mirrors the real player bar with dashes, placeholder
     assert.ok(tagFor(label), `${label} is rendered`);
     assert.match(tagFor(label), /\sdisabled[\s>]/, `${label} is disabled, so the service dims it`);
   }
-  assert.ok(tagFor('Seek'), 'Seek is rendered');
-  assert.ok(isInert('Seek'), 'Seek is inert');
+  assert.equal(tagFor('Seek'), undefined, 'the stand-in has no Seek range');
+  assert.match(html, /<span class="dn-seek dn-seek--wave min-w-0 flex-1" aria-hidden="true"><svg class="dn-seek__wave"[^>]*><path class="dn-seek__wave-base" d="M2 100V88H10\.5V100Z(?:M[\d.]+ 100V88H[\d.]+V100Z){79}"><\/path><\/svg><\/span>/, 'the Seek slot is a decorative waveform with all 80 bars at one flat level');
   assert.ok(tagFor('Volume'), 'Volume is rendered');
   assert.ok(!isInert('Volume') && !/\sdisabled[\s>]/.test(tagFor('Volume')), 'Volume keeps its normal appearance');
   assert.doesNotMatch(html, /data-dn-toggle/, 'settings buttons keep no local state');
@@ -1554,7 +1079,7 @@ test('the empty-player stand-in pads the service content only while it owns the 
     signedIn: () => signedIn,
     hasPlayer: () => hasPlayer
   });
-  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
+  bar.context.document.documentElement = withAttributes({ dataset: { theme: 'dark' }, classList: { toggle() {} } });
   const padded = node => node.classList.contains('droppedneedle-player-visible');
 
   const content = contentNode();
@@ -1606,7 +1131,7 @@ test('the empty-player stand-in clears the sidebar footer with the same ownershi
     signedIn: () => signedIn,
     hasPlayer: () => hasPlayer
   });
-  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
+  bar.context.document.documentElement = withAttributes({ dataset: { theme: 'dark' }, classList: { toggle() {} } });
   const padded = node => node.classList.contains('dn-rail__footer--player');
 
   const footer = contentNode();
@@ -1721,7 +1246,7 @@ test('empty player volume mirrors the last live player volume', () => {
 // Element fakes for the volume input handler: the stand-in and live sliders match their own selectors, and a Turntable
 // knob turns as the service's Knob does, reporting each new value on its aria-valuenow with the observers told.
 function volumeInput(selector, attributes = {}) {
-  const input = Object.assign(styledNode(), { attributes: { ...attributes }, value: '', matches: wanted => wanted === selector });
+  const input = Object.assign(styledNode(), { attributes: { ...attributes }, value: '', matches: wanted => wanted.split(',').some(part => part.trim() === selector) });
   input.getAttribute = name => (name in input.attributes ? input.attributes[name] : null);
   input.setAttribute = (name, value) => { input.attributes[name] = String(value); };
   input.dispatched = [];
@@ -2018,7 +1543,7 @@ test('the stand-in opens at the volume saved on the last run, on an empty queue'
     hasPlayer: () => false,
     storage: fakeStorage({ droppedneedle_player_volume: '63' })
   });
-  bar.context.document.documentElement = { dataset: { theme: 'dark' }, classList: { toggle() {} } };
+  bar.context.document.documentElement = withAttributes({ dataset: { theme: 'dark' }, classList: { toggle() {} } });
   bar.run('syncPlayerBar()');
 
   const volume = bar.emptyPlayer().querySelector('input[aria-label="Volume"]');
@@ -2103,11 +1628,11 @@ test('the Skip by rating wrapper is tagged once, so its popover centring rule ma
 test('empty player stand-in styles reuse the real player breakpoints under its own scope', () => {
   const bar = playerBarContext({ enabled: true });
   const [css] = bar.insertions.values();
-  assert.match(css, /:root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\]\) \.dn-player__tools \{[^}]*display: none; \}/, 'tools are hidden below 768px');
-  assert.match(css, /@media \(min-width: 768px\) \{[\s\S]*?\[data-dn-empty-player\]\) \.dn-player__tools \{ display: flex;/);
-  assert.match(css, /dn-empty-player\]\) \.dn-player__grid \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/, 'the base grid keeps three columns at every width so the transport stays centered');
+  assert.match(css, /:root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\][^)]*\) \.dn-player__tools \{[^}]*display: none; \}/, 'tools are hidden below 768px');
+  assert.match(css, /@media \(min-width: 768px\) \{[\s\S]*?\[data-dn-empty-player\][^)]*\) \.dn-player__tools \{ display: flex;/);
+  assert.match(css, /dn-empty-player\][^)]*\) \.dn-player__grid \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/, 'the base grid keeps three columns at every width so the transport stays centered');
   assert.doesNotMatch(css.slice(css.indexOf('@media (min-width: 1280px)')), /grid-template-columns/, 'no breakpoint overrides the grid columns');
-  assert.match(css, /\[data-dn-empty-player\]\) \.dn-range::-webkit-slider-thumb \{/, 'the seek and volume thumbs match the real player');
+  assert.match(css, /\[data-dn-empty-player\][^)]*\) \.dn-range::-webkit-slider-thumb \{/, 'the seek and volume thumbs match the real player');
   assert.doesNotMatch(css, /dn-empty-player__/);
   assert.doesNotMatch(read('preload/primary-remote-preload.js'), /dn-empty-player__/, 'the old stand-in class names are gone');
 });
@@ -2379,7 +1904,7 @@ test('a completed ListenBrainz Scrobble badge reads as TRACKED and is removed fr
 test('static player bar centers the Skip by rating popup over its button', () => {
   const block = playerBarBlock(read('preload/primary-remote-preload.js'));
   assert.match(block, /\[data-dn-skip-rating\] > :not\(button\) \{\s*left: 50% !important; right: auto !important; translate: -50% 0 !important;/);
-  assert.doesNotMatch(block, /div:has\(> button\[aria-label="Skip by rating"\]\)/, 'the popover is centred by a tagged wrapper, not a :has() selector');
+  assert.doesNotMatch(block, /:has\(> button\[aria-label="Skip by rating"\]\)[^{}]*\{/, 'the popover is centred by a tagged wrapper, not a :has() selector');
 });
 
 test('static player bar syncs are idempotent so the document MutationObserver cannot loop', () => {
@@ -2464,7 +1989,11 @@ test('empty player stand-in and its CSS only use classes the service player mark
   const styled = new Set([...css.matchAll(/\.(dn-[\w-]+)/g)].map(([, name]) => name));
   // The Turntable deck classes the Listening Room knob layout targets are the service's, outside the player bar fixture.
   const turntable = new Set(['dn-deck__controls', 'dn-deck__knobs', 'dn-deck__tone', 'dn-knob']);
-  const missing = [...new Set([...standIn, ...styled])].filter(name => !service.has(name) && !turntable.has(name));
+  // The genre line is styled only inside the live shell ([data-dn-live-player]), which the service fixture does not include.
+  const liveShellOnly = new Set(['dn-player__genre']);
+  // The stand-in's waveform is the live tracker's, which the no-track service fixture does not include.
+  const liveTrackerOnly = new Set(['dn-seek', 'dn-seek--wave', 'dn-seek__wave', 'dn-seek__wave-base']);
+  const missing = [...new Set([...standIn, ...styled])].filter(name => !service.has(name) && !turntable.has(name) && !liveShellOnly.has(name) && !liveTrackerOnly.has(name));
   assert.deepEqual(missing, [], 'classes the service player markup no longer has; refresh tests/fixtures/service-player-bar.html or update the stand-in');
 });
 
@@ -2478,17 +2007,20 @@ test('static player bar CSS is injected through webFrame, not a style element th
 test('static player bar CSS pins the service player and hands page clearance to the service', () => {
   const primary = read('preload/primary-remote-preload.js');
   const block = playerBarBlock(primary);
-  assert.match(block, /:root \{\s*--dn-static-bar-height: calc\(var\(--ms-player-height\) - 1\.5rem\);\s*--ms-player-clearance: calc\(var\(--dn-static-bar-height\) \+ var\(--ms-player-tabs-height\)\) !important;\s*\}/);
-  assert.match(block, /const playerBarScope = ':root :is\(\[data-part="player-bar"\], \[data-dn-empty-player\]\)';/, 'the service player and the stand-in share one selector scope');
-  assert.match(block, /\$\{playerBarScope\} \{[\s\S]*?position: fixed !important;[\s\S]*?bottom: var\(--ms-bottom-nav-offset\) !important;[\s\S]*?transform: none !important;[\s\S]*?height: var\(--dn-static-bar-height\) !important;[\s\S]*?\}/);
+  assert.match(block, /:root \{\s*--dn-static-bar-height: 5\.625rem;\s*--ms-player-clearance: calc\(var\(--dn-static-bar-height\) \+ var\(--ms-player-tabs-height\)\) !important;\s*\}/);
+  assert.match(block, /const playerBarElements = ':is\(\[data-part="player-bar"\], \[data-dn-empty-player\], \[data-dn-live-player\]\)';/, 'the service player, the stand-in and the live shell share one selector list');
+  assert.match(block, /const playerBarScope = `:root \$\{playerBarElements\}`;/, 'the service player and the stand-in share one selector scope');
+  assert.match(block, /\$\{playerBarScope\} \{[\s\S]*?position: fixed !important;[\s\S]*?bottom: var\(--ms-bottom-nav-offset\) !important;[\s\S]*?height: var\(--dn-static-bar-height\) !important;[\s\S]*?\}/);
+  assert.match(block, /:root:not\(\[data-dn-player-rising\]\):not\(\[data-dn-player-dropping\]\) \$\{playerBarElements\} \{ transform: none !important; translate: none !important; \}/, 'the pinned transform is lifted while the bar animates');
   assert.match(block, /border-left: 0 !important; border-right: 0 !important; border-bottom: 0 !important;/);
   assert.doesNotMatch(block, /drawer-side|app-shell|padding-bottom|PLAYER_BAR_HEIGHT/);
-  assert.match(primary, /const bottomInset = \(\) => \{\s*if \(!playerBarVisible\) return 14;\s*const bar = document\.querySelector\('\[data-part="player-bar"\], \[data-dn-empty-player\]'\);\s*return 14 \+ \(bar \? Math\.max\(0, window\.innerHeight - bar\.getBoundingClientRect\(\)\.top\) : 0\);\s*\};/);
+  assert.match(primary, /const bottomInset = \(\) => \{\s*if \(!playerBarVisible\) return 14;\s*const bar = document\.querySelector\('\[data-dn-live-player\], \[data-dn-empty-player\], \[data-part="player-bar"\]:not\(\[data-dn-player-husk\]\)'\);\s*return 14 \+ \(bar \? Math\.max\(0, window\.innerHeight - bar\.getBoundingClientRect\(\)\.top\) : 0\);\s*\};/);
 });
 
-test('static player bar follows the service breakpoints above and below the bottom nav', () => {
+test('static player bar keeps one height at every breakpoint and rests on the bottom nav', () => {
   const block = playerBarBlock(read('preload/primary-remote-preload.js'));
-  assert.match(block, /@media \(max-width: 767\.98px\) \{\s*:root \{ --dn-static-bar-height: calc\(var\(--ms-player-height\) - \.75rem\); \}\s*\}/);
+  assert.doesNotMatch(block, /--dn-static-bar-height: calc\(var\(--ms-player-height\)/, 'the bar height does not follow the floating player height');
+  assert.doesNotMatch(block, /@media[^{]*\{\s*:root \{ --dn-static-bar-height/, 'no breakpoint overrides the bar height');
   assert.doesNotMatch(block, /[\s;{]bottom: 0 !important/);
 });
 
